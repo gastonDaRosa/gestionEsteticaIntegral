@@ -1,0 +1,87 @@
+{
+  "fileKey": "WLeR91x9fbcUb1ZLKkjNBh",
+  "organization": [
+    {
+      "page": "2:4",
+      "sections": [
+        {
+          "id": "11:2",
+          "name": "Desktop",
+          "screens": 8,
+          "labels": [
+            "Desktop"
+          ],
+          "width": 5710,
+          "height": 3569
+        },
+        {
+          "id": "11:3",
+          "name": "Mobile",
+          "screens": 8,
+          "labels": [
+            "Mobile"
+          ],
+          "width": 2532,
+          "height": 3903
+        }
+      ],
+      "looseScreens": 0,
+      "issues": []
+    },
+    {
+      "page": "2:5",
+      "sections": [
+        {
+          "id": "11:4",
+          "name": "Desktop",
+          "screens": 23,
+          "labels": [
+            "Desktop"
+          ],
+          "width": 5710,
+          "height": 11393
+        },
+        {
+          "id": "11:5",
+          "name": "Mobile",
+          "screens": 17,
+          "labels": [
+            "Mobile"
+          ],
+          "width": 2532,
+          "height": 9409
+        }
+      ],
+      "looseScreens": 0,
+      "issues": []
+    },
+    {
+      "page": "2:6",
+      "sections": [
+        {
+          "id": "11:6",
+          "name": "Desktop",
+          "screens": 18,
+          "labels": [
+            "Desktop"
+          ],
+          "width": 5710,
+          "height": 7247
+        },
+        {
+          "id": "11:7",
+          "name": "Mobile",
+          "screens": 18,
+          "labels": [
+            "Mobile"
+          ],
+          "width": 2532,
+          "height": 9409
+        }
+      ],
+      "looseScreens": 0,
+      "issues": []
+    }
+  ],
+  "note": "Secciones Desktop y Mobile siguiendo el ejemplo del usuario. Posiciones, dimensiones e identificadores originales conservados; puntos de inicio del prototipo verificados."
+}

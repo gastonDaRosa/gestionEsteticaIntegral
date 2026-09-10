@@ -1,0 +1,1000 @@
+
+===== PAGINA 1 =====
+Ingenier ía de Soft w ar e - AP / A TI
+Obligat or io 1 - 16 / 06 /2 025
+Doc ent e: Hugo Oliv er a 
+P ablo Gallar do - 285 516
+F a cundo Rubino - 228269
+===== PAGINA 2 =====
+Intr oduc c ión
+El presente proyecto tiene como objetivo la planificación e implementación 
+de un sistema de software para la gestión de reservas de servicios en 
+Barbería Simois, una empresa en pleno proceso de expansión ubicada en 
+el barrio de Pocitos, Montevideo, Uruguay. Actualmente, la barbería cuenta 
+con tres locales operativos y un cuarto en proceso de apertura.
+
+La empresa utiliza un sistema de reservas tercerizado, lo cual limita su 
+capacidad de personalización, integración con otros procesos y análisis 
+centralizado de datos. El desarrollo de un sistema propio permitirá a 
+Barbería Simois tener un mayor control sobre sus operaciones, mejorar la 
+experiencia de los clientes y sentar las bases para su crecimiento futuro.
+La solución propuesta será la primera etapa de una plataforma integral, 
+que no solo cubrirá la gestión de turnos y clientes, sino que también servirá 
+como base para una futura expansión de servicios
+Un módulo de capacitación para nuevas barberías, orientado a 
+emprendedores interesados en montar sus propios locales siguiendo las 
+buenas prácticas, el modelo de negocio y el branding promovido por 
+Simois
+Un módulo de formación profesional para barberos, que incluirá 
+cursos técnicos, certificaciones, talleres y contenidos multimedia, con el 
+objetivo de profesionalizar el rubro y crear una red de talentos 
+alineados con los estándares de calidad de la marca.
+
+En resumen, este proyecto busca resolver una necesidad operativa 
+inmediata y al mismo tiempo habilitar una visión estratégica de 
+crecimiento y liderazgo en el sector, a través de una solución tecnológica 
+robusta, modular y escalable.
+===== PAGINA 3 =====
+Descr ipc ión del c lient e
+Barbería Simois es una empresa uruguaya dedicada a la prestación de 
+servicios de barbería, con presencia en el barrio de Pocitos, Montevideo. 
+Fundada por Gastón Simois, un joven emprendedor de 25 años oriundo de 
+Toledo, la barbería ha experimentado un crecimiento sostenido en los 
+últimos años, pasando de ser una operación unipersonal a contar hoy con 
+tres locales activos y un cuarto en preparación, y un equipo de ocho 
+barberos.
+
+La historia de Gastón está marcada por una vocación temprana: comenzó a 
+cortar el pelo desde niño, impulsado por una fuerte pasión que se ha 
+mantenido intacta hasta hoy. Si bien en los primeros años él mismo 
+realizaba todos los servicios, con el tiempo fue incorporando personal y 
+delegando las tareas operativas, para asumir un rol más estratégico como 
+gestor de marca y responsable del desarrollo del negocio. Hoy, aunque su 
+agenda está más enfocada en decisiones empresariales y la gestión de los 
+distintos locales, cortar el pelo sigue siendo para él una fuente personal de 
+motivación y orgullo.
+
+La visión de Gastón y su equipo trasciende el servicio de barbería 
+tradicional. Barbería Simois busca posicionarse como una marca de 
+referencia en el sector, tanto a nivel de servicios al cliente como en la 
+formación de nuevos barberos y asesoramiento a emprendimientos del 
+rubro. En este sentido, el sistema a desarrollar deberá acompañar no solo 
+las necesidades actuales operativas, sino también el crecimiento 
+proyectado de la marca, integrando funcionalidades que habiliten la 
+expansión y el desarrollo de nuevos modelos de negocio vinculados a la 
+capacitación y el soporte a terceros.
+===== PAGINA 4 =====
+P r esenta c ión del pr oblema
+Barbería Simois gestiona actualmente las reservas de sus servicios a través 
+de una plataforma tercerizada, AgendaPro. Esta herramienta fue una 
+solución práctica en las etapas iniciales del negocio. Sin embargo, el 
+crecimiento sostenido de la empresa, que ya cuenta con tres locales en 
+funcionamiento y un cuarto en proceso de apertura, ha evidenciado una 
+serie de limitaciones que hoy afectan directamente su operativa, su 
+propuesta de valor y su proyección estratégica.
+
+Una de las principales debilidades del sistema actual es la imposibilidad de 
+personalizar funciones clave. La plataforma no permite adaptar el diseño, 
+el lenguaje ni la estructura de navegación a la identidad de Simois. Esto 
+impide que los clientes vivan una experiencia coherente con la marca, ya 
+que al ingresar a reservar se encuentran con la estética de AgendaPro y no 
+con la esencia distintiva de Simois. La barbería no puede comunicarse 
+con el cliente como lo hace en redes sociales, ni destacar servicios, 
+promociones o barberos de forma atractiva y auténtica. Es, en esencia, 
+como tener la vidriera digital de otro negocio.
+
+Además, la herramienta limita gravemente las posibilidades de marketing 
+digital. No es posible rastrear quién reservó para luego ofrecerle 
+promociones personalizadas ni generar campañas segmentadas de 
+remarketing. Tampoco se pueden combinar productos con servicios al 
+momento de reservar, ni integrar reseñas de clientes o descuentos 
+dinámicos. Esto no solo reduce las oportunidades de venta, sino que 
+impide medir y optimizar acciones comerciales.
+
+Otro aspecto crítico es la falta de integración del sistema con otros 
+procesos del negocio. No se puede ofrecer productos como ceras o 
+shampoos durante la reserva, ni promocionar cursos de formación (una 
+línea estratégica que Simois busca desarrollar a futuro). Tampoco se 
+pueden crear combos, realizar ventas cruzadas ni incentivar la compra 
+mediante promociones exclusivas.
+===== PAGINA 5 =====
+La falta de control sobre los datos es una debilidad adicional que 
+compromete la capacidad analítica y de mejora continua. Los datos de los 
+clientes pertenecen al proveedor, lo que impide cruzar reservas con 
+compras o identificar patrones reales de consumo. No es posible 
+personalizar los mensajes automáticos ni desarrollar campañas de 
+retención con el tono propio de la marca.
+
+Por último, el modelo de pago mensual perpetuo sin capitalización 
+representa una inversión sin retorno. La empresa no posee el sistema, lo 
+que la deja expuesta ante posibles cambios de política, incrementos de 
+precio o incluso la desaparición del proveedor. En cambio, con una solución 
+propia, Simois podría invertir una sola vez y escalar el sistema según sus 
+necesidades, sin depender de terceros.
+
+En conjunto, estas limitaciones comprometen la eficiencia operativa, la 
+experiencia del cliente y la capacidad de expansión del negocio. Al mismo 
+tiempo, plantean una clara oportunidad: desarrollar una solución 
+tecnológica propia que devuelva el control a la empresa, potencie su 
+identidad, integre sus procesos y acompañe su crecimiento presente y 
+futuro.
+ 
+
+===== PAGINA 6 =====
+Objetiv os del pr o y ec t o
+El objetivo general de este proyecto es desarrollar un plan de proyecto 
+integral para la implementación de un sistema de software propio para 
+Barbería Simois, orientado a la gestión eficiente de reservas y con potencial 
+de expansión hacia otras funcionalidades estratégicas.
+ 
+Objetivos específico
+Diseñar un sistema de reservas personalizado que contemple
+Agendas diferenciadas por local y por barbero
+Gestión de turnos con validaciones automáticas
+Notificaciones a clientes y barberos
+Reportes operativos básicos
+Construir una solución escalable y modular, capaz de incorporar 
+nuevas funcionalidades en el futuro, como
+Módulo de formación para barberos (cursos, certificaciones)
+Módulo de asesoramiento a nuevas barberías (planificación, 
+branding, franquicias)
+CRM y herramientas de marketing digital
+Eliminar la dependencia de herramientas de terceros, mejorando la 
+autonomía tecnológica y reduciendo costos a mediano y largo plazo
+Centralizar los datos operativos, habilitando la toma de decisiones 
+basada en métricas, indicadores y estadísticas del negocio
+Alinear la solución tecnológica con la identidad de marca, ofreciendo 
+una experiencia digital coherente, moderna y orientada al cliente
+Definir una arquitectura tecnológica flexible, basada en buenas 
+prácticas de desarrollo de software y metodologías ágiles que faciliten la 
+evolución del sistema.
+
+Todos estos objetivos serán cuantificables y evaluables mediante 
+indicadores definidos en las etapas siguientes del proyecto, y estarán 
+alineados con las necesidades expresadas por el cliente, así como con el 
+alcance y los requerimientos que se detallarán más adelante.
+===== PAGINA 7 =====
+Lista do de n ec esida des
+A partir del relevamiento realizado y del análisis del contexto actual de 
+Barbería Simois, se identificaron las siguientes necesidades y 
+oportunidades de mejora, que fundamentan el alcance del proyecto
+Autonomía tecnológic
+Necesidad: Disponer de un sistema propio que no dependa de 
+terceros para su evolución y personalización
+Problema asociado: Limitaciones actuales del sistema tercerizado 
+ante cambios o nuevas funcionalidades
+Gestión eficiente y personalizada de reserva
+Necesidad: Permitir que cada local y cada barbero pueda gestionar 
+su agenda de forma flexible, incluyendo validaciones, disponibilidad 
+y recordatorios
+Problema asociado: El sistema actual no contempla configuraciones 
+específicas por local o por barbero
+Unificación y centralización de la informació
+Necesidad: Consolidar datos de clientes, servicios y turnos en una 
+sola base, para facilitar análisis operativos y de negocio
+Problema asociado: Fragmentación de la información entre locales y 
+plataformas
+Soporte a la expansión del negoci
+Necesidad: Desarrollar una solución modular que permita sumar 
+nuevas funcionalidades con bajo costo y bajo riesgo
+Problema asociado: La solución actual no permite escalar a nuevos 
+locales ni adaptarse a nuevas líneas de negocio.
+===== PAGINA 8 =====
+Capacitación y profesionalización del rubr
+Necesidad: Habilitar la creación de un módulo de formación 
+profesional para barberos, con cursos, certificaciones y contenidos
+Problema asociado: No existe una plataforma actual que soporte 
+esta línea de expansión estratégica
+Asesoramiento a otras barbería
+Necesidad: Contar con un espacio digital para ofrecer capacitación y 
+acompañamiento a emprendedores del rubro
+Problema asociado: La empresa no cuenta hoy con herramientas 
+para estructurar este servicio de forma eficiente y sostenible
+Fidelización y experiencia del client
+Necesidad: Brindar a los clientes una experiencia digital coherente 
+con la marca, moderna y cómoda
+Problema asociado: El sistema actual no permite diferenciarse ni 
+incorporar mejoras en la experiencia de usuario.
+
+===== PAGINA 9 =====
+Requer imient os del sist ema
+Los requerimientos del sistema para la plataforma de Barbería Simois se 
+dividen en funcionales y no funcionales.
+Requerimientos funcionales
+Especifican los servicios que el sistema debe proveer, incluyendo entradas, 
+salidas y reacciones ante distintas condiciones.
+Id Requer imient o Nec esidad P r ior idad
+RF 1 El sist ema debe 
+per mitir al c lient e 
+r eser v ar un tur no 
+selec c ionando el 
+local, b ar ber o y 
+hor ar io .
+Gestión efic ient e de 
+r eser v as
+Al ta
+RF 2 El sist ema debe 
+en viar r ec or dat or ios 
+aut omátic os por 
+c or r eo elec tr ónic o o 
+SMS .
+Fidelizac ión y 
+e xper ienc ia del 
+c lient e
+Al ta
+RF3 El sist ema debe 
+mostr ar la 
+disponibilidad 
+diar ia de cada 
+b ar ber o por local.
+P er sonalizac ión por 
+b ar ber o/local
+Media
+RF 4 El sist ema debe 
+per mitir r egistr ar 
+cur sos y módulos 
+de f or mac ión p ar a 
+b ar ber os.
+C ap ac itac ión 
+t écnica y 
+pr of esionalizac ión
+Media
+RF 5 El sist ema debe 
+gener ar r epor t es de 
+tur nos at endidos, 
+canc elac iones y 
+estad í sticas de uso .
+C entr alizac ión de 
+inf or mac ión
+Media
+===== PAGINA 10 =====
+Requerimientos no funcionales
+Especifican los servicios que el sistema debe proveer, incluyendo entradas, 
+salidas y reacciones ante distintas condiciones.
+Id Requer imient o Tipo P r ior idad
+RNF 1 El sist ema debe ser 
+ac c esible desde 
+cualquier 
+na v egador 
+moder no (Chr ome, 
+Fir ef o x, Saf ar i).
+Restr ic c ión de 
+ent or no
+Al ta
+RNF 2 El sist ema debe 
+r esponder a una 
+ac c ión del usuar io 
+en menos de 2 
+segundos.
+E fic ienc ia (tiempo 
+de r espuesta)
+Al ta
+RNF3 El sist ema debe 
+per mitir 
+ac tualizac iones sin 
+af ec tar a los dat os 
+e xist ent es.
+Mant enibilidad Media
+RNF 4 El sist ema debe 
+utilizar 
+t er minología del 
+rubr o (c lient es, 
+tur nos, b ar ber o).
+Reglas de negoc io Media
+RNF 5 El sist ema debe 
+per mitir oper ar de 
+maner a 
+c oncur r ent e en 
+múl tiples 
+t er minales.
+C oncur r enc ia/
+Int er oper abilidad
+Al ta
+===== PAGINA 11 =====
+Plan p ar a gestión de int er esa dos
+Para el éxito del proyecto, es fundamental identificar y gestionar 
+adecuadamente a los actores involucrados, entendiendo su grado de 
+influencia, su interés y su rol en el desarrollo del sistema.
+Int er esado Rol en el 
+pr o y ec t o
+Niv el de 
+influenc ia
+Niv el de 
+int er és
+E str at egia 
+de gestión
+Gast ón Simois F undador y 
+dec isor 
+pr inc ip al del 
+pr o y ec t o
+Al ta Al ta P ar tic ip ac ión 
+ac tiv a y 
+c ontinua; 
+r euniones 
+per iódicas de 
+v alidac ión
+Bar ber os Usuar ios c la v e 
+del sist ema
+Media Al ta Rele v amient o 
+de 
+nec esidades; 
+sesiones de 
+prueb a; 
+c omunicac ión 
+fluida
+Client es de la 
+b ar ber ía
+Usuar ios 
+finales del 
+sist ema 
+(r eser v as)
+Baja Al ta Encuestas 
+p ar a v alidac ión 
+de usabilidad; 
+canal de 
+sopor t e 
+amigable
+E q uipo de 
+desar r ollo
+C onstruc t or es 
+de la soluc ión
+Al ta Al ta D aily 
+meetings; 
+planificac ión 
+it er ativ a c on 
+f eedb ac k  
+c onstant e
+P ot enc iales 
+f r an q uic iados
+Usuar ios 
+f utur os del 
+módulo de 
+e x p ansión
+Media Media C onsul tas en 
+etap as 
+a v an z adas; 
+e v aluac ión de 
+f unc ionalidad 
+f utur a
+===== PAGINA 12 =====
+P oder
+Int er és
+Mant en er 
+satisf ec h o
+Monit or e ar Mant en er 
+inf or ma do
+Gestionar 
+at entam ent e
+Dueño de la 
+empresa
+Barberos
+Desarrolladores
+Cliente
+Potenciales 
+franquiciados
+AL T O
+AL T OBA JO
+BA JO
+Estrategia general de gestión
+Comunicación abierta y continua con los interesados clave (Simois y 
+equipo de desarrollo)
+Participación activa de los barberos para asegurar que el sistema 
+responda a su operativa real
+Validación iterativa de entregables para reducir riesgos de rechazo 
+funcional
+Documentación de decisiones y cambios relevantes para transparencia 
+y trazabilidad.
+Plan p ar a gestión de r iesgos
+El presente plan identifica y analiza los principales riesgos del proyecto, 
+estableciendo acciones preventivas y estrategias de mitigación para 
+minimizar su impacto. Se adopta un enfoque cualitativo, priorizando los 
+riesgos según su probabilidad e impacto.
+===== PAGINA 13 =====
+Identifiación y análisis de los riesgos
+Riesgo 
+identificado
+P r ob abilidad Imp ac t o E str at egia de 
+mitigac ión
+C ambios en los 
+r equer imient os del 
+c lient e
+Media Al t o Re alizar r euniones 
+per iódicas de 
+v alidac ión, 
+mant ener b ac klog 
+fle xible.
+Resist enc ia del 
+per sonal al uso del 
+nue v o sist ema
+Al ta Medio Inc luir al equipo en 
+f ases de prueb a; 
+cap ac itar a los 
+usuar ios finales.
+Retr asos en el 
+desar r ollo por 
+c omplejidad 
+t écnica
+Media Al t o Dividir 
+func ionalidades en 
+entr egas 
+incr ementales; usar 
+met odologías 
+ágiles.
+Dependenc ia de un 
+númer o r educ ido 
+de desar r ollador es
+Al ta Al t o Documentar t odo 
+el pr oc eso; 
+distr ibuir 
+c onoc imient o entr e 
+el equipo .
+Inc omp atibilidades 
+t écnicas no 
+pr e vistas
+Baja Al t o Definir r equisit os 
+t écnic os c lar os 
+desde el inic io; 
+prueb as 
+t empr anas.
+F al ta de 
+p ar tic ip ac ión de 
+stak eholder s c la v e
+Media Al t o Definir 
+r esponsables; 
+establec er canales 
+de c omunicac ión 
+ef ec tiv a.
+Estrategia genera
+Prevención proactiva: Detectar  riesgos  desde  la  etapa  de  planificación
+Seguimiento continuo: Evaluar  los  riesgos  en  cada  reunión  de  
+seguimiento
+Adaptación rápida: Responder  con  flexibilidad  mediante  ajustes  en  los  
+sprints
+Documentación de incidencias: Registrar  decisiones  tomadas  ante  cada  
+evento  de  riesgo.
+===== PAGINA 14 =====
+E stablec er Plan es de 
+c ontin gen c ia
+A c eptable, n o ha c er 
+na da
+A c eptable, n o ha c er 
+na da
+E stablec er plan es
+de c ontin gen c ia
+E stablec er plan es
+de c ontin gen c ia
+E stablec er plan es
+de c ontin gen c ia
+E stablec er plan es
+de c ontin gen c ia
+Re visar r egular ment e
+Re visar r egular ment e
+Re visar ocasionalment e Re visar r egular ment e
+A c tuar inmediatament e en 
+b ase al c ost o -benefic io
+A c tuar inmediatament e en 
+b ase al c ost o -benefic io
+A c tuar inmediatament e en 
+b ase al c ost o -benefic ioRe visar fr ecuent ement e
+T omar ac c ión inmediata
+No a c eptable
+E stablec er plan es de 
+c ontin gen c ia
+AL T O
+AL T O
+BA JO
+BA JO
+MODERADO
+MODERADO
+Imp a c t o
+P r ob abilída d
+Met odología p ar a la ejecuc ión del pr o y ec t o
+Para la ejecución del proyecto de desarrollo del sistema para Barbería 
+Simois, se elige la metodología Scrum, un marco ágil de trabajo 
+especialmente indicado para entornos donde
+Los requerimientos pueden cambiar con frecuencia
+Es necesario entregar valor de forma incremental
+La participación del cliente es activa y continua.
+
+Esta elección se basa en los siguientes fundamentos
+Requerimientos cambiantes y crecimiento planificado: 
+La plataforma comenzará con un módulo de reservas, pero ya se 
+contempla su expansión hacia cursos, franquicias y otras 
+funcionalidades. Scrum permite que el Product Backlog evolucione 
+sprint a sprint, acomodando nuevas prioridades sin comprometer la 
+estructura del proyecto.
+===== PAGINA 15 =====
+Participación activa del cliente: 
+ Gastón Simois, fundador de la barbería, cumple el rol de Product Owner 
+con alta disponibilidad y conocimiento del negocio. Esto permite 
+aprovechar al máximo las ceremonias de Scrum (planning, reviews y 
+retrospectives), asegurando alineación entre lo que se desarrolla y lo 
+que necesita el negocio
+Equipo reducido y multifuncional: 
+ El equipo de desarrollo se organiza como un grupo interdisciplinario, 
+capaz de autogestionarse y colaborar sin jerarquías rígidas, alineado con 
+los principios de Scrum
+Entregas incrementales: 
+El sistema se construirá en Sprints de 2 a 4 semanas, cada uno 
+finalizando con un incremento funcional (por ejemplo, reservas, 
+notificaciones, reportes, etc.). Esto permite validar hipótesis de negocio y 
+técnicas desde etapas tempranas
+Reducción de riesgos: 
+Scrum mitiga riesgos comunes como: desalineación con el cliente, 
+errores tardíos en requerimientos, y falta de visibilidad. Las revisiones 
+periódicas y retrospectivas garantizan un control continuo sobre el 
+proceso.
+
+Scrum es, por tanto, la metodología más adecuada para acompañar la 
+naturaleza dinámica, evolutiva y emprendedora del proyecto Barbería 
+Simois.
+
+Aplicación concreta de Scrum al proyecto
+
+El proyecto se estructurará en Sprints de duración fija, comenzando por 
+uno inicial de descubrimiento y planificación. Cada Sprint incluirá
+Sprint Planning Meeting: Donde se acuerdan los objetivos del Sprint y 
+se seleccionan las historias del Product Backlog a desarrollar
+Daily Scrum: Reuniones diarias de 15 minutos para sincronizar al 
+equipo, detectar bloqueos e identificar avances.
+
+===== PAGINA 16 =====
+Sprint Review: Demostración del incremento desarrollado ante el Product 
+Owner y otros interesados.
+
+Sprint Retrospective: Reunión interna del equipo para identificar 
+oportunidades de mejora en el proceso de trabajo.
+
+Roles definidos
+
+Product Owner: Gastón Simois. Responsable de maximizar el valor del 
+producto, priorizar el backlog y validar los incrementos.
+
+Scrum Master: Coordinador metodológico y facilitador. Se encarga de 
+remover impedimentos, asegurar que se sigan los principios de Scrum y 
+promover la mejora continua.
+
+Equipo de desarrollo: Compuesto por dos desarrolladores, un diseñador y 
+un tester. Autónomo y responsable de entregar los incrementos 
+comprometidos.
+
+Artefactos utilizado
+Product Backlog: Lista priorizada y evolutiva de funcionalidades. Cada 
+elemento debe incluir su descripción, criterios de aceptación y valor de 
+negocio
+Sprint Backlog: Conjunto de tareas seleccionadas para el Sprint actual, 
+incluyendo definición técnica, subdivisiones en tareas y estimaciones
+Incremento: Resultado potencialmente entregable que representa una 
+mejora funcional del sistema, validada con criterios claros.
+
+Este marco metodológico ofrece la estructura, flexibilidad y orientación a 
+valor necesarias para garantizar el éxito del proyecto de Barbería Simois.
+===== PAGINA 17 =====
+Planifica c ión del P r o y ec t o
+Estructura de Descomposición del Trabajo (EDT)
+Diccionario EDT
+Gestión del Proyecto
+
+ 1.1 Reunión inicial y definición del alcanc
+Identificador EDT: 1.
+Cuenta de Control: Gestión del Proyect
+Descripción: Acordar objetivos generales y entregables del proyecto
+Fecha Actualización: [por definir
+Responsable: Coordinador del Proyect
+Descripción detallada: Encuentro con el cliente para acordar objetivos 
+generales, entregables esperados y límites del proyecto
+Criterios de Aceptación: Acta firmada de acuerdo de alcance
+Entregables: Acta de inicio, enunciado del alcance
+Supuestos: El cliente estará disponible para validar el alcance
+Recursos: Product Owner, Coordinador
+Hitos: Alcance aprobado. 
+
+1.2 Identificación y gestión de interesado
+Identificador EDT: 1.
+Cuenta de Control: Gestión del Proyect
+Descripción: Identificación de actores clave y plan de comunicación
+Fecha Actualización: [por definir
+Responsable: Coordinador del Proyect
+Descripción detallada: Análisis de los actores clave, su influencia y 
+expectativas. Elaboración de estrategias de comunicación
+Criterios de Aceptación: Matriz validada por el equipo
+Entregables: Lista de interesados, matriz poder/interés
+Supuestos: Todos los actores relevantes podrán ser identificados.
+===== PAGINA 18 =====
+Recursos: Coordinador, Product Owner
+Hitos: Interesados definidos.
+
+1.3 Planificación de riesgo
+Identificador EDT: 1.
+Cuenta de Control: Gestión del Proyect
+Descripción: Identificación y tratamiento de riesgos del proyecto
+Fecha Actualización: [por definir
+Responsable: Coordinador del Proyect
+Descripción detallada: Identificación y análisis de riesgos, plan de acción 
+preventivo/correctivo
+Criterios de Aceptación: Riesgos clasificados y validados
+Entregables: Registro y matriz de riesgos
+Supuestos: Riesgos identificables en etapa temprana
+Recursos: Coordinador
+Hitos: Matriz de riesgos completada.
+
+1.4 Gestión del cronograma y presupuest
+Identificador EDT: 1.
+Cuenta de Control: Gestión del Proyect
+Descripción: Estimación de plazos y costos
+Fecha Actualización: [por definir
+Responsable: Coordinador del Proyect
+Descripción detallada: Estimación de tiempos y costos por actividad. 
+Creación de líneas base
+Criterios de Aceptación: Cronograma validado
+Entregables: Cronograma, presupuesto inicial
+Supuestos: Tiempo estimado a partir de proyectos similares
+Recursos: Coordinador, Product Owner
+Hitos: Cronograma aprobado.
+
+1.5 Seguimiento y control del proyect
+Identificador EDT: 1.
+Cuenta de Control: Gestión del Proyect
+Descripción: Monitoreo y acción correctiva
+Fecha Actualización: [por definir
+Responsable: Coordinador del Proyect
+Descripción detallada: Actividades de monitoreo, evaluación de desvíos 
+y toma de acciones correctivas
+Criterios de Aceptación: Informes de seguimiento emitidos.
+===== PAGINA 19 =====
+Entregables: Reportes de avance
+Supuestos: Existencia de canales de comunicación activos
+Recursos: Coordinador
+Hitos: Informes quincenales completados
+Análisis y diseño
+ 2.1  Relevamiento de requerimiento
+Identificador EDT: 2.
+Cuenta de Control: Análisis y diseñ
+Descripción: Recolectar necesidades funcionales y no funcionales
+Fecha Actualización: [por definir
+Responsable: Equipo de desarroll
+Descripción detallada: Entrevistas y observación para detectar 
+necesidades del cliente y usuarios
+Criterios de Aceptación: Documento de requerimientos validado
+Entregables: Documento de requerimientos
+Supuestos: El cliente colaborará activamente
+Recursos: Product Owner, Analista
+Hitos: Requerimientos definidos.
+
+2.2 Elaboración de historias de usuari
+Identificador EDT: 2.
+Cuenta de Control: Análisis y diseñ
+Descripción: Creación de backlog inicial
+Fecha Actualización: [por definir
+Responsable: Product Owne
+Descripción detallada: Redacción de historias priorizadas, estimación de 
+esfuerzo, definición de criterios de aceptación
+Criterios de Aceptación: Historias listas para sprint planning
+Entregables: Product backlog inicial
+Supuestos: Disponibilidad del Product Owner
+Recursos: Product Owner, Scrum Master
+Hitos: Backlog aprobado.
+
+2.3 Diagramas (casos de uso, clases, arquitectura
+Identificador EDT: 2.
+Cuenta de Control: Análisis y diseñ
+Descripción: Modelado visual del sistema
+Fecha Actualización: [por definir
+Responsable: Equipo de desarrollo
+===== PAGINA 20 =====
+Descripción detallada: Visualización de la estructura y funcionamiento 
+del sistema para guiar el desarrollo
+Criterios de Aceptación: Diagramas revisados y validados
+Entregables: Diagramas UML y arquitectura
+Supuestos: Uso de herramientas de modelado
+Recursos: Analista, Diseñador
+Hitos: Modelado aprobado
+2.4 Validación de especificaciones con el client
+Identificador EDT: 2.
+Cuenta de Control: Análisis y diseñ
+Descripción: Aprobación formal de lo relevado y diseñado
+Fecha Actualización: [por definir
+Responsable: Product Owne
+Descripción detallada: Revisión y aprobación de requerimientos y 
+diseños por parte del Product Owner
+Criterios de Aceptación: Firma del acta de validación
+Entregables: Acta de validación
+Supuestos: Reunión de cierre de análisis disponible
+Recursos: Product Owner, Scrum Master
+Hitos: Validación formal realizada.
+
+ 3.  Desarrollo del sistema (Scrum)
+ 3.1  Sprint 1: Módulo de Reserva
+Identificador EDT: 3.
+Cuenta de Control: Desarrollo del sistem
+Descripción: Primer incremento funcional del sistema
+Fecha Actualización: [por definir
+Responsable: Equipo de desarroll
+Descripción detallada: Incluye interfaz de reservas y configuración de 
+agendas diferenciadas por barbero/local
+Criterios de Aceptación: Reserva completada y funcional
+Entregables: Interfaz y backend de agendas
+Supuestos: Disponibilidad de requerimientos validados
+Recursos: Frontend, Backend
+Hitos: Incremento entregado.
+
+3.2 Sprint 2: Notificacione
+Identificador EDT: 3.
+Cuenta de Control: Desarrollo del sistema.
+===== PAGINA 21 =====
+Descripción: Configuración de alertas automáticas
+Fecha Actualización: [por definir
+Responsable: Equipo de desarroll
+Descripción detallada: Envio automático de recordatorios por email/SMS 
+a clientes y barberos
+Criterios de Aceptación: Notificación recibida exitosamente
+Entregables: Módulo de notificaciones
+Supuestos: Acceso a servicios de correo/SMS
+Recursos: Backend
+Hitos: Alertas activas.
+
+3.3 Sprint 3: Reportes y estadística
+Identificador EDT: 3.
+Cuenta de Control: Desarrollo del sistem
+Descripción: Visualización de KPIs y datos operativos
+Fecha Actualización: [por definir
+Responsable: Equipo de desarroll
+Descripción detallada: Desarrollo de panel de administración con 
+reportes de turnos, cancelaciones y tendencias
+Criterios de Aceptación: Reportes exportables y visuales
+Entregables: Dashboard de administración
+Supuestos: Datos disponibles en la base
+Recursos: Backend, Analista
+Hitos: Panel operativo online.
+
+3.4 Sprint 4: Módulo de curso
+Identificador EDT: 3.
+Cuenta de Control: Desarrollo del sistem
+Descripción: Registro y gestión de capacitaciones
+Fecha Actualización: [por definir
+Responsable: Equipo de desarroll
+Descripción detallada: Permitir el alta, edición y eliminación de cursos 
+para barberos
+Criterios de Aceptación: Inscripción funcional
+Entregables: Módulo de cursos
+Supuestos: Contenidos definidos por el cliente
+Recursos: Backend, UI Designer
+Hitos: Primer curso publicado.
+
+===== PAGINA 22 =====
+4. Validación y cierr
+4.1 Testing funcional y de aceptació
+Identificador EDT: 4.
+Cuenta de Control: Validación y cierr
+Descripción: Verificación de funcionamiento
+Fecha Actualización: [por definir
+Responsable: QA / Client
+Descripción detallada: Ejecución de pruebas funcionales con casos 
+reales
+Criterios de Aceptación: Casos aprobados sin errores críticos
+Entregables: Reporte de pruebas
+Supuestos: Cliente disponible para validar
+Recursos: QA, Product Owner
+Hitos: Producto aceptado.
+
+4.2 Documentación técnica y de usuari
+Identificador EDT: 4.
+Cuenta de Control: Validación y cierr
+Descripción: Manuales de uso y mantenimiento
+Fecha Actualización: [por definir
+Responsable: Equipo técnic
+Descripción detallada: Creación de guías para usuarios y técnicos de 
+soporte
+Criterios de Aceptación: Manual entregado y claro
+Entregables: Manual técnico, guía de usuario
+Supuestos: Estándares definidos de antemano
+Recursos: Redactor técnico
+Hitos: Documentación entregada.
+
+4.3 Documentación técnica y de usuari
+Identificador EDT: 4.
+Cuenta de Control: Validación y cierr
+Descripción: Cierre formal y demostración
+Fecha Actualización: [por definir
+Responsable: Coordinador / Product Owne
+Descripción detallada: Presentación de la solución final ante el cliente
+Criterios de Aceptación: Aprobación por parte del cliente
+Entregables: Acta de cierre
+Supuestos: Cliente disponible
+Recursos: Equipo completo
+Hitos: Proyecto cerrado.
+
+===== PAGINA 23 =====
+4.4 Retrospectiva fina
+Identificador EDT: 4.
+Cuenta de Control: Validación y cierr
+Descripción: Evaluación del proceso y lecciones aprendidas
+Fecha Actualización: [por definir
+Responsable: Scrum Maste
+Descripción detallada: Discusión abierta sobre lo que funcionó, lo que 
+no, y mejoras futuras
+Criterios de Aceptación: Informe generado y consensuado
+Entregables: Informe de retrospectiva
+Supuestos: Participación activa del equipo
+Recursos: Todo el equipo Scrum
+Hitos: Lecciones documentadas.
+Cronograma del proyecto
+A c tividad pr inc ip al Dur ac ión estimada Justificac ión 
+met odológica
+Gestión del pr o y ec t o 5 días  Requier e planificac ión 
+inic ial y acuer do c on el 
+P r oduc t Owner
+Análisis y diseño 10 días  Rele v amient o , hist or ias de 
+usuar io , diagr amas y 
+v alidac ión
+Spr int 1: Gestión de r eser v as 30 días  Al ta pr ior idad, 
+func ionalidad c entr al
+Spr int 2 : N otificac iones 10 días  Apor ta v alor en la 
+e x per ienc ia del c lient e
+Spr int 3: Repor t es y análisis 2 0 días  P er mit e t omar dec isiones 
+estr at é gicas
+Spr int 4 : M ódulo de cur sos 15 días  E x p ansión del negoc io ( f ase 
+f or mativ a )
+V alidac ión final y c ier r e 1 7  días  I nc luy e prue b as, 
+documentac ión y 
+r etr ospec tiv a fina l
+ 
+Total estimado del proyecyto:  107 días
+===== PAGINA 24 =====
+Entregables previstos por sprints
+Spr int Entr egable pr inc ip al Tipo
+1 Int erf az func ional de 
+r eser v as
+Incr ement o usable
+2 Sist ema de aler tas y 
+notificac iones
+Incr ement o usable
+3 Módulo de r epor t es Incr ement o usable
+4 Registr o y gestión de cur sos 
+p ar a b ar ber os
+Incr ement o usable
+Final V alidac ión, entr ega final y 
+documentac ión
+P r oduc t o c omplet o
+Diagrama de gantt
+
+===== PAGINA 25 =====
+Soluc ión pr opuesta
+Arquitectura general
+La solución propuesta para el sistema de reservas y capacitación de 
+Barbería Simois adopta una arquitectura basada en tres capas lógicas
+Capa de presentación (frontend): Interfaz web responsiva para 
+usuarios (clientes, barberos, administrador)
+Capa de lógica de negocio (backend): Encargada de procesar reglas de 
+negocio, gestión de usuarios, reservas y capacitaciones
+Capa de datos (base de datos): Persistencia de la información en una 
+base relacional.
+
+
+===== PAGINA 26 =====
+Tecnologías seleccionadas y justificaciones
+C omponent e T ecnología elegida Justificac ión
+F r ont end Re ac t . js F r ame w or k moder no , 
+sopor ta SP A s (Single P age 
+Applications), ide al p ar a U X 
+fluida. A daptado al 
+p ar adigma de desar r ollo 
+incr emental.
+Bac k end Node. js + E xpr ess Plataf or ma liviana y 
+escalable p ar a ser vic ios 
+RES T , se int egr a bien c on 
+Re ac t y f a v or ec e el 
+desar r ollo r ápido .
+Base de dat os P ost gr eSQL Base de dat os r elac ional 
+r obusta, c on sopor t e A CID , 
+adecuada p ar a sist emas 
+tr ansac c ionales.
+A ut enticac ión JW T (JSON W eb T ok ens) Mecanismo segur o y 
+estándar p ar a sesiones en 
+aplicac iones w eb 
+distr ibuidas.
+Her r amientas de desar r ollo Git + GitHub C ontr ol de v er siones 
+distr ibuido , sopor t e p ar a 
+tr ab ajo en e q uipo y CI / CD .
+Her r amientas de modelado dr a w .io / L uc idc h ar t P ar a el modelado de 
+diagr amas de casos de uso , 
+c lases y flujos.
+U X / UI Figma P ar a la cr e ac ión de las 
+int erf ac es visuales.
+===== PAGINA 27 =====
+Adaptación a los requerimientos funcionales y no funcionales
+La elección de React.js permite satisfacer requerimientos de usabilidad, 
+rapidez de respuesta y adaptabilidad a dispositivos
+Node.js y PostgreSQL permiten garantizar integridad y escalabilidad, 
+claves para los futuros módulos de capacitación y posibles franquicias
+La modularidad de la arquitectura propuesta facilita la evolución del 
+sistema y su mantenibilidad, según lo requerido en los modelos de 
+calidad.
+Diagramas de apoyo (referenciales)
+Se incluirán en el documento final los siguientes diagramas
+Diagrama de context
+Diagrama de arquitectura genera
+Casos de uso principales (reserva, inscripción a cursos, 
+administración de usuarios
+Diagrama de clases preliminar
+
+Esta solución no solo responde a las necesidades actuales de la barbería, 
+sino que también es una base escalable y adaptable para su visión de 
+futuro.
+===== PAGINA 28 =====
+Supuest os de la soluc ión pr esenta da
+La solución técnica y metodológica desarrollada se basa en un conjunto de 
+supuestos que permiten enmarcar los límites del diseño y justificar 
+decisiones tomadas respecto a requerimientos, entorno operativo, 
+herramientas y metodologías. Estos supuestos son fundamentales para 
+establecer expectativas realistas sobre el alcance, complejidad y forma 
+de trabajo del proyecto.
+Supuestos sobre requerimientos
+Los requerimientos funcionales y no funcionales fueron definidos con 
+base en entrevistas al cliente (Product Owner) y reflejan una visión 
+actual del negocio, susceptible a cambios futuros
+El sistema se centra inicialmente en la gestión de reservas y registro de 
+capacitaciones, dejando la parte de certificación, evaluación y 
+franquicias para futuras fases
+El uso del sistema por parte de barberos y clientes se hará 
+mayoritariamente desde navegadores modernos, lo cual permite el 
+enfoque SPA (Single Page Application).
+Supuestos sobre el entorno
+La infraestructura disponible admite el despliegue de una arquitectura 
+basada en servicios web REST con backend y frontend separados
+El entorno de ejecución soporta PostgreSQL como sistema gestor de 
+base de datos
+Los usuarios cuentan con conectividad suficiente para el uso de una 
+aplicación web con acceso remoto en tiempo real
+No existen restricciones regulatorias que limiten el uso de servicios en la 
+nube o plataformas de terceros.
+Supuestos sobre la metodología
+El cliente tiene disponibilidad para cumplir el rol de Product Owner con 
+participación activa en los eventos Scrum ( planificaciones, revisiones y 
+retrospectivas )
+El equipo de desarrollo tiene experiencia previa en metodologías ágiles, 
+particularmente Scrum
+Los sprints tienen una duración de dos semanas, permitiendo entregas 
+incrementales validadas por el cliente.
+===== PAGINA 29 =====
+El alcance funcional planificado puede ser dividido y entregado en 
+incrementos sin necesidad de rediseños estructurales.
+Supuestos sobre herramientas y tecnologías
+Las tecnologías seleccionadas (React.js, Node.js, PostgreSQL) son 
+conocidas por el equipo y tienen soporte en la comunidad
+Se dispone de herramientas de modelado básico como draw.io o 
+Lucidchart para documentación
+El proyecto contará con un repositorio Git desde el inicio para gestión 
+de versiones y colaboración
+Se asume una arquitectura evolutiva, permitiendo sumar 
+funcionalidades sin modificar componentes principales ya 
+implementados.
+Estos supuestos permiten delimitar el marco de trabajo y establecer un 
+entorno controlado para el desarrollo, aceptando que la validez de la 
+solución estará condicionada a la permanencia o evolución de estas 
+condiciones iniciales.
+
+===== PAGINA 30 =====
+Uso de Herramientas de IAG
+En el desarrollo de este trabajo, se utilizaron herramientas de Inteligencia 
+Artificial Generativa como apoyo en diversas etapas de análisis, redacción y 
+validación conceptual. En particular, se empleó la plataforma ChatGPT de 
+OpenAI(modelo GPT-4).
+
+Propósitos específicos del uso
+Exploración conceptual: Se consultaron ventajas y consideraciones 
+técnicas para la elección de una arquitectura de software modular en 
+sistemas de reservas
+Redacción técnica: Se solicitó apoyo para refinar la redacción de los 
+objetivos específicos, describiendo con mayor claridad y coherencia 
+técnica las metas funcionales y estratégicas del sistema
+Gestión de riesgos: Se generó una lista preliminar de riesgos comunes 
+en proyectos ágiles y recomendaciones de mitigación, las cuales fueron 
+luego adaptadas y validadas con bibliografía académica
+Redacción general:  Se solicitó asistencia con validación general del 
+documento en términos de redacción y consistencia
+Comparar metodologías de trabajo para confirmar que Scrum es 
+adecuada: Se usó la herramienta para entender las diferencias entre 
+métodos ágiles y tradicionales, y se comprobó que Scrum es la mejor 
+opción para un proyecto que va creciendo con el tiempo y necesita 
+adaptarse fácilmente.

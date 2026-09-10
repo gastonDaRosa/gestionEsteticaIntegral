@@ -1,0 +1,397 @@
+P0000	[No Spacing]	Universidad ORT Uruguay
+P0001	[No Spacing]	Facultad de Ingeniería
+P0002	[Normal]	
+P0003	[Normal]	
+P0004	[Normal]	
+P0005	[Normal]	
+P0006	[Normal]	
+P0007	[Normal]	
+P0008	[Normal]	
+P0009	[Normal]	Agenda Estética Integral
+P0010	[Normal]	Entregado como requisito para la obtención del título de Analista Programador/Analista en Tecnologías de la Información
+P0011	[Normal]	
+P0012	[Normal]	
+P0013	[Normal]	
+P0014	[Normal]	
+P0015	[Normal]	
+P0016	[Normal]	
+P0017	[Normal]	Analía López – 331850
+P0018	[Normal]	Pablo Gallardo – 285516
+P0019	[Normal]	Gaston Da Rosa - 228001
+P0020	[Normal]	Tutor/a: XXXX XXXX
+P0021	[Normal]	
+P0022	[Normal]	
+P0023	[Normal]	2026
+P0024	[Normal]	
+P0025	[Normal]	Declaración de autoría
+P0026	[Normal]	Yo/Nosotros, Estudiante, Estudiante, declaro/declaramos que el trabajo que se presenta en esta obra es de mi propia mano. Puedo/Podemos asegurar que:
+P0027	[List Paragraph]	La obra fue producida en su totalidad mientras realizaba/mos el Proyecto Integrador de la carrera Analista Programador/Analista en Tecnologías de la Información;
+P0028	[List Paragraph]	Cuando he consultado el trabajo publicado por otros, lo he/mos atribuido con claridad;
+P0029	[List Paragraph]	Cuando he/mos citado obras de otros, he/mos indicado las fuentes. Con excepción de estas citas, la obra es enteramente mía/nuestra;
+P0030	[List Paragraph]	En la obra, he/mos acusado recibo de las ayudas recibidas;
+P0031	[List Paragraph]	Cuando la obra se basa en trabajo realizado conjuntamente con otros, he/mos explicado claramente qué fue contribuido por otros, y qué fue contribuido por mí/nosotros;
+P0032	[List Paragraph]	Ninguna parte de este trabajo ha sido publicada previamente a su entrega, excepto donde se han realizado las aclaraciones correspondientes.
+P0033	[Normal]	
+P0034	[Normal]	
+P0035	[Normal]	
+P0036	[Normal]	
+P0037	[Normal]	
+P0038	[Normal]	
+P0039	[Normal]	
+P0040	[Normal]	
+P0041	[Normal]	
+P0042	[Normal]	Abstract
+P0043	[Normal]	
+P0044	[Normal]	Palabras clave
+P0045	[Normal]	
+P0046	[Normal]	Índice
+P0047	[TOC Heading]	
+P0048	[Normal]	
+P0049	[Heading 1]	Introducción
+P0050	[Normal]	En el presente documento se presenta/detalla….
+P0051	[Normal]	
+P0052	[Heading 1]	Anteproyecto
+P0053	[Normal]	
+P0054	[Heading 2]	Presentación del cliente
+P0055	[Normal]	¿Quién es el cliente? ¿A qué se dedica? ¿Como llegamos a él?
+P0056	[Normal]	¿Cuál es su realidad actual?
+P0057	[Normal]	¿Cuáles son sus procesos de negocio principales?
+P0058	[Normal]	
+P0059	[Heading 2]	Presentación del problema
+P0060	[Normal]	¿Cuáles de sus procesos actuales plantean problemas?
+P0061	[Normal]	¿Cómo se define la problemática a solucionar?
+P0062	[Normal]	Comentar cual es el proceso de negocio[1] del cliente, que es lo que hace hoy en día y cuáles son los problemas que plantea.
+P0063	[Normal]	¿Están usando algún software actualmente?
+P0064	[Normal]	¿Cuál es el entorno tecnológico de los clientes y usuarios?
+P0065	[Normal]	¿Cuáles son los pros y contras de la situación actual?
+P0066	[Normal]	¿Cuál es la oportunidad de mejora?
+P0067	[pf0]	
+P0068	[pf0]	[1] Los Procesos de Negocio son las tareas o conjunto de actividades realizadas por una empresa para alcanzar sus resultados y generar más valor al cliente. Es decir, que cualquier conjunto de actividades, tareas y comportamientos realizados por personas o máquinas, ya sea dentro de la empresa, entre sectores o entre empresas, puede conformar un proceso de negocio.
+P0069	[pf0]	La idea es que dichas actividades o tareas, llevadas a cabo siguiendo una lógica (un flujo), provoquen la obtención de los objetivos de la organización o la resolución de problemas del negocio. Para lograrlo cada proceso debe mostrar qué se debe hacer, de qué manera y por quién.
+P0070	[Normal]	
+P0071	[Heading 2]	Alternativas y solución propuesta
+P0072	[Normal]	
+P0073	[paragraph]	¿Existe un producto en plaza que solucione la problemática? ¿Porque no es aplicable?
+P0074	[paragraph]	¿Porque desarrollar algo nuevo?
+P0075	[paragraph]	
+P0076	[paragraph]	Presentar alternativas de implementación (arquitecturas o tecnologías)
+P0077	[paragraph]	
+P0078	[paragraph]	Tecnologías y herramientas seleccionadas (¿porque estas tecnologías y no otras? La respuesta debe estar fundamentada en adecuación a necesidades del cliente o del producto, no a comodidad del desarrollador).
+P0079	[Normal]	
+P0080	[Heading 2]	Lista de necesidades
+P0081	[Normal]	Con el entendimiento del proceso al que se le quiere dar soporte y mejorar ahora podremos bajar un listado de necesidades adecuado que sirva como base para la definición del alcance del proyecto y del producto a entregar.
+P0082	[Normal]	
+P0083	[Heading 2]	Objetivos del proyecto/producto
+P0084	[Normal]	
+P0085	[Normal]	Que espero haber logrado al terminar tu proyecto.
+P0086	[Normal]	Estos pueden incluir entregables, activos u objetivos más intangibles como mejora del desempeño, tiempos de respuesta, etc.
+P0087	[Normal]	Estos objetivos se deben alcanzar en un tiempo específico y se debe poder determinar su cumplimiento al finalizar el proyecto
+P0088	[Normal]	
+P0089	[Heading 2]	Gestión de interesados
+P0090	[Normal]	Generalmente los involucrados del proyecto caen dentro de los siguientes grupos:
+P0091	[List Paragraph]	Beneficiarios
+P0092	[List Paragraph]	Los que lo implementan / ejecutan
+P0093	[List Paragraph]	Los que toman las decisiones
+P0094	[List Paragraph]	Los que financian
+P0095	[List Paragraph]	
+P0096	[Heading 2]	Lista de requerimientos
+P0097	[Normal]	Los bajamos a tierra lo más exhaustivo posible para asegurarse de determinar un alcance y cota adecuada y realista para el tiempo de trabajo real (funcionales y no funcionales).
+P0098	[Normal]	Recordar que es necesario ponderar y priorizar los requerimientos o backlog de producto (considerar precedencias).
+P0099	[Normal]	Considerar en esta priorización, lo que quiere el cliente, lo que es necesario para lograr las funcionalidades más importantes (aquellas de las que dependen los requerimientos marcados como importantes del cliente).
+P0100	[Normal]	
+P0101	[Heading 3]	Requerimientos funcionales
+P0102	[List Paragraph]	RF1. Nombre: Descripción. Reglas de negocio aplicables y proceso de negocio al que responde. Dependencias. Prioridad.
+P0103	[List Paragraph]	RF#. Nombre: Descripción. Reglas de negocio aplicables. Dependencias. Prioridad.
+P0104	[List Paragraph]	…
+P0105	[List Paragraph]	
+P0106	[Normal]	
+P0107	[Heading 3]	Requerimientos no funcionales
+P0108	[Normal]	RNF 1. Descripción. Tipo. Referencias
+P0109	[Normal]	RNF 2. Descripción
+P0110	[Normal]	…
+P0111	[Normal]	
+P0112	[Heading 2]	Arquitectura
+P0113	[Normal]	Descripción de la arquitectura propuesta para implementar la solución.
+P0114	[Normal]	
+P0115	[Caption]	Ilustración 1. Diagrama de arquitectura propuesta
+P0116	[Normal]	Explicación de la arquitectura, ventajas, etc.
+P0117	[Normal]	
+P0118	[Heading 2]	Análisis y diseño preliminar
+P0119	[Heading 3]	Diagrama de Clases
+P0120	[Heading 3]	Diagrama de …
+P0121	[Heading 2]	Plan de proyecto
+P0122	[Heading 3]	Metodología / Marco de trabajo
+P0123	[Normal]	Que metodología, marco de trabajo (o adaptación) se utilizará para la gestión del proyecto.
+P0124	[Normal]	Que técnicas, métodos y procedimientos se van a seguir durante el desarrollo de un proyecto para cumplir los objetivos del proyecto.
+P0125	[Normal]	
+P0126	[Heading 3]	Plan de gestión de riesgos
+P0127	[Normal]	Descripción de como llevarán a cabo la gestión de riesgos e indicar como clasificarán probabilidad, impacto y exposición.
+P0128	[Normal]	Se debe definir los criterios para clasificar riesgos. Ejemplo:
+P0129	[Normal]	
+P0130	[Normal]	
+P0131	[Normal]	
+P0132	[Normal]	La Gestión de Riesgos se hace durante TODO EL PROYECTO. Los riesgos cambian a medida que avanza el proyecto, unos pueden desaparecer y otros surgir.
+P0133	[Caption]	
+P0134	[Caption]	Tabla 1. Riesgos identificados
+P0135	[Caption]	Tabla 2. Gestión de riesgos
+P0136	[Normal]	
+P0137	[Heading 3]	Plan de calidad (SQA)
+P0138	[Normal]	Descripción del plan de calidad considerando tanto la calidad del código, del producto, del proceso y de la documentación:
+P0139	[Normal]	cómo van a codificar -nomenclatura, documentación/comentario del código-,
+P0140	[Normal]	qué estándares usarán, como van a documentar -302, 303 y 306-,
+P0141	[Normal]	qué tipo de pruebas van a realizar -unitarias, cruzadas, integración, sistema, UATs, calidad de código-,
+P0142	[Normal]	cómo van a documentar los casos de prueba y cuando los ejecuten como van a documentar el resultado de las pruebas,
+P0143	[Normal]	van a realizar pruebas automatizadas o herramientas que provean un nivel adicional seguridad y calidad del código como SonarQube,
+P0144	[Normal]	cómo van a documentar y gestionar/planificar los cambios y retrabajo derivados de los hallazgos,
+P0145	[Normal]	cuando van a realizar las pruebas, en que instancias -ejemplo al terminar un componente realizar pruebas unitarias o de integración por el equipo de desarrollo, al terminar un entregable que será presentado al cliente pruebas de sistema por parte del equipo de desarrollo y pruebas de aceptación del cliente (UAT)-.
+P0146	[Normal]	Como se va a registrar la aceptación del entregable por el cliente.
+P0147	[Normal]	
+P0148	[Heading 3]	Plan de configuración de software (SCM)
+P0149	[Normal]	¿Como van a gestionar la configuración y control de versionado? ¿Dónde y cómo se va a gestionar? ¿Con que herramientas? ¿Cuántas ramas? ¿Cuándo y bajo que circunstancias se hace merge o promueve una versión para deploy?
+P0150	[Normal]	
+P0151	[Heading 3]	Plan de capacitación
+P0152	[List Paragraph]	Capacitación del equipo de desarrollo
+P0153	[Normal]	¿Como se va a capacitar el equipo en las tecnologías, estándares, servicios o plataformas que se utilizaran?
+P0154	[List Paragraph]	Capacitación del cliente
+P0155	[Normal]	Cuando y de que forma se va a capacitar al cliente. ¿Es un cliente técnico (transferencia)? ¿Es un cliente funcional (capacitación funcional)? ¿Se puede aprovechar las UAT y las muestras para avanzar en este tema? Manuales, videos, demos.
+P0156	[Normal]	
+P0157	[Heading 2]	Compromiso de trabajo
+P0158	[Normal]	¿Cuál es el compromiso de trabajo del equipo? Cual Por mi parte me comprometo a destinar 35 horas semanales que estarán distribuidas aproximadamente como se muestra en la Tabla 4.
+P0159	[Normal]	¿Cuáles son los compromisos del cliente? Disponibilidad para consultas y definir interlocutores válidos y respaldos si se indisponibiliza, si además es el empleador por ejemplo si habilita destinar horas de la jornada al proyecto,
+P0160	[Normal]	
+P0161	[Heading 2]	Cronograma de trabajo y estimación de esfuerzo
+P0162	[Normal]	Cuál será la dedicación semanal al proyecto expresada en horas/hombre. Como se van a distribuir. Cuál es el esfuerzo estimado total para el proyecto. ¿En cuantos sprints?, ¿de qué duración cada sprint?
+P0163	[Normal]	Sprint 1 (Anteproyecto) – Fecha inicio: dd/mm/yyy fin: dd/mm/yyy (##h/ utilizadas ##h)
+P0164	[Normal]	Tarea 1 (#hs)
+P0165	[Normal]	Tarea2 (#h)
+P0166	[Normal]	…
+P0167	[Normal]	Sprint 2 – (Entregable/s) - Fecha inicio: dd/mm/yyy fin: dd/mm/yyy (##h/ utilizadas ##h)
+P0168	[Normal]	Tarea 1 (#hs)
+P0169	[Normal]	Tarea2 (#h)
+P0170	[Normal]	…
+P0171	[Normal]	
+P0172	[Normal]	Sprint # – (Entregable/s) - Fecha inicio: dd/mm/yyy fin: dd/mm/yyy (##h/ utilizadas ##h)
+P0173	[Normal]	Tarea 1 (#hs)
+P0174	[Normal]	Tarea2 (#h)
+P0175	[Normal]	…
+P0176	[Normal]	
+P0177	[Normal]	
+P0178	[Heading 2]	Alcances y limitaciones
+P0179	[Normal]	El alcance puede ser positivo (lo que está incluido en el proyecto) o negativo (lo que no formará parte de este proyecto)
+P0180	[Normal]	Que nos permite definir el alcance:
+P0181	[Normal]	Establecer expectativas claras: Un alcance bien definido ayuda a establecer expectativas claras entre los miembros del equipo, los clientes y los stakeholders, evitando malentendidos que puedan surgir más adelante.
+P0182	[Normal]	Evitar desviaciones costosas: Un alcance claro permite a los equipos mantenerse enfocados en sus objetivos, evitando desviaciones que puedan aumentar los costos y retrasar la finalización del proyecto.
+P0183	[Normal]	Asegurar la satisfacción del cliente: Al establecer y cumplir con el alcance acordado, se garantiza que se cumplan las expectativas del cliente, lo que aumenta su satisfacción y fomenta la confianza en el equipo del proyecto.
+P0184	[Normal]	Facilitar la comunicación entre los equipos: Un alcance bien definido y comunicado facilita la colaboración entre los miembros del equipo, ya que todos comprenden las metas y objetivos del proyecto.
+P0185	[Normal]	
+P0186	[Normal]	
+P0187	[Heading 1]	Desarrollo del proyecto
+P0188	[Heading 2]	Sprint 1 (dd-mm-yyyy / dd-mm-yyyy)
+P0189	[Heading 3]	Planificación del sprint
+P0190	[Normal]	El objetivo principal de este sprint …….
+P0191	[Heading 3]	Resumen de tareas
+P0192	[Heading 3]	Detalle de las tareas realizadas y no completadas
+P0193	[Normal]	Comentar cualquier cambio o ajuste a las tareas que se planifico originalmente, si surgieron nuevos requerimientos comentar, pero detallar en apartado nuevos requerimientos. Vincular a anexo de casos de uso/historias de usuario y a RF/RNF detallados en anteproyecto.
+P0194	[Normal]	Incluir además que tareas de las planificadas o replanificadas para este sprint no se pudieron terminar o realizar. En caso de que no ocurra se elimina titulo o se coloca No Aplica en la descripción.
+P0195	[Heading 3]	Entrega del trabajo a los interesados
+P0196	[Normal]	¿Hubo entrega o muestra al cliente? ¿Se realizaron UATs? ¿Cuál fue el feedback? ¿Cuál fue el resultado de la muestra o UAT? Agregar registros de pruebas en un Anexo y referenciarlo desde aquí. En caso de que no ocurra se elimina titulo o se coloca No Aplica en la descripción.
+P0197	[Heading 3]	Cierre/revisión del sprint
+P0198	[Normal]	¿Se logro los objetivos del sprint? ¿En qué grado? Comentario general del desempeño.
+P0199	[List Paragraph]	Desvíos y gestión de riesgos
+P0200	[Normal]	¿Se materializaron riesgos? ¿Como los gestionaron? ¿Qué impactos generó? En caso de que no ocurra se elimina título o se coloca No Aplica en la descripción.
+P0201	[List Paragraph]	Nuevos requerimientos surgidos
+P0202	[List Paragraph]	Descripción de los nuevos requerimientos que surgieron y se agregaron a este sprint
+P0203	[List Paragraph]	En caso de que no ocurra se elimina título o se coloca No Aplica en la descripción.
+P0204	[List Paragraph]	
+P0205	[List Paragraph]	Retrabajo derivado de los problemas no resueltos del sprint anterior
+P0206	[Normal]	Si por ejemplo se encuentra problemas derivados de un error y cambio explicar.
+P0207	[List Paragraph]	Resumen del esfuerzo dedicado en el sprint
+P0208	[Normal]	
+P0209	[Caption]	Ilustración 1-Análisis de esfuerzo del sprint por tarea
+P0210	[Normal]	
+P0211	[Caption]	Ilustración 2-Total horas estimadas vs total horas reales
+P0212	[Normal]	Incluir comentarios/observaciones sobre el desempeño del sprint.
+P0213	[Normal]	
+P0214	[List Paragraph]	Gráfica de avance
+P0215	[Normal]	
+P0216	[Caption]	Ilustración 3. Burndown - Sprint 2
+P0217	[List Paragraph]	Ajuste del plan de trabajo del próximo sprint
+P0218	[Normal]	En función a como se desarrolló este sprint si surgieron cambios en la planificación para el próximo sprint detallar los cambios (tanto si por ejemplo se adelantó trabajo y por ende una tarea que estaba planificada para el próximo sprint se hizo en este como si surgieron requerimientos nuevos o se postergaron tareas de este para el próximo). En caso de que no ocurra se elimina título o se coloca No Aplica en la descripción.
+P0219	[Normal]	Tareas que se quitan del próximo sprint:
+P0220	[List Paragraph]	Tarea # - (##hrs)
+P0221	[Normal]	Tareas que se agregan al próximo sprint:
+P0222	[List Paragraph]	Tarea ## (#hrs)
+P0223	[List Paragraph]	Tarea ### (##hrs)
+P0224	[Normal]	Tareas reestimadas:
+P0225	[List Paragraph]	Tarea ####, explicar razón (#hrs).
+P0226	[Normal]	Si tenía horas de reserva y se utilizarán comentarlo.
+P0227	[Normal]	
+P0228	[Heading 2]	Sprint # (dd-mm-yyyy / dd-mm-yyyy)
+P0229	[Heading 3]	Planificación del sprint
+P0230	[Normal]	El objetivo principal de este sprint …….
+P0231	[Heading 3]	Resumen de tareas
+P0232	[Normal]	
+P0233	[Heading 3]	Detalle de las tareas realizadas y no completadas
+P0234	[Heading 3]	Entrega del trabajo a los interesados
+P0235	[Normal]	
+P0236	[Heading 3]	Cierre/revisión del sprint
+P0237	[List Paragraph]	Desvíos y gestión de riesgos
+P0238	[List Paragraph]	Nuevos requerimientos surgidos
+P0239	[List Paragraph]	Retrabajo derivado de los problemas no resueltos en el sprint anterior
+P0240	[List Paragraph]	Resumen del esfuerzo dedicado en el sprint
+P0241	[List Paragraph]	Gráfica de avance
+P0242	[List Paragraph]	Ajustes del plan de trabajo del próximo sprint
+P0243	[Normal]	
+P0244	[Normal]	
+P0245	[Heading 1]	Cierre de proyecto
+P0246	[Heading 2]	Introducción
+P0247	[Normal]	Que se va a ver en esta sección
+P0248	[Normal]	
+P0249	[Heading 2]	Pila de producto final
+P0250	[Normal]	De lo planificado originalmente como quedo la pila de producto final (salió algo entro algo, sufrió cambios el alcance).
+P0251	[Normal]	
+P0252	[Heading 2]	Diseño final de la solución
+P0253	[Heading 3]	Arquitectura final de la solución
+P0254	[Normal]	Diagrama final de la solución y breve explicación de sus componentes y servicios. Si hay otros diagramas (deploy, componentes, MER o tablas, etc.).
+P0255	[List Paragraph]	
+P0256	[Normal]	
+P0257	[Caption]	Ilustración 2. Diagrama final de la solución
+P0258	[Heading 3]	Detalle de tecnologías y servicios de terceros utilizados
+P0259	[Normal]	Aquí debe listar las tecnologías, servicios de terceros utilizados finalmente en la solución.
+P0260	[Heading 3]	Diagrama de Clases
+P0261	[Heading 3]	MER/Diagrama de tablas
+P0262	[Normal]	
+P0263	[Heading 2]	Ejecución de los planes
+P0264	[Heading 3]	Introducción
+P0265	[Normal]	Explicar cómo se llevaron a cabo los planes y si sufrieron modificaciones.
+P0266	[Heading 3]	Plan de calidad
+P0267	[Normal]	Referenciar evidencia de testing en Anexos
+P0268	[Heading 3]	Plan de configuración de software
+P0269	[Heading 3]	Plan de capacitación
+P0270	[Heading 3]	Plan de gestión de riesgos
+P0271	[Normal]	
+P0272	[Heading 2]	Uso de sistemas de Inteligencia Artificial Generativa durante el proyecto
+P0273	[Normal]	Deben describirse todas las herramientas de IA generativa utilizadas durante el proyecto, ya sea como copiloto en el desarrollo, investigación sobre tecnologías no conocidas, integración de herramientas como parte de las funcionalidades implementadas, etc.
+P0274	[Normal]	En todos los casos se deberán incluir evidencias de su utilización.
+P0275	[Normal]	
+P0276	[Heading 1]	Conclusiones
+P0277	[Heading 2]	Introducción
+P0278	[Normal]	Explicar que van a describir en las conclusiones el camino recorrido, cumplimiento de objetivos, calidad del producto obtenido, aprendizajes (gestión de proyecto y cliente, desarrollo de habilidades, etc.), experiencias ganadas, etc.
+P0279	[Heading 2]	Grado de cumplimiento de objetivos
+P0280	[Normal]	Por cada objetivo del anteproyecto, argumente de que forma cumplido y en caso de no haberlo cumplido detalle los motivos.
+P0281	[Heading 2]	Grado de satisfacción del cliente
+P0282	[Normal]	Incluir nota del cliente con sus apreciaciones sobre el trabajo con el equipo de proyecto, el producto obtenido, y el proceso en general.
+P0283	[Normal]	Resumir el resultado de las instancias en las que durante el proyecto el cliente dio su conformidad con los entregables obtenidos (evidencia de UATs, actas de reunión, comunicaciones).
+P0284	[Heading 2]	Lecciones aprendidas
+P0285	[Normal]	Analice que cosas entiende que realizo correctamente durante el proyecto (estrategias, formas de trabajo, decisiones, tecnologías elegidas, etc.) y detalle las posibles áreas de mejora que haya detectado durante el proceso de desarrollo del proyecto.
+P0286	[Heading 2]	Análisis del esfuerzo global del proyecto
+P0287	[Normal]	Su proyecto en números. Estimaciones vs Realidad. Total de horas del proyecto y por sprint.
+P0288	[Normal]	Distribución del tiempo de trabajo en el proyecto (como se distribuyo el total de horas entre análisis de requerimientos, diseño, implementación, testing, gestión).
+P0289	[Heading 2]	Posibles mejoras y desarrollos futuros
+P0290	[Normal]	Cuáles son los próximos pasos con el producto y cliente. Que evoluciones puede tener el producto para una próxima versión o iteración.
+P0291	[Heading 2]	Reflexiones finales
+P0292	[Normal]	Aquí puede explayarse sobre su experiencia en esta instancia de evaluación y formación de su carrera. Que le aporto, que rescata, etc.
+P0293	[Normal]	
+P0294	[Heading 1]	Bibliografía
+P0295	[EndNote Bibliography]	
+P0296	[Normal]	Ver formato y ejemplos en 302
+P0297	[Normal]	
+P0298	[Normal]	
+P0299	[Normal]	
+P0300	[Normal]	
+P0301	[Normal]	
+P0302	[Normal]	
+P0303	[Heading 1]	Glosario
+P0304	[Normal]	
+P0305	[Normal]	
+P0306	[Heading 1]	Anexos
+P0307	[Heading 2]	Datos de acceso a la solución desplegada y repositorio GitHub
+P0308	[Heading 2]	Actas: Reuniones de validación de usuario
+P0309	[Heading 2]	Desarrollo de casos de uso / Historias de usuarios
+P0310	[Heading 2]	Evidencia de testing
+P0311	[Heading 2]	Manual de deploy
+P0312	[Heading 2]	Manual de Usuario
+P0313	[Heading 2]	Inventario de recursos utilizados
+P0314	[Normal]	
+P0315	[Caption]	Tabla 7. Versión de recursos utilizados
+P0316	[Normal]	
+
+TABLE 0
+R000	Imagen firma	Imagen firma	Imagen firma		
+R001	Estudiante	Estudiante	Estudiante		
+R002	Fecha entrega	Fecha entrega	Fecha entrega		
+
+TABLE 1
+R000	1. Criterios para valorar el impacto del riesgo	1. Criterios para valorar el impacto del riesgo	1. Criterios para valorar el impacto del riesgo	
+R001				
+R002	Impacto	Alto	Medio	Bajo
+R003	Valor	3	2	1
+R004	Criterio	Implica un atraso en el proyecto de más del 30% del plazo	El atraso en plazos estará entre 10 y 30%	El atraso será menor del 10%
+R005	Criterio	Se alcanzará menos del 50% del objetivo del proyecto	Se alcanzará por lo menos un 70% del objetivo	Se alcanzará más del 70% del objetivo
+R006	Criterio	El entregable no cumplirá con los requisitos mínimos aceptables	El entregable cumplirá con los requisitos mínimos y la mayoría de los otros	El entregable cumplirá con los requisitos mínimos y casi la totalidad de los otros
+
+TABLE 2
+R000	2. Criterios para valorar la probabilidad del riesgo	2. Criterios para valorar la probabilidad del riesgo	2. Criterios para valorar la probabilidad del riesgo	
+R001				
+R002	Probabilidad	Alto	Medio	Bajo
+R003	Valor	3	2	1
+R004	Criterio	Los antecedentes muestran que es altamente probable que ocurra	Los antecedentes indican que puede no ocurrir a menos que suceda el evento XXXX	No ha ocurrido o ha sido en forma muy excepcional
+R005	Criterio	La incertidumbre es tan alta que se considera de alta probabilidad	El equipo considera que podrá actuar para controlar que el riesgo no ocurra	Las condiciones del proyecto hacen poco probable que ocurra
+
+TABLE 3
+R000	3. Nivel de exposición	3. Nivel de exposición	3. Nivel de exposición	3. Nivel de exposición	
+R001					
+R002			Probabilidad	Probabilidad	Probabilidad
+R003			1	2	3
+R004	Impacto	3	3	6	9
+R005	Impacto	2	2	4	6
+R006	Impacto	1	1	2	3
+
+TABLE 4
+R000	Identificación	Detalle	Probabilidad	Impacto	Nivel de exposición
+R001	R1				
+R002	R2				
+R003	R3				
+R004	R4				
+R005	R#				
+
+TABLE 5
+R000	Identificación	Plan de mitigación	Plan de contingencia
+R001	R1		
+R002	R2		
+R003	R3		
+R004	R4		
+R005	R#		
+
+TABLE 6
+R000	Nombre de la tarea	Horas estimadas	Horas totales	Estado
+R001	Tarea 1			Finalizado
+R002	Tarea 2			En Proceso
+R003	Tarea 3			Replanificada para SP#
+R004	Tarea 4			Eliminada del alcance
+R005	Tarea 5			
+R006	Tarea 6			
+R007	Tarea #			
+R008	Total	###	###	
+
+TABLE 7
+R000	Nombre de la tarea	Horas estimadas	Horas totales	Estado
+R001				
+R002				
+R003				
+R004				
+R005				
+R006	Total	##	##	
+
+TABLE 8
+R000	Aplicación / Herramienta /Framework	Versión
+R001		
+R002		
+R003		
+R004		
+R005		
+R006		
+R007		
+R008		
+R009		
+R010		

@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: estetica-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-estetica_db}
+      POSTGRES_USER: ${POSTGRES_USER:-estetica_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-estetica_dev_pass}
+      TZ: America/Montevideo
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-estetica_admin} -d ${POSTGRES_DB:-estetica_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: estetica-n8n
+    restart: unless-stopped
+    environment:
+      - N8N_PORT=5678
+      - GENERIC_TIMEZONE=America/Montevideo
+      - TZ=America/Montevideo
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  postgres_data:
+  n8n_data:

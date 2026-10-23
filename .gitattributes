@@ -1,0 +1,35 @@
+# =========================================================================
+# Normalización Multiplataforma (Windows / macOS / Linux)
+# Evita conflictos de saltos de línea (CRLF vs LF) entre integrantes
+# =========================================================================
+* text=auto eol=lf
+
+# Archivos de código, configuración y scripts siempre en LF
+*.java text eol=lf
+*.xml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+
+# Archivos exclusivos de Windows (si llegaran a existir)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Archivos binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.jar binary

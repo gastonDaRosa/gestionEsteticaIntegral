@@ -1,0 +1,61 @@
+# =========================================================================
+# Entorno y Secretos Locales
+# =========================================================================
+.env
+.env.local
+.env.*.local
+
+# =========================================================================
+# Backend (Java / Spring Boot / Maven)
+# =========================================================================
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# =========================================================================
+# Frontend (React / Node / Vite)
+# =========================================================================
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================================================================
+# Almacenamiento Local Temporal (Comprobantes de Transferencia en Dev)
+# =========================================================================
+uploads/
+storage/
+
+# =========================================================================
+# Docker Data Volumes Locales
+# =========================================================================
+docker/volumes/
+
+# =========================================================================
+# IDEs y Sistema Operativo
+# =========================================================================
+.idea/
+*.iws
+*.iml
+*.ipr
+.project
+.classpath
+.settings/
+.factorypath
+.DS_Store
+Thumbs.db
+Desktop.ini

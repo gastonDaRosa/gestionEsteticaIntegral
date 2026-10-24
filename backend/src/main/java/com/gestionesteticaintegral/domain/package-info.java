@@ -7,7 +7,9 @@
  *
  * - Identidad y Acceso: User, Role, Permission, AccessIdentity
  * - Clientes y Fichas: Client, PreConsultationForm, ClinicalRecord, DataConsent
- * - Catálogo y Agenda: TreatmentService, Professional, Availability, FrequentContent
+ * - Catálogo y Agenda: TreatmentService, Professional, ProfessionalService,
+ *   ProfessionalAvailability, ServiceAvailability, ProfessionalBlock,
+ *   AvailabilityMode, FrequentContent
  * - Reservas y Atención: Booking, BookingStatus, Attendance
  * - Pagos y Comprobantes: Payment, PaymentMethod, PaymentStatus, Receipt, LatePaymentIncident
  * - Packs y Cuponeras: VoucherType, VoucherPurchase, Voucher, VoucherMovement

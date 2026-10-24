@@ -19,7 +19,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Configuración base de seguridad y CORS (RF01 / RNF01).
- * Roles contemplados: CLIENT, ADMIN, COLLABORATOR.
+ * Roles contemplados: ADMIN, COLABORADOR, CLIENTE.
  */
 @Configuration
 @EnableWebSecurity

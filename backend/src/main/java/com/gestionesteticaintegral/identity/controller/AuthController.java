@@ -21,13 +21,6 @@ public class AuthController {
 
     private final GoogleAuthService googleAuthService;
 
-    @PostMapping("/register")
-    public String Register(@RequestBody String entity) {
-        // TODO: process POST request
-
-        return entity;
-    }
-
     @PostMapping("/google")
     public ResponseEntity<AuthResponse> authenticateWithGoogle(@Valid @RequestBody GoogleAuthRequest request) {
         AuthResponse response = googleAuthService.authenticate(request);

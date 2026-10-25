@@ -1,0 +1,189 @@
+package com.gestionesteticaintegral.domain;
+
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Account shared by customers and staff.
+ *
+ * Client and Professional own their business profiles and reference this
+ * account.
+ * An account may have both profiles. AccessIdentity owns web credentials when
+ * web access is enabled.
+ */
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false, updatable = false)
+    private UUID id;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role;
+
+    @Email
+    @Column(name = "email_access", unique = true, length = 254)
+    private String emailAccess;
+
+    @Column(name = "phone", unique = true, length = 32)
+    private String phone;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private UserStatus status;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "last_access_at")
+    private Instant lastAccessAt;
+
+    protected User() {
+        // Required by JPA.
+    }
+
+    private User(String emailAccess, String phone, Role role) {
+        this.emailAccess = normalizeEmail(emailAccess);
+        this.phone = normalizePhone(phone);
+        requireContact(this.emailAccess, this.phone);
+        this.role = Objects.requireNonNull(role, "Role is required");
+        this.status = UserStatus.ACTIVE;
+    }
+
+    /** Public registration always starts with the CUSTOMER role. */
+    public static User registerCustomer(String emailAccess, String phone) {
+        return new User(emailAccess, phone, Role.CUSTOMER);
+    }
+
+    /** The caller must verify that an administrator authorized staff creation. */
+    public static User createAdministrativeUser(String emailAccess, String phone, Role role) {
+        if (role == null || !role.canBeProfessional()) {
+            throw new IllegalArgumentException("Administrative creation requires ADMIN or COLLABORATOR");
+        }
+        return new User(emailAccess, phone, role);
+    }
+
+    /**
+     * Changes an existing account's role. The authorized application service must
+     * create or update the required Client/Professional profile in the same
+     * transaction.
+     * Promotion to COLLABORATOR preserves any existing Client profile and history.
+     */
+    public void changeRole(Role role) {
+        /**
+         * Cambia únicamente el rol del usuario.
+         *
+         * El servicio administrativo debe verificar que quien solicita el cambio
+         * tiene rol ADMIN. Si asigna COLLABORATOR, debe crear o vincular la ficha
+         * Professional al mismo User en la misma transacción. Si falla cualquiera
+         * de las dos operaciones, debe revertir ambas.
+         *
+         * Si el usuario ya tiene una ficha Client, se conserva junto con su historial.
+         * El registro público nunca debe llamar a este método para asignar roles.
+         */
+        this.role = Objects.requireNonNull(role, "Role is required");
+    }
+
+    public void updateContact(String emailAccess, String phone) {
+        String nextEmail = normalizeEmail(emailAccess);
+        String nextPhone = normalizePhone(phone);
+        requireContact(nextEmail, nextPhone);
+        this.emailAccess = nextEmail;
+        this.phone = nextPhone;
+    }
+
+    public void changeStatus(UserStatus status) {
+        this.status = Objects.requireNonNull(status, "Status is required");
+    }
+
+    public void recordSuccessfulAccess(Instant accessedAt) {
+        this.lastAccessAt = Objects.requireNonNull(accessedAt, "Access time is required");
+    }
+
+    @PrePersist
+    private void beforeInsert() {
+        validateState();
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
+    @PreUpdate
+    private void beforeUpdate() {
+        validateState();
+    }
+
+    private void validateState() {
+        Objects.requireNonNull(role, "Role is required");
+        Objects.requireNonNull(status, "Status is required");
+        requireContact(emailAccess, phone);
+    }
+
+    private static void requireContact(String email, String phone) {
+        if (email == null && phone == null) {
+            throw new IllegalArgumentException("Email or phone is required");
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizePhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        return phone.trim();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public String getEmailAccess() {
+        return emailAccess;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getLastAccessAt() {
+        return lastAccessAt;
+    }
+}

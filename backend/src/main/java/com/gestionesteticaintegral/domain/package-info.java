@@ -5,7 +5,7 @@
  * único paquete para facilitar las relaciones entre conceptos y mantener una
  * única representación independientemente del canal (Web, WhatsApp o Admin):
  *
- * - Identidad y Acceso: User, Role, Permission, AccessIdentity
+ * - Identidad y Acceso: User, Role, UserStatus, AccessIdentity
  * - Clientes y Fichas: Client, PreConsultationForm, ClinicalRecord, DataConsent
  * - Catálogo y Agenda: TreatmentService, Professional, Availability, FrequentContent
  * - Reservas y Atención: Booking, BookingStatus, Attendance

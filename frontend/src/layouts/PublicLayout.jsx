@@ -1,0 +1,21 @@
+import { Outlet } from 'react-router-dom';
+import usePageNavigation from '../hooks/usePageNavigation.js';
+import Header from '../components/navigation/Header.jsx';
+import Footer from '../components/Footer.jsx';
+
+export default function PublicLayout() {
+  const main = usePageNavigation();
+
+  return (
+    <div className="site-shell">
+      <a className="skip-link" href="#main-content">
+        Saltar al contenido
+      </a>
+      <Header />
+      <main id="main-content" ref={main} tabIndex={-1}>
+        <Outlet />
+      </main>
+      <Footer />
+    </div>
+  );
+}

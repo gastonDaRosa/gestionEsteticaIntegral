@@ -1,12 +1,15 @@
 package com.gestionesteticaintegral.repository;
 
 import java.util.Optional;
+import java.util.UUID;
 
-public class UserRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    public Optional<User> findByGoogleId(String googleId) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findByGoogleId'");
-    }
+import com.gestionesteticaintegral.domain.User;
 
+public interface UserRepository extends JpaRepository<User, UUID> {
+
+    Optional<User> findByEmailAccess(String emailAccess);
+
+    Optional<User> findByPhone(String phone);
 }

@@ -2,17 +2,18 @@ import { useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import Button from '../ui/Button.jsx';
 import logo from '../../assets/logo.png';
+import { useAuth } from '../../auth/AuthContext.jsx';
 
-const links = [
+const publicLinks = [
   ['/', 'Inicio'],
   ['/tratamientos', 'Tratamientos'],
   ['/packs', 'Packs'],
   ['/nosotros', 'Nosotros'],
   ['/contacto', 'Contacto'],
-  ['/ingresar', 'Ingresar'],
 ];
-
 export default function Header() {
+  const { isAuthenticated, endSession } = useAuth();
+  const links = isAuthenticated ? publicLinks : [...publicLinks, ['/ingresar', 'Ingresar']];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
 
@@ -40,9 +41,24 @@ export default function Header() {
             height="1080"
           />
         </Link>
-        <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
+        {/* <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
           Registrarse
-        </Button>
+        </Button> */}
+        {isAuthenticated ? (
+          <Button
+            className="header-register"
+            onClick={() => {
+              endSession();
+              setMenuOpen(false);
+            }}
+          >
+            Salir
+          </Button>
+        ) : (
+          <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
+            Registrarse
+          </Button>
+        )}
         <button
           ref={menuButton}
           type="button"

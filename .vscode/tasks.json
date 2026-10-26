@@ -4,7 +4,7 @@
     {
       "label": "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
       "type": "shell",
-      "command": "docker compose -f docker/docker-compose.yml up -d",
+      "command": "docker compose -f docker/docker-compose.yml up -d --wait",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -56,7 +56,11 @@
         "cwd": "${workspaceFolder}/frontend"
       },
       "isBackground": true,
-      "problemMatcher": []
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^x^" },
+        "background": { "beginsPattern": "VITE", "endsPattern": "Local:" }
+      }
     },
     {
       "label": "Frontend: Ejecutar Análisis Estático (ESLint)",
@@ -67,6 +71,20 @@
       },
       "group": "test",
       "problemMatcher": ["$eslint-stylish"]
+    },
+    {
+      "label": "Frontend: Detener Vite",
+      "type": "shell",
+      "command": "echo ${input:terminateVite}",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "terminateVite",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "Frontend: Iniciar Servidor Vite (Port 5173)"
     }
   ]
 }

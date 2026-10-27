@@ -3,6 +3,11 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
+vi.mock('@react-oauth/google', () => ({
+  GoogleOAuthProvider: ({ children }) => children,
+  GoogleLogin: () => <button type="button">Continuar con Google</button>,
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

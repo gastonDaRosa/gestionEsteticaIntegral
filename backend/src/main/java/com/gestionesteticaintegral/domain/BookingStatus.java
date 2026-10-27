@@ -1,0 +1,14 @@
+package com.gestionesteticaintegral.domain;
+
+public enum BookingStatus {
+    PENDING_PAYMENT,
+    PENDING_TRANSFER_VALIDATION,
+    PENDING_CASH_APPROVAL,
+    CONFIRMED,
+    EXPIRED,
+    CANCELLED_BY_CLIENT,
+    CANCELLED_BY_BUSINESS,
+    PENDING_ATTENDANCE_CONFIRMATION,
+    ATTENDED,
+    NO_SHOW
+}

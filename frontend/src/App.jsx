@@ -8,6 +8,8 @@ import CatalogDetailPage from './pages/CatalogDetailPage.jsx';
 import FaqPage from './pages/FaqPage.jsx';
 import OrientationPage from './pages/OrientationPage.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
 
 export default function App() {
   return (
@@ -68,6 +70,8 @@ export default function App() {
         <Route path="packs/:id" element={<CatalogDetailPage kind="pack" />} />
         <Route path="preguntas-frecuentes" element={<FaqPage />} />
         <Route path="orientacion" element={<OrientationPage />} />
+        <Route path="ingresar" element={<LoginPage />} />
+        <Route path="registrarse" element={<RegisterPage />} />
         <Route
           path="nosotros"
           element={
@@ -80,24 +84,6 @@ export default function App() {
         <Route
           path="contacto"
           element={<SectionPage title="Contacto" description="Estamos para acompañarte." />}
-        />
-        <Route
-          path="ingresar"
-          element={
-            <SectionPage
-              title="Ingresar"
-              description="El acceso a tu cuenta estará disponible próximamente."
-            />
-          }
-        />
-        <Route
-          path="registrarse"
-          element={
-            <SectionPage
-              title="Registrarse"
-              description="El registro estará disponible próximamente."
-            />
-          }
         />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

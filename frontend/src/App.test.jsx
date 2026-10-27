@@ -6,6 +6,7 @@ import App from './App.jsx';
 vi.mock('@react-oauth/google', () => ({
   GoogleOAuthProvider: ({ children }) => children,
   GoogleLogin: () => <button type="button">Continuar con Google</button>,
+  useGoogleOneTapLogin: () => {},
 }));
 
 afterEach(() => {

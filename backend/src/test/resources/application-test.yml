@@ -8,3 +8,6 @@ spring:
     hibernate:
       ddl-auto: create-drop
     database-platform: org.hibernate.dialect.H2Dialect
+app:
+  security:
+    google-client-id: test-client-id

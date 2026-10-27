@@ -16,7 +16,9 @@
       "name": "Frontend: React App (Chrome :5173)",
       "request": "launch",
       "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/frontend/src"
+      "webRoot": "${workspaceFolder}/frontend/src",
+      "preLaunchTask": "Frontend: Iniciar Servidor Vite (Port 5173)",
+      "postDebugTask": "Frontend: Detener Vite"
     }
   ],
   "compounds": [
@@ -26,6 +28,7 @@
         "Backend: Spring Boot API (Port 8080)",
         "Frontend: React App (Chrome :5173)"
       ],
+      "preLaunchTask": "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
       "stopAll": true
     }
   ]

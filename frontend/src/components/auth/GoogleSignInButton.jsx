@@ -22,8 +22,8 @@ export default function GoogleSignInButton({ mode = 'signin' }) {
     setError('');
     try {
       const authResponse = await authenticateWithGoogle(credential, consentAccepted);
-      startSession(authResponse);
-      navigate('/', { replace: true });
+      startSession(authResponse, credential);
+      navigate('/mi-cuenta', { replace: true });
     } catch (requestError) {
       if (requestError.code === 'CONSENT_REQUIRED') {
         setPendingCredential(credential);

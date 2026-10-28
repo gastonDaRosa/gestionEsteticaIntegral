@@ -16,7 +16,6 @@ import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.RegistrationSource;
 import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.domain.User;
-import com.gestionesteticaintegral.domain.UserStatus;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
 import com.gestionesteticaintegral.identity.dto.GoogleAuthRequest;
 import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
@@ -24,7 +23,6 @@ import com.gestionesteticaintegral.identity.exception.InvalidGoogleTokenExceptio
 import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
-import com.gestionesteticaintegral.shared.exception.UnauthorizedException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,9 +33,9 @@ public class GoogleAuthService {
     private final JwtDecoder googleIdTokenDecoder;
     private final UserRepository userRepository;
     private final RegistrationService registrationService;
-    private final JwtService jwtService;
     private final ClientRepository clientRepository;
     private final AccessIdentityRepository accessIdentityRepository;
+    private final AuthSessionService authSessionService;
 
     @Transactional
     public AuthResponse authenticate(GoogleAuthRequest request) {
@@ -55,7 +53,7 @@ public class GoogleAuthService {
                 .findByProviderAndProviderSubject(AuthProvider.GOOGLE, googleSubject);
         if (identity.isPresent()) {
             identity.get().recordUse(Instant.now());
-            return login(identity.get().getUser(), false);
+            return authSessionService.start(identity.get().getUser(), false);
         }
 
         // 2. Ya tiene cuenta con ese email (registro con contraseña, o cargada por
@@ -68,17 +66,17 @@ public class GoogleAuthService {
                 clientRepository.save(new Client(user, firstNameFrom(idToken), idToken.getClaimAsString("family_name"),
                         RegistrationSource.WEB));
             }
-            return login(user, false);
+            return authSessionService.start(user, false);
         }
 
         // 3. Cuenta nueva: requiere consentimiento (Ley 18.331)
         if (!Boolean.TRUE.equals(request.consentAccepted()) || request.privacyPolicyVersion() == null) {
             throw new ConsentRequiredException();
         }
-
-        User newUser = registrationService.registerWithGoogle(googleSubject, email, firstNameFrom(idToken),
+        NewCustomerData customer = new NewCustomerData(email, null, firstNameFrom(idToken),
                 idToken.getClaimAsString("family_name"), request.privacyPolicyVersion());
-        return login(newUser, true);
+        User newUser = registrationService.registerWithGoogle(googleSubject, customer);
+        return authSessionService.start(newUser, true);
     }
 
     private Jwt decode(String rawIdToken) {
@@ -87,15 +85,6 @@ public class GoogleAuthService {
         } catch (JwtException exception) {
             throw new InvalidGoogleTokenException("El token de Google no es válido");
         }
-    }
-
-    private AuthResponse login(User user, boolean newAccount) {
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new UnauthorizedException("La cuenta no está habilitada");
-        }
-        user.recordSuccessfulAccess(Instant.now());
-        String accessToken = jwtService.generateToken(user);
-        return new AuthResponse(accessToken, "Bearer", jwtService.getExpirationSeconds(), newAccount);
     }
 
     private String firstNameFrom(Jwt idToken) {

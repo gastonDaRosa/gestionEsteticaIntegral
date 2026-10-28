@@ -1,12 +1,17 @@
 package com.gestionesteticaintegral.identity.service;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.gestionesteticaintegral.domain.AccessIdentity;
+import com.gestionesteticaintegral.domain.AuthProvider;
 import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.RegistrationSource;
 import com.gestionesteticaintegral.domain.User;
+import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
+import com.gestionesteticaintegral.identity.exception.PhoneAlreadyRegisteredException;
 import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
@@ -22,13 +27,35 @@ public class RegistrationService {
     private final AccessIdentityRepository accessIdentityRepository;
 
     @Transactional
-    public User registerWithGoogle(String googleSubject, String email, String firstName, String lastName,
-            String privacyPolicyVersion) {
-        User user = userRepository.save(User.registerCustomer(email, null));
-        clientRepository.save(new Client(user, firstName, lastName, RegistrationSource.WEB));
+    public User registerWithGoogle(String googleSubject, NewCustomerData customer) {
+        User user = createCustomer(customer);
         accessIdentityRepository.save(AccessIdentity.forGoogle(user, googleSubject));
         // TODO: guardar DataConsent con privacyPolicyVersion cuando exista la entidad
         // (Ley 18.331)
+        return user;
+    }
+
+    @Transactional
+    public User registerLocal(NewCustomerData customer, String passwordHash) {
+
+        Optional<User> existingUser = userRepository.findByEmailAccess(customer.email());
+        if (existingUser.isPresent()) {
+            boolean usesGoogle = accessIdentityRepository.existsByUserAndProvider(existingUser.get(),
+                    AuthProvider.GOOGLE);
+            throw usesGoogle ? EmailAlreadyRegisteredException.withGoogle()
+                    : EmailAlreadyRegisteredException.withPassword();
+        }
+        if (userRepository.findByPhone(customer.phone()).isPresent()) {
+            throw new PhoneAlreadyRegisteredException();
+        }
+        User user = createCustomer(customer);
+        accessIdentityRepository.save(AccessIdentity.forLocal(user, customer.email(), passwordHash));
+        return user;
+    }
+
+    private User createCustomer(NewCustomerData customer) {
+        User user = userRepository.save(User.registerCustomer(customer.email(), customer.phone()));
+        clientRepository.save(new Client(user, customer.firstName(), customer.lastName(), RegistrationSource.WEB));
         return user;
     }
 }

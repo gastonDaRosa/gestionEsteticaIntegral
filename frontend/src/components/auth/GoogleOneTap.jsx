@@ -1,9 +1,7 @@
 import { useGoogleOneTapLogin } from '@react-oauth/google';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
-
-const AUTH_PAGES = ['/ingresar', '/registrarse'];
 
 /**
  * Aviso de Google en la esquina de la página para quien ya tiene sesión de Google en el navegador.
@@ -12,7 +10,6 @@ const AUTH_PAGES = ['/ingresar', '/registrarse'];
 export default function GoogleOneTap() {
   const { isAuthenticated, startSession } = useAuth();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
 
   useGoogleOneTapLogin({
     disabled: isAuthenticated,
@@ -20,10 +17,8 @@ export default function GoogleOneTap() {
     onSuccess: async ({ credential }) => {
       try {
         const authResponse = await authenticateWithGoogle(credential, false);
-        startSession(authResponse);
-        if (AUTH_PAGES.includes(pathname)) {
-          navigate('/', { replace: true });
-        }
+        startSession(authResponse, credential);
+        navigate('/mi-cuenta', { replace: true });
       } catch (requestError) {
         if (requestError.code === 'CONSENT_REQUIRED') {
           navigate('/registrarse', { state: { pendingCredential: credential } });

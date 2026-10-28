@@ -2,6 +2,29 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 
 const TOKEN_KEY = 'authToken';
 const EXPIRES_KEY = 'authTokenExpiresAt';
+const PROFILE_KEY = 'authProfile';
+
+function readProfile() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) && Number(localStorage.getItem(EXPIRES_KEY)) > Date.now()
+      ? JSON.parse(localStorage.getItem(PROFILE_KEY))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// Used only for display after the backend has authenticated the Google credential.
+function profileFromCredential(credential) {
+  try {
+    const payload = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(payload), (character) => character.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    return { firstName: claims.given_name || claims.name || '' };
+  } catch {
+    return null;
+  }
+}
 
 const AuthContext = createContext({
   isAuthenticated: false,
@@ -26,31 +49,37 @@ function readStoredToken() {
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(readStoredToken);
+  const [profile, setProfile] = useState(readProfile);
 
-  const startSession = useCallback((authResponse) => {
+  const startSession = useCallback((authResponse, credential) => {
+    const nextProfile = profileFromCredential(credential);
     const expiresAt = Date.now() + authResponse.expiresInSeconds * 1000;
     try {
       localStorage.setItem(TOKEN_KEY, authResponse.accessToken);
       localStorage.setItem(EXPIRES_KEY, String(expiresAt));
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
     } catch {
       // sin persistencia la sesión dura hasta recargar la página
     }
     setToken(authResponse.accessToken);
+    setProfile(nextProfile);
   }, []);
 
   const endSession = useCallback(() => {
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(EXPIRES_KEY);
+      localStorage.removeItem(PROFILE_KEY);
     } catch {
       // nada que limpiar
     }
     setToken(null);
+    setProfile(null);
   }, []);
 
   const value = useMemo(
-    () => ({ isAuthenticated: Boolean(token), startSession, endSession }),
-    [token, startSession, endSession]
+    () => ({ isAuthenticated: Boolean(token), profile, startSession, endSession }),
+    [token, profile, startSession, endSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

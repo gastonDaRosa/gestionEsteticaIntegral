@@ -5,6 +5,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import App from './App.jsx';
 import './styles/index.css';
+import './styles/account.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

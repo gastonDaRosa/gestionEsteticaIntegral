@@ -12,12 +12,25 @@ const publicLinks = [
   ['/contacto', 'Contacto'],
 ];
 export default function Header() {
-  const { isAuthenticated, endSession } = useAuth();
-  const links = isAuthenticated ? publicLinks : [...publicLinks, ['/ingresar', 'Ingresar']];
+  const { isAuthenticated, profile, endSession } = useAuth();
+  const links = isAuthenticated
+    ? [
+        ['/mi-cuenta', 'Inicio'],
+        ['/tratamientos', 'Tratamientos'],
+        ['/packs', 'Packs'],
+        ['/mis-turnos', 'Mis turnos'],
+        ['/mis-cuponeras', 'Cuponeras'],
+      ]
+    : [...publicLinks, ['/ingresar', 'Ingresar']];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
+  const accountMenu = useRef(null);
 
   function handleEscape(event) {
+    if (event.key === 'Escape' && accountMenu.current?.open) {
+      accountMenu.current.open = false;
+      accountMenu.current.querySelector('summary')?.focus();
+    }
     if (event.key === 'Escape' && menuOpen) {
       setMenuOpen(false);
       menuButton.current?.focus();
@@ -40,20 +53,42 @@ export default function Header() {
             width="1080"
             height="1080"
           />
+          {isAuthenticated && (
+            <span className="account-brand-copy">
+              ESTÉTICA &amp; SALUD<small>por Leniza Acuña</small>
+            </span>
+          )}
         </Link>
         {/* <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
           Registrarse
         </Button> */}
         {isAuthenticated ? (
-          <Button
-            className="header-register"
-            onClick={() => {
-              endSession();
-              setMenuOpen(false);
-            }}
-          >
-            Salir
-          </Button>
+          <details ref={accountMenu} className="account-menu header-register">
+            <summary>
+              {profile?.firstName || 'Mi cuenta'} <span aria-hidden="true">⌄</span>
+            </summary>
+            <div className="account-menu-items">
+              <Link
+                to="/mi-perfil"
+                onClick={(event) => {
+                  event.currentTarget.closest('details').open = false;
+                  setMenuOpen(false);
+                }}
+              >
+                Mi perfil
+              </Link>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.closest('details').open = false;
+                  endSession();
+                  setMenuOpen(false);
+                }}
+              >
+                Salir
+              </button>
+            </div>
+          </details>
         ) : (
           <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
             Registrarse
@@ -76,7 +111,12 @@ export default function Header() {
           aria-label="Navegación principal"
         >
           {links.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)}>
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/' || to === '/mi-cuenta'}
+              onClick={() => setMenuOpen(false)}
+            >
               {label}
             </NavLink>
           ))}

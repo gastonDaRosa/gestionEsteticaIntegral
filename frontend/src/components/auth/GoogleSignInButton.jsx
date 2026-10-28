@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Button from '../ui/Button.jsx';
@@ -8,7 +8,11 @@ import Button from '../ui/Button.jsx';
 export default function GoogleSignInButton({ mode = 'signin' }) {
   const { startSession } = useAuth();
   const navigate = useNavigate();
-  const [pendingCredential, setPendingCredential] = useState(null);
+  const location = useLocation();
+  // Si One Tap detectó una cuenta nueva, llega con el token para pedir el consentimiento acá
+  const [pendingCredential, setPendingCredential] = useState(
+    location.state?.pendingCredential ?? null
+  );
   const [consentChecked, setConsentChecked] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);

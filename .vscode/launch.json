@@ -12,24 +12,22 @@
       "envFile": "${workspaceFolder}/.env"
     },
     {
-      "type": "chrome",
-      "name": "Frontend: React App (Chrome :5173)",
-      "request": "launch",
-      "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/frontend/src",
-      "preLaunchTask": "Frontend: Iniciar Servidor Vite (Port 5173)",
-      "postDebugTask": "Frontend: Detener Vite"
-    }
-  ],
-  "compounds": [
-    {
+      "type": "java",
       "name": "Full Stack: Backend + Frontend",
-      "configurations": [
-        "Backend: Spring Boot API (Port 8080)",
-        "Frontend: React App (Chrome :5173)"
-      ],
-      "preLaunchTask": "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
-      "stopAll": true
+      "request": "launch",
+      "mainClass": "com.gestionesteticaintegral.EsteticaApplication",
+      "projectName": "gestion-estetica-integral-backend",
+      "cwd": "${workspaceFolder}/backend",
+      "args": "--spring.profiles.active=dev",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "internalConsole",
+      "preLaunchTask": "Full Stack: Docker + Vite",
+      "postDebugTask": "Frontend: Detener Vite",
+      "serverReadyAction": {
+        "pattern": "Started EsteticaApplication",
+        "uriFormat": "http://localhost:5173",
+        "action": "openExternally"
+      }
     }
   ]
 }

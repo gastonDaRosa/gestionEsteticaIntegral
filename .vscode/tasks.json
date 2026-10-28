@@ -77,6 +77,15 @@
       "type": "shell",
       "command": "echo ${input:terminateVite}",
       "problemMatcher": []
+    },
+    {
+      "label": "Full Stack: Docker + Vite",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
+        "Frontend: Iniciar Servidor Vite (Port 5173)"
+      ],
+      "problemMatcher": []
     }
   ],
   "inputs": [

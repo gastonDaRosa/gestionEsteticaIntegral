@@ -15,6 +15,9 @@ class FormVersionTest {
     void publishedVersionKeepsItsPublicationDateAndCannotBePublishedAgain() {
         FormTemplate template = new FormTemplate("intake", "Ficha inicial", null);
         FormVersion version = new FormVersion(template, 1);
+        FormSection section = new FormSection(version, "Datos generales", 1, FormScope.CLIENT);
+        new FormField(section, "allergies", "Alergias", FormFieldType.TEXT,
+                true, 1, null, null, null);
         Instant publishedAt = Instant.parse("2030-01-01T12:00:00Z");
 
         assertEquals("INTAKE", template.getCode());

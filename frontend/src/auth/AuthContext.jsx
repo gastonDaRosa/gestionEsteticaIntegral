@@ -51,8 +51,12 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(readStoredToken);
   const [profile, setProfile] = useState(readProfile);
 
-  const startSession = useCallback((authResponse, credential) => {
-    const nextProfile = profileFromCredential(credential);
+  // profileSource: el ID token de Google (string) o, en el registro con contraseña, { firstName }
+  const startSession = useCallback((authResponse, profileSource) => {
+    const nextProfile =
+      typeof profileSource === 'string'
+        ? profileFromCredential(profileSource)
+        : (profileSource ?? null);
     const expiresAt = Date.now() + authResponse.expiresInSeconds * 1000;
     try {
       localStorage.setItem(TOKEN_KEY, authResponse.accessToken);

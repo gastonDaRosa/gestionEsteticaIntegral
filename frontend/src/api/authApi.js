@@ -13,3 +13,18 @@ export function authenticateWithGoogle(idToken, consentAccepted = false) {
     }),
   });
 }
+
+export function registerWithPassword({ firstName, lastName, email, phone, password }) {
+  return apiRequest('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      firstName,
+      lastName,
+      email,
+      phone,
+      password,
+      consentAccepted: true,
+      privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    }),
+  });
+}

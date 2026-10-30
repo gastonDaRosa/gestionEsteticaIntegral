@@ -1,0 +1,53 @@
+package com.gestionesteticaintegral.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.ActiveProfiles;
+
+import com.gestionesteticaintegral.domain.User;
+import com.gestionesteticaintegral.repository.ClientRepository;
+import com.gestionesteticaintegral.repository.UserRepository;
+import com.gestionesteticaintegral.support.fixtures.DomainFixtures;
+
+// Usa H2 del perfil test y revierte los datos al finalizar cada prueba.
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ActiveProfiles("test")
+class ClientPersistenceIntegrationTest {
+    @Autowired TestEntityManager entityManager;
+    @Autowired UserRepository users;
+    @Autowired ClientRepository clients;
+
+    @Test
+    void retrievesClientAndAccountAfterClearingPersistenceContext() {
+        User user = users.save(DomainFixtures.customer());
+        var client = clients.save(DomainFixtures.client(user));
+        var userId = user.getId();
+        var clientId = client.getId();
+        // Fuerza la escritura y evita que la consulta se resuelva desde la caché de JPA.
+        entityManager.flush();
+        entityManager.clear();
+
+        var storedUser = users.findByEmailAccess("client@example.test").orElseThrow();
+        var storedClient = clients.findByUser(storedUser).orElseThrow();
+        assertThat(storedUser.getId()).isEqualTo(userId);
+        assertThat(storedClient.getId()).isEqualTo(clientId);
+        assertThat(storedClient.getUser().getId()).isEqualTo(userId);
+        assertThat(storedClient.getFirstName()).isEqualTo("Ana");
+    }
+
+    @Test
+    void rejectsDuplicateAccountEmailAtDatabaseLevel() {
+        users.saveAndFlush(DomainFixtures.customer());
+        // El flush permite comprobar la restricción de unicidad de la base.
+        assertThatThrownBy(() -> users.saveAndFlush(DomainFixtures.customer()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+}

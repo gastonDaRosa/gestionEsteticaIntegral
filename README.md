@@ -1,5 +1,7 @@
 # Gestión Estética Integral (`gestion-estetica-integral`)
 
+Guía de pruebas, datos reutilizables y evidencia del Sprint 1: [docs/testing.md](docs/testing.md).
+
 **Estética y Salud Leniza Acuña · Sistema de Gestión de Reservas, Pagos, Cuponeras y Fichas de Clientes**
 
 - **Equipo de Desarrollo**: Analía López, Pablo Gallardo, Gastón Da Rosa

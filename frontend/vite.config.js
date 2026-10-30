@@ -14,6 +14,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Comparte la configuración y limpieza entre todas las pruebas.
+    setupFiles: ['./src/test/setup.js'],
     globals: true,
     environment: 'jsdom',
   },

@@ -11,6 +11,7 @@ import CatalogDetailPage from './pages/CatalogDetailPage.jsx';
 import FaqPage from './pages/FaqPage.jsx';
 import OrientationPage from './pages/OrientationPage.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
+import AdminServicesPage from './pages/AdminServicesPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 
@@ -31,10 +32,7 @@ export default function App() {
         <Route
           path="servicios"
           element={
-            <SectionPage
-              title="Administrar servicios"
-              description="La gestión del catálogo estará disponible próximamente."
-            />
+            <AdminServicesPage />
           }
         />
         <Route

@@ -18,6 +18,7 @@ class PaymentDomainTest {
         Professional professional = new Professional(account, "Profesional");
         TreatmentService service = new TreatmentService("Facial", 60,
                 new BigDecimal("1000.00"), new BigDecimal("200.00"));
+        service.publish();
         ProfessionalService offering = new ProfessionalService(professional, service,
                 AvailabilityMode.GENERAL);
         return Booking.requestWithPayment(client, offering, START, START.plusHours(1),

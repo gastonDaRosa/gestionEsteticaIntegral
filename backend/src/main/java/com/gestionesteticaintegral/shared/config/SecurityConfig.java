@@ -1,6 +1,14 @@
 package com.gestionesteticaintegral.shared.config;
 
 import java.util.List;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gestionesteticaintegral.identity.service.JwtService;
+import com.gestionesteticaintegral.repository.UserRepository;
+import com.gestionesteticaintegral.shared.security.AdminServiceJwtFilter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,12 +38,29 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+            UserRepository users, ObjectMapper mapper) throws Exception {
+        AuthenticationEntryPoint entryPoint = (request, response, exception) -> {
+            response.setStatus(401);
+            response.setContentType("application/problem+json");
+            mapper.writeValue(response.getOutputStream(),
+                    ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Debe iniciar sesión con una cuenta habilitada"));
+        };
         http
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint)
+                .accessDeniedHandler((request, response, exception) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/problem+json");
+                    mapper.writeValue(response.getOutputStream(),
+                            ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "No tiene permisos para realizar esta operación"));
+                }))
+            .addFilterBefore(new AdminServiceJwtFilter(jwtService, users, entryPoint),
+                    UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**").hasRole("ADMIN")
                 .requestMatchers(
                     "/api/v1/health",
                     "/api/v1/auth/**",

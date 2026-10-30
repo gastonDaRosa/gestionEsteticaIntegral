@@ -4,6 +4,11 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
+  jackson:
+    deserialization:
+      # Rechaza duraciones fraccionarias en lugar de truncarlas a un entero.
+      accept-float-as-int: false
+
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:estetica_db}
     username: ${POSTGRES_USER:estetica_admin}

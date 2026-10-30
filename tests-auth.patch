@@ -1,0 +1,814 @@
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java
+new file mode 100644
+index 0000000..986e2fd
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java
+@@ -0,0 +1,97 @@
++package com.gestionesteticaintegral.identity.controller;
++
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.context.annotation.Import;
++import org.springframework.http.MediaType;
++import org.springframework.test.context.bean.override.mockito.MockitoBean;
++import org.springframework.test.web.servlet.MockMvc;
++
++import com.gestionesteticaintegral.identity.dto.AuthResponse;
++import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
++import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
++import com.gestionesteticaintegral.identity.service.GoogleAuthService;
++import com.gestionesteticaintegral.identity.service.LocalAuthService;
++import com.gestionesteticaintegral.shared.config.SecurityConfig;
++
++/**
++ * Prueba la capa HTTP: rutas con el prefijo /api/v1, que /auth/** sea público,
++ * los códigos de estado y el formato de los errores. Los services están simulados.
++ */
++@WebMvcTest(AuthController.class)
++@Import(SecurityConfig.class)
++class AuthControllerTest {
++
++    private static final String VALID_REGISTER = """
++            { "firstName": "Ana", "lastName": "Pérez", "email": "ana.perez@example.com",
++              "phone": "+59899123456", "password": "tulipan-rojo-2026",
++              "consentAccepted": true, "privacyPolicyVersion": "1.0" }
++            """;
++
++    @Autowired
++    private MockMvc mockMvc;
++
++    @MockitoBean
++    private GoogleAuthService googleAuthService;
++    @MockitoBean
++    private LocalAuthService localAuthService;
++
++    @Test
++    void registerReturns201WithToken() throws Exception {
++        when(localAuthService.register(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, true));
++
++        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID_REGISTER))
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.accessToken").value("token"))
++                .andExpect(jsonPath("$.newAccount").value(true));
++    }
++
++    @Test
++    void invalidRegisterReturns400WithoutCallingTheService() throws Exception {
++        String withoutPhone = VALID_REGISTER.replace("\"+59899123456\"", "null");
++
++        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(withoutPhone))
++                .andExpect(status().isBadRequest());
++        verifyNoInteractions(localAuthService);
++    }
++
++    @Test
++    void duplicatedEmailReturns409WithCode() throws Exception {
++        when(localAuthService.register(any())).thenThrow(EmailAlreadyRegisteredException.withGoogle());
++
++        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID_REGISTER))
++                .andExpect(status().isConflict())
++                .andExpect(jsonPath("$.code").value("ACCOUNT_USES_GOOGLE"));
++    }
++
++    @Test
++    void googleReturns201ForNewAccountAnd200ForExistingOne() throws Exception {
++        String body = "{ \"idToken\": \"abc\" }";
++
++        when(googleAuthService.authenticate(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, true));
++        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON).content(body))
++                .andExpect(status().isCreated());
++
++        when(googleAuthService.authenticate(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, false));
++        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON).content(body))
++                .andExpect(status().isOk());
++    }
++
++    @Test
++    void googleWithoutConsentReturns422WithCode() throws Exception {
++        when(googleAuthService.authenticate(any())).thenThrow(new ConsentRequiredException());
++
++        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON)
++                .content("{ \"idToken\": \"abc\" }"))
++                .andExpect(status().isUnprocessableEntity())
++                .andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/dto/RegisterRequestValidationTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/dto/RegisterRequestValidationTest.java
+new file mode 100644
+index 0000000..f61353f
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/dto/RegisterRequestValidationTest.java
+@@ -0,0 +1,90 @@
++package com.gestionesteticaintegral.identity.dto;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.util.Set;
++import java.util.stream.Collectors;
++
++import org.junit.jupiter.api.AfterAll;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++
++import jakarta.validation.ConstraintViolation;
++import jakarta.validation.Validation;
++import jakarta.validation.Validator;
++import jakarta.validation.ValidatorFactory;
++
++/** Valida las anotaciones de RegisterRequest sin levantar Spring. */
++class RegisterRequestValidationTest {
++
++    private static ValidatorFactory factory;
++    private static Validator validator;
++
++    @BeforeAll
++    static void createValidator() {
++        factory = Validation.buildDefaultValidatorFactory();
++        validator = factory.getValidator();
++    }
++
++    @AfterAll
++    static void closeValidator() {
++        factory.close();
++    }
++
++    private static RegisterRequest request(String email, String phone, String password, Boolean consent) {
++        return new RegisterRequest("Ana", "Pérez", email, phone, password, consent, "1.0");
++    }
++
++    private static Set<String> invalidFields(RegisterRequest request) {
++        return validator.validate(request).stream()
++                .map(ConstraintViolation::getPropertyPath)
++                .map(Object::toString)
++                .collect(Collectors.toSet());
++    }
++
++    @Test
++    void validRequestHasNoErrors() {
++        assertTrue(invalidFields(request("ana.perez@example.com", "+59899123456", "tulipan-rojo-2026", true))
++                .isEmpty());
++    }
++
++    @Test
++    void phoneIsRequiredAndMustBeNumeric() {
++        assertEquals(Set.of("phone"), invalidFields(request("ana.perez@example.com", null, "tulipan-rojo-2026", true)));
++        assertEquals(Set.of("phone"), invalidFields(request("ana.perez@example.com", "099 123 456", "tulipan-rojo-2026", true)));
++    }
++
++    @Test
++    void emailMustBeValid() {
++        assertEquals(Set.of("email"), invalidFields(request("no-es-un-email", "+59899123456", "tulipan-rojo-2026", true)));
++    }
++
++    @Test
++    void passwordMustHaveAtLeastEightCharacters() {
++        assertEquals(Set.of("password"), invalidFields(request("ana.perez@example.com", "+59899123456", "corta1", true)));
++    }
++
++    @Test
++    void passwordCannotBeCommon() {
++        assertEquals(Set.of("password"), invalidFields(request("ana.perez@example.com", "+59899123456", "12345678", true)));
++    }
++
++    @Test
++    void passwordCannotContainTheEmailUser() {
++        assertEquals(Set.of("passwordUnrelatedToEmail"),
++                invalidFields(request("ana.perez@example.com", "+59899123456", "ANA.PEREZ2026", true)));
++    }
++
++    @Test
++    void shortEmailUserIsNotCheckedInsidePassword() {
++        // "ana" tiene menos de 4 caracteres: si se revisara, rechazaría cualquier contraseña con "ana"
++        assertTrue(invalidFields(request("ana@example.com", "+59899123456", "banana-split-2026", true)).isEmpty());
++    }
++
++    @Test
++    void consentMustBeAccepted() {
++        assertEquals(Set.of("consentAccepted"),
++                invalidFields(request("ana.perez@example.com", "+59899123456", "tulipan-rojo-2026", false)));
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/AuthSessionServiceTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/AuthSessionServiceTest.java
+new file mode 100644
+index 0000000..54f3cd6
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/AuthSessionServiceTest.java
+@@ -0,0 +1,55 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import com.gestionesteticaintegral.domain.User;
++import com.gestionesteticaintegral.domain.UserStatus;
++import com.gestionesteticaintegral.identity.dto.AuthResponse;
++import com.gestionesteticaintegral.shared.exception.UnauthorizedException;
++
++@ExtendWith(MockitoExtension.class)
++class AuthSessionServiceTest {
++
++    @Mock
++    private JwtService jwtService;
++
++    @InjectMocks
++    private AuthSessionService authSessionService;
++
++    @Test
++    void activeUserGetsTokenAndAccessIsRecorded() {
++        User user = User.registerCustomer("ana@example.com", null);
++        when(jwtService.generateToken(user)).thenReturn("token-de-prueba");
++        when(jwtService.getExpirationSeconds()).thenReturn(3600L);
++
++        AuthResponse response = authSessionService.start(user, true);
++
++        assertEquals("token-de-prueba", response.accessToken());
++        assertEquals("Bearer", response.tokenType());
++        assertEquals(3600L, response.expiresInSeconds());
++        assertTrue(response.newAccount());
++        assertNotNull(user.getLastAccessAt());
++    }
++
++    @Test
++    void blockedUserCannotStartSession() {
++        User user = User.registerCustomer("ana@example.com", null);
++        user.changeStatus(UserStatus.BLOCKED);
++
++        assertThrows(UnauthorizedException.class, () -> authSessionService.start(user, false));
++        verify(jwtService, never()).generateToken(any());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/GoogleAuthServiceTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/GoogleAuthServiceTest.java
+new file mode 100644
+index 0000000..c957c0a
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/GoogleAuthServiceTest.java
+@@ -0,0 +1,194 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyBoolean;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import java.time.Instant;
++import java.util.Map;
++import java.util.Optional;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.ArgumentCaptor;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.springframework.security.oauth2.jwt.BadJwtException;
++import org.springframework.security.oauth2.jwt.Jwt;
++import org.springframework.security.oauth2.jwt.JwtDecoder;
++
++import com.gestionesteticaintegral.domain.AccessIdentity;
++import com.gestionesteticaintegral.domain.AuthProvider;
++import com.gestionesteticaintegral.domain.User;
++import com.gestionesteticaintegral.identity.dto.AuthResponse;
++import com.gestionesteticaintegral.identity.dto.GoogleAuthRequest;
++import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
++import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
++import com.gestionesteticaintegral.identity.exception.InvalidGoogleTokenException;
++import com.gestionesteticaintegral.repository.AccessIdentityRepository;
++import com.gestionesteticaintegral.repository.UserRepository;
++
++@ExtendWith(MockitoExtension.class)
++class GoogleAuthServiceTest {
++
++    private static final String RAW_TOKEN = "id-token-de-google";
++    private static final String GOOGLE_SUB = "google-sub-123";
++
++    @Mock
++    private JwtDecoder googleIdTokenDecoder;
++    @Mock
++    private UserRepository userRepository;
++    @Mock
++    private RegistrationService registrationService;
++    @Mock
++    private AccessIdentityRepository accessIdentityRepository;
++    @Mock
++    private AuthSessionService authSessionService;
++
++    @InjectMocks
++    private GoogleAuthService googleAuthService;
++
++    private final AuthResponse okResponse = new AuthResponse("token", "Bearer", 3600, false);
++
++    /** Simula el ID token ya verificado por Google (firma, emisor y audiencia los valida el decoder). */
++    private void googleReturns(Map<String, Object> claims) {
++        Jwt.Builder builder = Jwt.withTokenValue(RAW_TOKEN)
++                .header("alg", "RS256")
++                .subject(GOOGLE_SUB)
++                .issuedAt(Instant.now())
++                .expiresAt(Instant.now().plusSeconds(300));
++        claims.forEach(builder::claim);
++        when(googleIdTokenDecoder.decode(RAW_TOKEN)).thenReturn(builder.build());
++    }
++
++    private void verifiedGoogleAccount() {
++        googleReturns(Map.of("email", " Ana@Gmail.com ", "email_verified", true,
++                "given_name", "Ana", "family_name", "Pérez"));
++    }
++
++    private static GoogleAuthRequest withoutConsent() {
++        return new GoogleAuthRequest(RAW_TOKEN, null, null);
++    }
++
++    private static GoogleAuthRequest withConsent() {
++        return new GoogleAuthRequest(RAW_TOKEN, true, "1.0");
++    }
++
++    @Test
++    void invalidTokenIsRejected() {
++        when(googleIdTokenDecoder.decode(RAW_TOKEN)).thenThrow(new BadJwtException("firma inválida"));
++
++        assertThrows(InvalidGoogleTokenException.class, () -> googleAuthService.authenticate(withoutConsent()));
++    }
++
++    @Test
++    void unverifiedGoogleEmailIsRejected() {
++        googleReturns(Map.of("email", "ana@gmail.com", "email_verified", false));
++
++        assertThrows(InvalidGoogleTokenException.class, () -> googleAuthService.authenticate(withoutConsent()));
++    }
++
++    @Test
++    void case1ExistingGoogleAccessLogsIn() {
++        verifiedGoogleAccount();
++        User user = User.registerCustomer("ana@gmail.com", null);
++        AccessIdentity identity = AccessIdentity.forGoogle(user, GOOGLE_SUB);
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.of(identity));
++        when(authSessionService.start(user, false)).thenReturn(okResponse);
++
++        AuthResponse response = googleAuthService.authenticate(withoutConsent());
++
++        assertSame(okResponse, response);
++        assertNotNull(identity.getLastUsedAt());
++        verify(registrationService, never()).registerWithGoogle(any(), any());
++    }
++
++    @Test
++    void case2AccountWithPasswordIsNotLinked() {
++        verifiedGoogleAccount();
++        User existing = User.registerCustomer("ana@gmail.com", "+59899123456");
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.empty());
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(existing));
++        when(accessIdentityRepository.existsByUserAndProvider(existing, AuthProvider.LOCAL)).thenReturn(true);
++
++        EmailAlreadyRegisteredException exception = assertThrows(EmailAlreadyRegisteredException.class,
++                () -> googleAuthService.authenticate(withConsent()));
++
++        assertEquals("ACCOUNT_USES_PASSWORD", exception.getCode());
++        verify(accessIdentityRepository, never()).save(any());
++        verify(authSessionService, never()).start(any(), anyBoolean());
++    }
++
++    @Test
++    void case2AccountCreatedBySalonWaitsForInvitation() {
++        verifiedGoogleAccount();
++        User existing = User.registerCustomer("ana@gmail.com", "+59899123456");
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.empty());
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(existing));
++        when(accessIdentityRepository.existsByUserAndProvider(existing, AuthProvider.LOCAL)).thenReturn(false);
++
++        EmailAlreadyRegisteredException exception = assertThrows(EmailAlreadyRegisteredException.class,
++                () -> googleAuthService.authenticate(withConsent()));
++
++        assertEquals("ACCOUNT_PENDING_INVITATION", exception.getCode());
++        verify(accessIdentityRepository, never()).save(any());
++        verify(registrationService, never()).registerWithGoogle(any(), any());
++    }
++
++    @Test
++    void case3NewAccountWithoutConsentAsksForIt() {
++        verifiedGoogleAccount();
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.empty());
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.empty());
++
++        assertThrows(ConsentRequiredException.class, () -> googleAuthService.authenticate(withoutConsent()));
++        verify(registrationService, never()).registerWithGoogle(any(), any());
++    }
++
++    @Test
++    void case3NewAccountWithConsentIsCreated() {
++        verifiedGoogleAccount();
++        User newUser = User.registerCustomer("ana@gmail.com", null);
++        AuthResponse created = new AuthResponse("token", "Bearer", 3600, true);
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.empty());
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.empty());
++        when(registrationService.registerWithGoogle(eq(GOOGLE_SUB), any())).thenReturn(newUser);
++        when(authSessionService.start(newUser, true)).thenReturn(created);
++
++        AuthResponse response = googleAuthService.authenticate(withConsent());
++
++        assertSame(created, response);
++        ArgumentCaptor<NewCustomerData> customer = ArgumentCaptor.forClass(NewCustomerData.class);
++        verify(registrationService).registerWithGoogle(eq(GOOGLE_SUB), customer.capture());
++        assertEquals(new NewCustomerData("ana@gmail.com", null, "Ana", "Pérez", "1.0"), customer.getValue());
++    }
++
++    @Test
++    void firstNameFallsBackToFullNameWhenGivenNameIsMissing() {
++        googleReturns(Map.of("email", "ana@gmail.com", "email_verified", true, "name", "Ana Pérez"));
++        when(accessIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, GOOGLE_SUB))
++                .thenReturn(Optional.empty());
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.empty());
++        when(registrationService.registerWithGoogle(eq(GOOGLE_SUB), any()))
++                .thenReturn(User.registerCustomer("ana@gmail.com", null));
++
++        googleAuthService.authenticate(withConsent());
++
++        ArgumentCaptor<NewCustomerData> customer = ArgumentCaptor.forClass(NewCustomerData.class);
++        verify(registrationService).registerWithGoogle(eq(GOOGLE_SUB), customer.capture());
++        assertEquals("Ana Pérez", customer.getValue().firstName());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/JwtServiceTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/JwtServiceTest.java
+new file mode 100644
+index 0000000..dbe76de
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/JwtServiceTest.java
+@@ -0,0 +1,70 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++import java.util.UUID;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.test.util.ReflectionTestUtils;
++
++import com.gestionesteticaintegral.domain.Role;
++import com.gestionesteticaintegral.domain.User;
++import com.gestionesteticaintegral.shared.exception.UnauthorizedException;
++
++class JwtServiceTest {
++
++    private static final String SECRET = "clave_de_prueba_con_al_menos_32_caracteres_ok";
++
++    private final JwtService jwtService = new JwtService(SECRET, 60_000);
++
++    /** El id lo genera JPA al guardar; en una prueba unitaria no hay base, así que se asigna a mano. */
++    private static User savedCustomer() {
++        User user = User.registerCustomer("ana@example.com", null);
++        ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
++        return user;
++    }
++
++    @Test
++    void generatedTokenIsValidAndCarriesIdAndRole() {
++        User user = savedCustomer();
++
++        JwtService.AuthenticatedUser result = jwtService.validateToken(jwtService.generateToken(user));
++
++        assertEquals(user.getId(), result.userId());
++        assertEquals(Role.CUSTOMER, result.role());
++    }
++
++    @Test
++    void tamperedTokenIsRejected() {
++        String token = jwtService.generateToken(savedCustomer()) + "x";
++
++        assertThrows(UnauthorizedException.class, () -> jwtService.validateToken(token));
++    }
++
++    @Test
++    void tokenSignedWithAnotherSecretIsRejected() {
++        JwtService otherService = new JwtService("otra_clave_distinta_con_mas_de_32_caracteres", 60_000);
++        String token = otherService.generateToken(savedCustomer());
++
++        assertThrows(UnauthorizedException.class, () -> jwtService.validateToken(token));
++    }
++
++    @Test
++    void expiredTokenIsRejected() {
++        JwtService expiredService = new JwtService(SECRET, -1_000);
++        String token = expiredService.generateToken(savedCustomer());
++
++        assertThrows(UnauthorizedException.class, () -> jwtService.validateToken(token));
++    }
++
++    @Test
++    void shortSecretPreventsStartup() {
++        assertThrows(IllegalStateException.class, () -> new JwtService("corta", 60_000));
++    }
++
++    @Test
++    void expirationIsReportedInSeconds() {
++        assertEquals(60, jwtService.getExpirationSeconds());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/LocalAuthServiceTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/LocalAuthServiceTest.java
+new file mode 100644
+index 0000000..4496fc4
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/LocalAuthServiceTest.java
+@@ -0,0 +1,64 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyBoolean;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.springframework.security.crypto.password.PasswordEncoder;
++
++import com.gestionesteticaintegral.domain.User;
++import com.gestionesteticaintegral.identity.dto.AuthResponse;
++import com.gestionesteticaintegral.identity.dto.RegisterRequest;
++import com.gestionesteticaintegral.identity.exception.PhoneAlreadyRegisteredException;
++
++@ExtendWith(MockitoExtension.class)
++class LocalAuthServiceTest {
++
++    @Mock
++    private RegistrationService registrationService;
++    @Mock
++    private AuthSessionService authSessionService;
++    @Mock
++    private PasswordEncoder passwordEncoder;
++
++    @InjectMocks
++    private LocalAuthService localAuthService;
++
++    private final RegisterRequest request = new RegisterRequest(" Ana ", "Pérez", " Ana@Gmail.com ",
++            "+59899123456", "tulipan-rojo-2026", true, "1.0");
++
++    @Test
++    void registerHashesPasswordAndStartsSessionAsNewAccount() {
++        User user = User.registerCustomer("ana@gmail.com", "+59899123456");
++        AuthResponse expected = new AuthResponse("token", "Bearer", 3600, true);
++        when(passwordEncoder.encode("tulipan-rojo-2026")).thenReturn("hash-bcrypt");
++        NewCustomerData normalized = new NewCustomerData("ana@gmail.com", "+59899123456", "Ana", "Pérez", "1.0");
++        when(registrationService.registerLocal(normalized, "hash-bcrypt")).thenReturn(user);
++        when(authSessionService.start(user, true)).thenReturn(expected);
++
++        AuthResponse response = localAuthService.register(request);
++
++        assertSame(expected, response);
++        // El servicio de registro nunca recibe la contraseña en texto plano
++        verify(registrationService, never()).registerLocal(any(), eq("tulipan-rojo-2026"));
++    }
++
++    @Test
++    void failedRegistrationDoesNotStartSession() {
++        when(passwordEncoder.encode(any())).thenReturn("hash-bcrypt");
++        when(registrationService.registerLocal(any(), any())).thenThrow(new PhoneAlreadyRegisteredException());
++
++        assertThrows(PhoneAlreadyRegisteredException.class, () -> localAuthService.register(request));
++        verify(authSessionService, never()).start(any(), anyBoolean());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/NewCustomerDataTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/NewCustomerDataTest.java
+new file mode 100644
+index 0000000..edf30f9
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/NewCustomerDataTest.java
+@@ -0,0 +1,29 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNull;
++
++import org.junit.jupiter.api.Test;
++
++class NewCustomerDataTest {
++
++    @Test
++    void normalizesEmailAndTrimsText() {
++        NewCustomerData customer = new NewCustomerData(" Ana.Perez@Gmail.COM ", " +59899123456 ", " Ana ",
++                " Pérez ", " 1.0 ");
++
++        assertEquals("ana.perez@gmail.com", customer.email());
++        assertEquals("+59899123456", customer.phone());
++        assertEquals("Ana", customer.firstName());
++        assertEquals("Pérez", customer.lastName());
++        assertEquals("1.0", customer.privacyPolicyVersion());
++    }
++
++    @Test
++    void keepsMissingValuesAsNull() {
++        NewCustomerData customer = new NewCustomerData("ana@gmail.com", null, "Ana", null, "1.0");
++
++        assertNull(customer.phone());
++        assertNull(customer.lastName());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/RegistrationServiceTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/RegistrationServiceTest.java
+new file mode 100644
+index 0000000..278cd42
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/RegistrationServiceTest.java
+@@ -0,0 +1,134 @@
++package com.gestionesteticaintegral.identity.service;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNull;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import java.util.Optional;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.ArgumentCaptor;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.mockito.junit.jupiter.MockitoSettings;
++import org.mockito.quality.Strictness;
++
++import com.gestionesteticaintegral.domain.AccessIdentity;
++import com.gestionesteticaintegral.domain.AuthProvider;
++import com.gestionesteticaintegral.domain.Client;
++import com.gestionesteticaintegral.domain.RegistrationSource;
++import com.gestionesteticaintegral.domain.Role;
++import com.gestionesteticaintegral.domain.User;
++import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
++import com.gestionesteticaintegral.identity.exception.PhoneAlreadyRegisteredException;
++import com.gestionesteticaintegral.repository.AccessIdentityRepository;
++import com.gestionesteticaintegral.repository.ClientRepository;
++import com.gestionesteticaintegral.repository.UserRepository;
++
++@ExtendWith(MockitoExtension.class)
++@MockitoSettings(strictness = Strictness.LENIENT)
++class RegistrationServiceTest {
++
++    @Mock
++    private UserRepository userRepository;
++    @Mock
++    private ClientRepository clientRepository;
++    @Mock
++    private AccessIdentityRepository accessIdentityRepository;
++
++    @InjectMocks
++    private RegistrationService registrationService;
++
++    private final NewCustomerData customer =
++            new NewCustomerData("ana@gmail.com", "+59899123456", "Ana", "Pérez", "1.0");
++
++    @BeforeEach
++    void saveReturnsTheSameEntity() {
++        // Como haría JPA: save devuelve la entidad guardada
++        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
++    }
++
++    @Test
++    void registerLocalCreatesUserClientAndLocalAccess() {
++        User user = registrationService.registerLocal(customer, "hash-bcrypt");
++
++        assertEquals(Role.CUSTOMER, user.getRole());
++        assertEquals("ana@gmail.com", user.getEmailAccess());
++        assertEquals("+59899123456", user.getPhone());
++
++        ArgumentCaptor<Client> client = ArgumentCaptor.forClass(Client.class);
++        verify(clientRepository).save(client.capture());
++        assertSame(user, client.getValue().getUser());
++        assertEquals("Ana", client.getValue().getFirstName());
++        assertEquals("Pérez", client.getValue().getLastName());
++        assertEquals(RegistrationSource.WEB, client.getValue().getRegistrationSource());
++
++        ArgumentCaptor<AccessIdentity> access = ArgumentCaptor.forClass(AccessIdentity.class);
++        verify(accessIdentityRepository).save(access.capture());
++        assertEquals(AuthProvider.LOCAL, access.getValue().getProvider());
++        assertEquals("ana@gmail.com", access.getValue().getProviderSubject());
++        assertEquals("hash-bcrypt", access.getValue().getPasswordHash());
++    }
++
++    @Test
++    void registerLocalRejectsEmailThatUsesGoogle() {
++        User existing = User.registerCustomer("ana@gmail.com", null);
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(existing));
++        when(accessIdentityRepository.existsByUserAndProvider(existing, AuthProvider.GOOGLE)).thenReturn(true);
++
++        EmailAlreadyRegisteredException exception = assertThrows(EmailAlreadyRegisteredException.class,
++                () -> registrationService.registerLocal(customer, "hash-bcrypt"));
++
++        assertEquals("ACCOUNT_USES_GOOGLE", exception.getCode());
++        verify(userRepository, never()).save(any());
++    }
++
++    @Test
++    void registerLocalRejectsEmailThatUsesPassword() {
++        User existing = User.registerCustomer("ana@gmail.com", null);
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(existing));
++        when(accessIdentityRepository.existsByUserAndProvider(existing, AuthProvider.GOOGLE)).thenReturn(false);
++
++        EmailAlreadyRegisteredException exception = assertThrows(EmailAlreadyRegisteredException.class,
++                () -> registrationService.registerLocal(customer, "hash-bcrypt"));
++
++        assertEquals("ACCOUNT_USES_PASSWORD", exception.getCode());
++        verify(userRepository, never()).save(any());
++    }
++
++    @Test
++    void registerLocalRejectsPhoneAlreadyRegistered() {
++        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.empty());
++        when(userRepository.existsByPhone("+59899123456")).thenReturn(true);
++
++        PhoneAlreadyRegisteredException exception = assertThrows(PhoneAlreadyRegisteredException.class,
++                () -> registrationService.registerLocal(customer, "hash-bcrypt"));
++
++        assertEquals("PHONE_ALREADY_REGISTERED", exception.getCode());
++        verify(userRepository, never()).save(any());
++        verify(accessIdentityRepository, never()).save(any());
++    }
++
++    @Test
++    void registerWithGoogleCreatesUserWithoutPhoneAndGoogleAccess() {
++        NewCustomerData googleCustomer = new NewCustomerData("ana@gmail.com", null, "Ana", "Pérez", "1.0");
++
++        User user = registrationService.registerWithGoogle("google-sub-123", googleCustomer);
++
++        assertNull(user.getPhone());
++        verify(clientRepository).save(any(Client.class));
++        ArgumentCaptor<AccessIdentity> access = ArgumentCaptor.forClass(AccessIdentity.class);
++        verify(accessIdentityRepository).save(access.capture());
++        assertEquals(AuthProvider.GOOGLE, access.getValue().getProvider());
++        assertEquals("google-sub-123", access.getValue().getProviderSubject());
++        assertNull(access.getValue().getPasswordHash());
++    }
++}
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/shared/validation/NotCommonPasswordValidatorTest.java b/backend/src/test/java/com/gestionesteticaintegral/shared/validation/NotCommonPasswordValidatorTest.java
+new file mode 100644
+index 0000000..ddf4f6a
+--- /dev/null
++++ b/backend/src/test/java/com/gestionesteticaintegral/shared/validation/NotCommonPasswordValidatorTest.java
+@@ -0,0 +1,27 @@
++package com.gestionesteticaintegral.shared.validation;
++
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import org.junit.jupiter.api.Test;
++
++class NotCommonPasswordValidatorTest {
++
++    private final NotCommonPasswordValidator validator = new NotCommonPasswordValidator();
++
++    @Test
++    void rejectsCommonPasswordsIgnoringCase() {
++        assertFalse(validator.isValid("12345678", null));
++        assertFalse(validator.isValid("PassWord", null));
++    }
++
++    @Test
++    void acceptsUncommonPassword() {
++        assertTrue(validator.isValid("tulipan-rojo-2026", null));
++    }
++
++    @Test
++    void leavesNullToNotBlank() {
++        assertTrue(validator.isValid(null, null));
++    }
++}

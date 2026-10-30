@@ -1,0 +1,97 @@
+package com.gestionesteticaintegral.identity.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.gestionesteticaintegral.identity.dto.AuthResponse;
+import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
+import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
+import com.gestionesteticaintegral.identity.service.GoogleAuthService;
+import com.gestionesteticaintegral.identity.service.LocalAuthService;
+import com.gestionesteticaintegral.shared.config.SecurityConfig;
+
+/**
+ * Prueba la capa HTTP: rutas con el prefijo /api/v1, que /auth/** sea público,
+ * los códigos de estado y el formato de los errores. Los services están simulados.
+ */
+@WebMvcTest(AuthController.class)
+@Import(SecurityConfig.class)
+class AuthControllerTest {
+
+    private static final String VALID_REGISTER = """
+            { "firstName": "Ana", "lastName": "Pérez", "email": "ana.perez@example.com",
+              "phone": "+59899123456", "password": "tulipan-rojo-2026",
+              "consentAccepted": true, "privacyPolicyVersion": "1.0" }
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private GoogleAuthService googleAuthService;
+    @MockitoBean
+    private LocalAuthService localAuthService;
+
+    @Test
+    void registerReturns201WithToken() throws Exception {
+        when(localAuthService.register(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, true));
+
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID_REGISTER))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accessToken").value("token"))
+                .andExpect(jsonPath("$.newAccount").value(true));
+    }
+
+    @Test
+    void invalidRegisterReturns400WithoutCallingTheService() throws Exception {
+        String withoutPhone = VALID_REGISTER.replace("\"+59899123456\"", "null");
+
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(withoutPhone))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(localAuthService);
+    }
+
+    @Test
+    void duplicatedEmailReturns409WithCode() throws Exception {
+        when(localAuthService.register(any())).thenThrow(EmailAlreadyRegisteredException.withGoogle());
+
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID_REGISTER))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_USES_GOOGLE"));
+    }
+
+    @Test
+    void googleReturns201ForNewAccountAnd200ForExistingOne() throws Exception {
+        String body = "{ \"idToken\": \"abc\" }";
+
+        when(googleAuthService.authenticate(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, true));
+        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        when(googleAuthService.authenticate(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, false));
+        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void googleWithoutConsentReturns422WithCode() throws Exception {
+        when(googleAuthService.authenticate(any())).thenThrow(new ConsentRequiredException());
+
+        mockMvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"idToken\": \"abc\" }"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+    }
+}

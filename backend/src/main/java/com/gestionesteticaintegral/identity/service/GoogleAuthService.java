@@ -16,6 +16,7 @@ import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
 import com.gestionesteticaintegral.identity.dto.GoogleAuthRequest;
 import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
+import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
 import com.gestionesteticaintegral.identity.exception.InvalidGoogleTokenException;
 import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.ClientRepository;
@@ -53,20 +54,25 @@ public class GoogleAuthService {
             return authSessionService.start(identity.get().getUser(), false);
         }
 
-        // // 2. Ya tiene cuenta con ese email (registro con contraseña, o cargada por
-        // // Leniza): se vincula Google
-        // Optional<User> existingUser = userRepository.findByEmailAccess(email);
-        // if (existingUser.isPresent()) {
-        // User user = existingUser.get();
-        // accessIdentityRepository.save(AccessIdentity.forGoogle(user, googleSubject));
-        // if (clientRepository.findByUser(user).isEmpty() && user.getRole() ==
-        // Role.CUSTOMER) {
-        // clientRepository.save(new Client(user, firstNameFrom(idToken),
-        // idToken.getClaimAsString("family_name"),
-        // RegistrationSource.WEB));
-        // }
-        // return authSessionService.start(user, false);
-        // }
+        // 2. Ya tiene cuenta con ese email (registro con contraseña, o cargada por
+        // Leniza): se vincula Google
+        Optional<User> existingUser = userRepository.findByEmailAccess(email);
+        if (existingUser.isPresent()) {
+            User user = existingUser.get();
+            if (accessIdentityRepository.existsByUserAndProvider(user, AuthProvider.LOCAL))
+                throw EmailAlreadyRegisteredException.withPassword();
+
+            if (accessIdentityRepository.existsByUserAndProvider(user, null))
+                throw EmailAlreadyRegisteredException.withInvitation();
+            // accessIdentityRepository.save(AccessIdentity.forGoogle(user, googleSubject));
+            // if (clientRepository.findByUser(user).isEmpty() && user.getRole() ==
+            // Role.CUSTOMER) {
+            // clientRepository.save(new Client(user, firstNameFrom(idToken),
+            // idToken.getClaimAsString("family_name"),
+            // RegistrationSource.WEB));
+            // }
+            return authSessionService.start(user, false);
+        }
 
         // 3. Cuenta nueva: requiere consentimiento (Ley 18.331)
         if (!Boolean.TRUE.equals(request.consentAccepted()) || request.privacyPolicyVersion() == null) {

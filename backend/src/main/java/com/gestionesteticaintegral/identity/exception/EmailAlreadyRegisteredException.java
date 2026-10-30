@@ -16,6 +16,12 @@ public class EmailAlreadyRegisteredException extends ConflictException {
     public static EmailAlreadyRegisteredException withPassword() {
         return new EmailAlreadyRegisteredException(
                 "Ya existe un usuario registrado con el correo electrónico y acceso mediante contraseña",
-                "EMAIL_ALREADY_REGISTERED");
+                "ACCOUNT_USES_PASSWORD");
+    }
+
+    public static EmailAlreadyRegisteredException withInvitation() {
+        return new EmailAlreadyRegisteredException(
+                "Ya existe un usuario registrado con el correo electrónico y acceso mediante invitación",
+                "ACCOUNT_PENDING_INVITATION");
     }
 }

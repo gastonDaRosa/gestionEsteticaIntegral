@@ -45,7 +45,7 @@ public class RegistrationService {
             throw usesGoogle ? EmailAlreadyRegisteredException.withGoogle()
                     : EmailAlreadyRegisteredException.withPassword();
         }
-        if (userRepository.findByPhone(customer.phone()).isPresent()) {
+        if (userRepository.existsByPhone(customer.phone())) {
             throw new PhoneAlreadyRegisteredException();
         }
         User user = createCustomer(customer);

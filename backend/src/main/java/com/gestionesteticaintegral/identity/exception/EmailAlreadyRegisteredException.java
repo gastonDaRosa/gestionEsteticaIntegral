@@ -3,17 +3,19 @@ package com.gestionesteticaintegral.identity.exception;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
 
 public class EmailAlreadyRegisteredException extends ConflictException {
-    public EmailAlreadyRegisteredException(String message) {
-        super(message);
+    public EmailAlreadyRegisteredException(String message, String code) {
+        super(code, message);
     }
 
     public static EmailAlreadyRegisteredException withGoogle() {
         return new EmailAlreadyRegisteredException(
-                "Ya existe un usuario registrado con el correo electrónico y acceso mediante Google");
+                "Ya existe un usuario registrado con el correo electrónico y acceso mediante Google",
+                "ACCOUNT_USES_GOOGLE");
     }
 
     public static EmailAlreadyRegisteredException withPassword() {
         return new EmailAlreadyRegisteredException(
-                "Ya existe un usuario registrado con el correo electrónico y acceso mediante contraseña");
+                "Ya existe un usuario registrado con el correo electrónico y acceso mediante contraseña",
+                "EMAIL_ALREADY_REGISTERED");
     }
 }

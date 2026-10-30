@@ -55,7 +55,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // 409: el estado cambió mientras tanto (horario ya tomado, pago ya procesado)
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("code", exception.getCode());
+        return problem;
     }
 
     // 422: los datos son válidos, pero no se cumple una regla del negocio

@@ -14,7 +14,7 @@ public record RegisterRequest(
         @NotBlank @Size(max = 80) String firstName,
         @NotBlank @Size(max = 80) String lastName,
         @NotBlank @Email @Size(max = 254) String email,
-        @Pattern(regexp = "^\\+?[0-9]{8,15}$") String phone,
+        @Pattern(regexp = "^\\+?[0-9]{8,15}$") @NotBlank String phone,
         @NotBlank @Size(min = 8, max = 72) @NotCommonPassword String password,
         @AssertTrue Boolean consentAccepted,
         @NotBlank String privacyPolicyVersion) {

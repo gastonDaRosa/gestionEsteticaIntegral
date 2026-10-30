@@ -33,9 +33,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        AuthResponse response = localAuthService.register(request);
-        HttpStatus status = response.newAccount() ? HttpStatus.CREATED : HttpStatus.OK;
-        return ResponseEntity.status(status).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(localAuthService.register(request));
     }
 
 }

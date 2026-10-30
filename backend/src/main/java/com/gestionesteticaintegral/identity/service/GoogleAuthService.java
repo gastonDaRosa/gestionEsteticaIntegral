@@ -55,23 +55,15 @@ public class GoogleAuthService {
         }
 
         // 2. Ya tiene cuenta con ese email (registro con contraseña, o cargada por
-        // Leniza): se vincula Google
+        // Leniza)
         Optional<User> existingUser = userRepository.findByEmailAccess(email);
         if (existingUser.isPresent()) {
             User user = existingUser.get();
+
             if (accessIdentityRepository.existsByUserAndProvider(user, AuthProvider.LOCAL))
                 throw EmailAlreadyRegisteredException.withPassword();
 
-            if (accessIdentityRepository.existsByUserAndProvider(user, null))
-                throw EmailAlreadyRegisteredException.withInvitation();
-            // accessIdentityRepository.save(AccessIdentity.forGoogle(user, googleSubject));
-            // if (clientRepository.findByUser(user).isEmpty() && user.getRole() ==
-            // Role.CUSTOMER) {
-            // clientRepository.save(new Client(user, firstNameFrom(idToken),
-            // idToken.getClaimAsString("family_name"),
-            // RegistrationSource.WEB));
-            // }
-            return authSessionService.start(user, false);
+            throw EmailAlreadyRegisteredException.withInvitation();
         }
 
         // 3. Cuenta nueva: requiere consentimiento (Ley 18.331)

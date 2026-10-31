@@ -53,7 +53,7 @@ export default function LocalLoginForm() {
         email: form.email.trim(),
         password: form.password,
       });
-      // El login no devuelve el nombre: el header muestra "Mi cuenta" hasta que exista un endpoint de perfil
+      // El login no trae el nombre: AuthContext lo pide a /users/me al iniciar la sesión
       startSession(authResponse, null);
       navigate('/mi-cuenta', { replace: true });
     } catch (requestError) {

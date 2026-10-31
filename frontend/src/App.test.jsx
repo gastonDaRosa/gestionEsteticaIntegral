@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
@@ -8,11 +8,6 @@ vi.mock('@react-oauth/google', () => ({
   GoogleLogin: () => <button type="button">Continuar con Google</button>,
   useGoogleOneTapLogin: () => {},
 }));
-
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
 
 function renderApp(path = '/') {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});

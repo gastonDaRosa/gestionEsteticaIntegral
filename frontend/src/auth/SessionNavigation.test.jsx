@@ -1,9 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App.jsx';
 import { AuthProvider } from './AuthContext.jsx';
 import { authenticateWithGoogle } from '../api/authApi.js';
+import { authResponse } from '../test/fixtures/auth.js';
 
 vi.mock('../api/authApi.js', () => ({ authenticateWithGoogle: vi.fn() }));
 vi.mock('@react-oauth/google', () => ({
@@ -12,12 +13,6 @@ vi.mock('@react-oauth/google', () => ({
   ),
   useGoogleOneTapLogin: () => {},
 }));
-
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  vi.restoreAllMocks();
-});
 
 function renderSession(path) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -31,7 +26,7 @@ function renderSession(path) {
 }
 
 it('lleva a Mi cuenta al ingresar y vuelve al acceso público al salir', async () => {
-  authenticateWithGoogle.mockResolvedValue({ accessToken: 'session-test', expiresInSeconds: 3600 });
+  authenticateWithGoogle.mockResolvedValue(authResponse({ accessToken: 'session-test' }));
   renderSession('/ingresar');
   fireEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }));
   expect(await screen.findByRole('heading', { name: /Qué bueno verte/ })).toBeTruthy();

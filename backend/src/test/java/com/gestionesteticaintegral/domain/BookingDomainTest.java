@@ -3,13 +3,14 @@ package com.gestionesteticaintegral.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 
+import com.gestionesteticaintegral.support.fixtures.DomainFixtures;
+
 class BookingDomainTest {
-    private static final LocalDateTime START = LocalDateTime.now().plusDays(3);
+    private static final LocalDateTime START = DomainFixtures.START;
 
     private Booking booking() {
         Client client = new Client(User.registerCustomer(null, "+59899123456"),

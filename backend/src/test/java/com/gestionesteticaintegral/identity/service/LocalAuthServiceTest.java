@@ -7,19 +7,28 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
+import com.gestionesteticaintegral.identity.dto.LoginRequest;
 import com.gestionesteticaintegral.identity.dto.RegisterRequest;
 import com.gestionesteticaintegral.identity.exception.PhoneAlreadyRegisteredException;
+import com.gestionesteticaintegral.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class LocalAuthServiceTest {
@@ -30,12 +39,17 @@ class LocalAuthServiceTest {
     private AuthSessionService authSessionService;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private AuthenticationManager authenticationManager;
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private LocalAuthService localAuthService;
 
     private final RegisterRequest request = new RegisterRequest(" Ana ", "Pérez", " Ana@Gmail.com ",
             "+59899123456", "tulipan-rojo-2026", true, "1.0");
+    private final LoginRequest loginRequest = new LoginRequest(" Ana@Gmail.com ", "tulipan-rojo-2026");
 
     @Test
     void registerHashesPasswordAndStartsSessionAsNewAccount() {
@@ -60,5 +74,35 @@ class LocalAuthServiceTest {
 
         assertThrows(PhoneAlreadyRegisteredException.class, () -> localAuthService.register(request));
         verify(authSessionService, never()).start(any(), anyBoolean());
+    }
+
+    @Test
+    void loginAuthenticatesNormalizedEmailAndStartsSession() {
+        User user = User.registerCustomer("ana@gmail.com", "+59899123456");
+        AuthResponse expected = new AuthResponse("token", "Bearer", 3600, false);
+        when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(user));
+        when(authSessionService.start(user, false)).thenReturn(expected);
+
+        AuthResponse response = localAuthService.login(loginRequest);
+
+        assertSame(expected, response);
+        verify(authenticationManager).authenticate(
+                new UsernamePasswordAuthenticationToken("ana@gmail.com", "tulipan-rojo-2026"));
+    }
+
+    @Test
+    void badCredentialsPropagateWithoutStartingSession() {
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+
+        assertThrows(BadCredentialsException.class, () -> localAuthService.login(loginRequest));
+        verifyNoInteractions(authSessionService, userRepository);
+    }
+
+    @Test
+    void disabledAccountPropagatesWithoutStartingSession() {
+        when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
+
+        assertThrows(DisabledException.class, () -> localAuthService.login(loginRequest));
+        verifyNoInteractions(authSessionService, userRepository);
     }
 }

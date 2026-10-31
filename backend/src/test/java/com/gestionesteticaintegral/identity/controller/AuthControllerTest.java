@@ -11,7 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,6 +26,7 @@ import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.config.SecurityConfig;
+import com.gestionesteticaintegral.shared.exception.UnauthorizedException;
 
 /**
  * Prueba la capa HTTP: rutas con el prefijo /api/v1, que /auth/** sea público,
@@ -36,6 +40,9 @@ class AuthControllerTest {
             { "firstName": "Ana", "lastName": "Pérez", "email": "ana.perez@example.com",
               "phone": "+59899123456", "password": "tulipan-rojo-2026",
               "consentAccepted": true, "privacyPolicyVersion": "1.0" }
+            """;
+    private static final String VALID_LOGIN = """
+            { "email": "ana.perez@example.com", "password": "tulipan-rojo-2026" }
             """;
 
     @Autowired
@@ -100,5 +107,51 @@ class AuthControllerTest {
                 .content("{ \"idToken\": \"abc\" }"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+    }
+
+    @Test
+    void validLoginReturns200WithToken() throws Exception {
+        when(localAuthService.login(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, false));
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("token"));
+    }
+
+    @Test
+    void badCredentialsReturn401WithGenericMessage() throws Exception {
+        when(localAuthService.login(any())).thenThrow(new BadCredentialsException("bad"));
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Email o contraseña incorrectos"));
+    }
+
+    @Test
+    void disabledAccountReturnsSame401WithoutRevealingItsState() throws Exception {
+        when(localAuthService.login(any())).thenThrow(new DisabledException("disabled"));
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Email o contraseña incorrectos"));
+    }
+
+    @Test
+    void loginWithoutPasswordReturns400WithoutCallingTheService() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"email\": \"ana.perez@example.com\" }"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(localAuthService);
+    }
+
+    @Test
+    void loginWithExpiredBearerIsNotBlockedByTheFilter() throws Exception {
+        when(jwtService.validateToken(any())).thenThrow(new UnauthorizedException("La sesión no es válida o venció"));
+        when(localAuthService.login(any())).thenReturn(new AuthResponse("token", "Bearer", 3600, false));
+
+        mockMvc.perform(post("/api/v1/auth/login").header(HttpHeaders.AUTHORIZATION, "Bearer vencido")
+                .contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("token"));
     }
 }

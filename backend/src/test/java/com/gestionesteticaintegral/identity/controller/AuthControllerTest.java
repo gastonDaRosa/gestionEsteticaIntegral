@@ -45,7 +45,7 @@ class AuthControllerTest {
     private GoogleAuthService googleAuthService;
     @MockitoBean
     private LocalAuthService localAuthService;
-    // SecurityConfig los necesita para AdminServiceJwtFilter
+    // SecurityConfig los necesita para JwtAuthenticationFilter
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean

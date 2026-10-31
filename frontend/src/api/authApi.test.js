@@ -1,5 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import { authenticateWithGoogle, PRIVACY_POLICY_VERSION, registerWithPassword } from './authApi.js';
+import {
+  authenticateWithGoogle,
+  loginWithPassword,
+  PRIVACY_POLICY_VERSION,
+  registerWithPassword,
+} from './authApi.js';
 import { authResponse, invalidTokenResponse } from '../test/fixtures/auth.js';
 
 it('envía token y consentimiento y devuelve la sesión de la API', async () => {
@@ -62,4 +67,19 @@ it('envía el registro con contraseña con el consentimiento y la versión de la
     consentAccepted: true,
     privacyPolicyVersion: PRIVACY_POLICY_VERSION,
   });
+});
+
+it('envía el login con contraseña solo con email y contraseña', async () => {
+  const response = authResponse();
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue({ ok: true, status: 200, json: async () => response });
+  vi.stubGlobal('fetch', fetchMock);
+
+  const data = { email: 'ana.perez@example.com', password: 'tulipan-rojo-2026' };
+  await expect(loginWithPassword(data)).resolves.toEqual(response);
+  const [url, options] = fetchMock.mock.calls[0];
+  expect(url).toBe('/api/v1/auth/login');
+  expect(options.method).toBe('POST');
+  expect(JSON.parse(options.body)).toEqual(data);
 });

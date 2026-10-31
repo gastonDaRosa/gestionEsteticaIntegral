@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { registerWithPassword } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import Field from './FormField.jsx';
 
 const EMPTY_FORM = {
   firstName: '',
@@ -71,26 +72,6 @@ function errorsFromApi(requestError) {
     );
   }
   return { form: requestError.message || 'No pudimos crear la cuenta. Probá de nuevo.' };
-}
-
-function Field({ id, label, error, ...inputProps }) {
-  return (
-    <div className="form-field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={id}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...inputProps}
-      />
-      {error && (
-        <p id={`${id}-error`} className="form-field-error">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export default function LocalRegisterForm() {

@@ -1,18 +1,15 @@
 package com.gestionesteticaintegral.shared.config;
 
 import java.util.List;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.repository.UserRepository;
-import com.gestionesteticaintegral.shared.security.AdminServiceJwtFilter;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
-import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -20,10 +17,17 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gestionesteticaintegral.identity.service.JwtService;
+import com.gestionesteticaintegral.repository.UserRepository;
+import com.gestionesteticaintegral.shared.security.JwtAuthenticationFilter;
 
 /**
  * Configuración base de seguridad y CORS (RF01 / RNF01).
@@ -44,32 +48,33 @@ public class SecurityConfig {
             response.setStatus(401);
             response.setContentType("application/problem+json");
             mapper.writeValue(response.getOutputStream(),
-                    ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Debe iniciar sesión con una cuenta habilitada"));
+                    ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                            "Debe iniciar sesión con una cuenta habilitada"));
         };
         http
-            .cors(Customizer.withDefaults())
-            .csrf(AbstractHttpConfigurer::disable)
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint)
-                .accessDeniedHandler((request, response, exception) -> {
-                    response.setStatus(403);
-                    response.setContentType("application/problem+json");
-                    mapper.writeValue(response.getOutputStream(),
-                            ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "No tiene permisos para realizar esta operación"));
-                }))
-            .addFilterBefore(new AdminServiceJwtFilter(jwtService, users, entryPoint),
-                    UsernamePasswordAuthenticationFilter.class)
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**").hasRole("ADMIN")
-                .requestMatchers(
-                    "/api/v1/health",
-                    "/api/v1/auth/**",
-                    "/api/v1/catalog/public/**",
-                    "/api/v1/webhooks/**",
-                    "/actuator/health"
-                ).permitAll()
-                .anyRequest().authenticated()
-            );
+                .cors(Customizer.withDefaults())
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler((request, response, exception) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/problem+json");
+                            mapper.writeValue(response.getOutputStream(),
+                                    ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                                            "No tiene permisos para realizar esta operación"));
+                        }))
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, users),
+                        UsernamePasswordAuthenticationFilter.class)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**").hasRole("ADMIN")
+                        .requestMatchers(
+                                "/api/v1/health",
+                                "/api/v1/auth/**",
+                                "/api/v1/catalog/public/**",
+                                "/api/v1/webhooks/**",
+                                "/actuator/health")
+                        .permitAll()
+                        .anyRequest().authenticated());
 
         return http.build();
     }
@@ -90,5 +95,10 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
     }
 }

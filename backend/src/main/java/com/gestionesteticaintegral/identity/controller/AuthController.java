@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
 import com.gestionesteticaintegral.identity.dto.GoogleAuthRequest;
+import com.gestionesteticaintegral.identity.dto.LoginRequest;
 import com.gestionesteticaintegral.identity.dto.RegisterRequest;
 import com.gestionesteticaintegral.identity.service.GoogleAuthService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
@@ -34,6 +35,11 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(localAuthService.register(request));
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return localAuthService.login(request);
     }
 
 }

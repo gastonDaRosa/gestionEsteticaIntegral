@@ -28,3 +28,10 @@ export function registerWithPassword({ firstName, lastName, email, phone, passwo
     }),
   });
 }
+
+export function loginWithPassword({ email, password }) {
+  return apiRequest('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}

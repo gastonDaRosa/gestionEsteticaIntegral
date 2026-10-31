@@ -15,7 +15,8 @@
   flex: 1;
   border-top: 1px solid var(--color-border);
 }
-.register-form {
+.register-form,
+.auth-form {
   display: grid;
   gap: 1rem;
   margin-bottom: 1.5rem;
@@ -60,7 +61,8 @@
   height: 1.125rem;
   margin-top: 0.15rem;
 }
-.register-form .button {
+.register-form .button,
+.auth-form .button {
   width: 100%;
 }
 @media (min-width: 640px) {

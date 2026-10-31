@@ -19,7 +19,9 @@ import com.gestionesteticaintegral.identity.dto.AuthResponse;
 import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
 import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
 import com.gestionesteticaintegral.identity.service.GoogleAuthService;
+import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
+import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.config.SecurityConfig;
 
 /**
@@ -43,6 +45,11 @@ class AuthControllerTest {
     private GoogleAuthService googleAuthService;
     @MockitoBean
     private LocalAuthService localAuthService;
+    // SecurityConfig los necesita para AdminServiceJwtFilter
+    @MockitoBean
+    private JwtService jwtService;
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Test
     void registerReturns201WithToken() throws Exception {

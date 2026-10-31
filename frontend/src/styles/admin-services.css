@@ -1,0 +1,125 @@
+/* Conserva los colores y componentes del sitio en una grilla adaptable. */
+.service-status {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--color-primary-light);
+  font-size: 0.875rem;
+}
+.service-status--published {
+  background: #e2f2e8;
+  color: #205b37;
+}
+.service-status--inactive {
+  background: #eee;
+  color: #4b4b4b;
+}
+.services-admin {
+  display: grid;
+  gap: 1.5rem;
+}
+.service-toolbar,
+.service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.service-toolbar {
+  justify-content: space-between;
+}
+.service-form,
+.service-card,
+.service-feedback {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 1.5rem;
+  border-radius: var(--radius);
+}
+.service-form {
+  display: grid;
+  gap: 1rem;
+}
+.service-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.service-field {
+  display: grid;
+  gap: 0.4rem;
+}
+.service-field label {
+  font-weight: 600;
+}
+.service-field input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+.service-field input[aria-invalid='true'] {
+  border-color: #a32036;
+}
+.service-error {
+  color: #a32036;
+}
+.service-list {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.service-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.service-card h2 {
+  overflow-wrap: anywhere;
+}
+.service-card dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 0;
+}
+.service-card dt {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.service-card dd {
+  margin: 0;
+}
+.services-admin button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.service-feedback .button {
+  margin-top: 0.75rem;
+  margin-right: 0.5rem;
+}
+.service-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 640px) {
+  .service-form fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479px) {
+  .service-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

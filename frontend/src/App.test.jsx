@@ -26,7 +26,6 @@ describe('Navegación pública', () => {
     ['/registrarse', 'Registrarse'],
     ['/reservar', 'Solicitar una reserva'],
     ['/admin', 'Administración'],
-    ['/admin/servicios', 'Administrar servicios'],
     ['/admin/agenda', 'Configurar disponibilidad'],
     ['/admin/usuarios', 'Usuarios y roles'],
   ])('permite entrar directamente a %s sin backend', (path, title) => {

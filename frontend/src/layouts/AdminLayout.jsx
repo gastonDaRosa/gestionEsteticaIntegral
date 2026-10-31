@@ -23,9 +23,6 @@ export default function AdminLayout() {
           <span>Administración</span>
         </div>
       </header>
-      <div className="container admin-notice" role="note">
-        Vista preliminar de navegación. El acceso con permisos estará disponible próximamente.
-      </div>
       <nav className="container admin-navigation" aria-label="Navegación administrativa">
         {links.map(([to, label]) => (
           <NavLink key={to} to={to} end={to === '/admin'}>

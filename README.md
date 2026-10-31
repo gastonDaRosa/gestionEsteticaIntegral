@@ -1,6 +1,6 @@
 # Gestión Estética Integral (`gestion-estetica-integral`)
 
-Guía de pruebas, datos reutilizables y evidencia del Sprint 1: [docs/testing.md](docs/testing.md).
+Administración de servicios (CU19): [alcance, API y pruebas](docs/issue-9-services.md).
 
 **Estética y Salud Leniza Acuña · Sistema de Gestión de Reservas, Pagos, Cuponeras y Fichas de Clientes**
 

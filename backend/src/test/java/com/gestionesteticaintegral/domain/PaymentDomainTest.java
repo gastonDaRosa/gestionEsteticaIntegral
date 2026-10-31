@@ -14,7 +14,18 @@ class PaymentDomainTest {
     private static final LocalDateTime START = DomainFixtures.START;
 
     private Booking booking() {
-        return DomainFixtures.booking(PaymentMethod.BANK_TRANSFER);
+        Client client = new Client(User.registerCustomer(null, "+59899123456"),
+                "Ana", "Pérez", RegistrationSource.WEB);
+        User account = User.createAdministrativeUser("staff@example.com", null, Role.COLLABORATOR);
+        Professional professional = new Professional(account, "Profesional");
+        TreatmentService service = new TreatmentService("Facial", 60,
+                new BigDecimal("1000.00"), new BigDecimal("200.00"));
+        service.publish();
+        ProfessionalService offering = new ProfessionalService(professional, service,
+                AvailabilityMode.GENERAL);
+        return Booking.requestWithPayment(client, offering, START, START.plusHours(1),
+                START.minusDays(1), new BigDecimal("1000.00"),
+                new BigDecimal("200.00"), PaymentMethod.BANK_TRANSFER);
     }
 
     @Test

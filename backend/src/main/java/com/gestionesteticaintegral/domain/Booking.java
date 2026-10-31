@@ -98,6 +98,10 @@ public class Booking {
         if (!professionalService.isEnabled()) {
             throw new IllegalArgumentException("Professional service is disabled");
         }
+        // Se valida al crear, sin impedir la gestión posterior de reservas existentes.
+        if (!professionalService.getTreatmentService().isPublished()) {
+            throw new IllegalArgumentException("El servicio no está publicado para nuevas reservas");
+        }
         this.startsAt = startsAt;
         this.endsAt = endsAt;
         this.heldUntil = heldUntil;

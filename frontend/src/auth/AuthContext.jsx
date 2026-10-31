@@ -4,6 +4,16 @@ const TOKEN_KEY = 'authToken';
 const EXPIRES_KEY = 'authTokenExpiresAt';
 const PROFILE_KEY = 'authProfile';
 
+// Solo orienta la interfaz; la API valida firma, cuenta y permisos vigentes.
+function roleFromToken(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).role || null;
+  } catch {
+    return null;
+  }
+}
+
 function readProfile() {
   try {
     return localStorage.getItem(TOKEN_KEY) && Number(localStorage.getItem(EXPIRES_KEY)) > Date.now()
@@ -28,6 +38,7 @@ function profileFromCredential(credential) {
 
 const AuthContext = createContext({
   isAuthenticated: false,
+  role: null,
   startSession: () => {},
   endSession: () => {},
 });
@@ -78,7 +89,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ isAuthenticated: Boolean(token), profile, startSession, endSession }),
+    () => ({
+      isAuthenticated: Boolean(token),
+      role: roleFromToken(token),
+      profile,
+      startSession,
+      endSession,
+    }),
     [token, profile, startSession, endSession]
   );
 

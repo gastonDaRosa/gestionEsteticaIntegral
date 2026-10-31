@@ -1,0 +1,15 @@
+package com.gestionesteticaintegral.catalog.dto;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.ServiceStatus;
+
+// Expone los datos del catálogo sin serializar entidades ni relaciones JPA.
+public record ServiceResponse(UUID id, String name, int durationMinutes,
+        BigDecimal currentPrice, BigDecimal currentDeposit, ServiceStatus status) {
+    public static ServiceResponse from(TreatmentService service) {
+        return new ServiceResponse(service.getId(), service.getName(), service.getDurationMinutes(),
+                service.getCurrentPrice(), service.getCurrentDeposit(), service.getStatus());
+    }
+}

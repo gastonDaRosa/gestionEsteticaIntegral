@@ -6,6 +6,10 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.validation.constraints.NotNull;
+import org.hibernate.annotations.ColumnDefault;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -26,6 +30,12 @@ public class TreatmentService {
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'DRAFT'")
+    @Column(name = "status", nullable = false, length = 20)
+    private ServiceStatus status = ServiceStatus.DRAFT;
 
     @NotBlank
     @Column(name = "name", nullable = false, length = 150)
@@ -56,7 +66,7 @@ public class TreatmentService {
 
     public void updateDetails(String name, int durationMinutes, BigDecimal currentPrice,
             BigDecimal currentDeposit) {
-        if (name == null || name.isBlank()) {
+        if (name == null || name.isBlank() || name.trim().length() > 150) {
             throw new IllegalArgumentException("Service name is required");
         }
         if (durationMinutes <= 0) {
@@ -64,6 +74,9 @@ public class TreatmentService {
         }
         requireNonNegative(currentPrice, "Current price");
         requireNonNegative(currentDeposit, "Current deposit");
+        if (currentDeposit.compareTo(currentPrice) > 0) {
+            throw new IllegalArgumentException("La seña no puede superar el precio");
+        }
 
         this.name = name.trim();
         this.durationMinutes = durationMinutes;
@@ -76,7 +89,31 @@ public class TreatmentService {
         if (amount.signum() < 0) {
             throw new IllegalArgumentException(fieldName + " cannot be negative");
         }
+        // Mantiene la precisión decimal del MER incluso fuera de la API.
+        if (amount.scale() > 2 || amount.compareTo(new BigDecimal("9999999999.99")) > 0) {
+            throw new IllegalArgumentException(fieldName + " exceeds the supported precision");
+        }
     }
+
+    public void publish() {
+        if (status == ServiceStatus.PUBLISHED) {
+            throw new IllegalStateException("El servicio ya está publicado");
+        }
+        // Revalida incluso registros anteriores antes de ofrecerlos nuevamente.
+        updateDetails(name, durationMinutes, currentPrice, currentDeposit);
+        status = ServiceStatus.PUBLISHED;
+    }
+
+    public void deactivate() {
+        if (status == ServiceStatus.INACTIVE) {
+            throw new IllegalStateException("El servicio ya está inactivo");
+        }
+        status = ServiceStatus.INACTIVE;
+    }
+
+    public ServiceStatus getStatus() { return status; }
+
+    public boolean isPublished() { return status == ServiceStatus.PUBLISHED; }
 
     public UUID getId() {
         return id;

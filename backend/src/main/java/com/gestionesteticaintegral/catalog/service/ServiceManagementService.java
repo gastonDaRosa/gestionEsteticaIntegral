@@ -52,7 +52,7 @@ public class ServiceManagementService {
         try {
             service.publish();
         } catch (IllegalStateException exception) {
-            throw new ConflictException(exception.getMessage());
+            throw new ConflictException("SERVICE_ALREADY_PUBLISHED", exception.getMessage());
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new BusinessRuleException("SERVICE_NOT_READY", "Completá y corregí los datos del servicio antes de publicarlo");
         }
@@ -66,7 +66,7 @@ public class ServiceManagementService {
         try {
             service.deactivate();
         } catch (IllegalStateException exception) {
-            throw new ConflictException(exception.getMessage());
+            throw new ConflictException("SERVICE_ALREADY_INACTIVE", exception.getMessage());
         }
         repository.flush();
         return ServiceResponse.from(service);

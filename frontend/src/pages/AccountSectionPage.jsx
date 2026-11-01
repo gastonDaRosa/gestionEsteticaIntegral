@@ -22,16 +22,14 @@ const sections = {
 export default function AccountSectionPage({ section }) {
   const { profile } = useAuth();
   if (section === 'profile') {
+    const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
     return (
       <section className="container page-section">
         <PageHeading title="Mi perfil" description="Tu espacio personal en Estética & Salud." />
         <div className="empty-state">
           <h2>Datos de tu cuenta</h2>
-          {profile?.firstName ? (
-            <p>Nombre: {profile.firstName}</p>
-          ) : (
-            <p>Ingresaste con tu cuenta de Google.</p>
-          )}
+          {fullName && <p>Nombre: {fullName}</p>}
+          {profile?.email && <p>Email: {profile.email}</p>}
           <p>La edición de tu perfil estará disponible próximamente.</p>
         </div>
         <Link className="back-link" to="/mi-cuenta">

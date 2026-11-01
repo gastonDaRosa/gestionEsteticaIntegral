@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { getProfile } from '../api/profileApi.js';
 
 const TOKEN_KEY = 'authToken';
 const EXPIRES_KEY = 'authTokenExpiresAt';
@@ -91,6 +92,34 @@ export function AuthProvider({ children }) {
     setToken(null);
     setProfile(null);
   }, []);
+
+  // Con sesión, trae el perfil real del backend. Si el token ya no sirve
+  // (vencido, cuenta bloqueada), la API responde 401 y se cierra la sesión.
+  useEffect(() => {
+    if (!token) {
+      return undefined;
+    }
+    let active = true;
+    getProfile()
+      .then((nextProfile) => {
+        if (!active) return;
+        try {
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
+        } catch {
+          // sin persistencia se vuelve a pedir al recargar
+        }
+        setProfile(nextProfile);
+      })
+      .catch((requestError) => {
+        if (active && requestError?.status === 401) {
+          endSession();
+        }
+        // Otros errores (red, 500): se mantiene el perfil guardado
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, endSession]);
 
   const value = useMemo(
     () => ({

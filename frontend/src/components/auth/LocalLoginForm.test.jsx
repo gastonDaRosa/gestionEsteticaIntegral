@@ -1,0 +1,79 @@
+import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '../../auth/AuthContext.jsx';
+import { loginWithPassword } from '../../api/authApi.js';
+import { ApiError } from '../../api/httpClient.js';
+import { authResponse } from '../../test/fixtures/auth.js';
+import LocalLoginForm from './LocalLoginForm.jsx';
+
+vi.mock('../../api/authApi.js', () => ({ loginWithPassword: vi.fn() }));
+
+function renderForm() {
+  return render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={['/ingresar']}>
+        <Routes>
+          <Route path="/ingresar" element={<LocalLoginForm />} />
+          <Route path="/mi-cuenta" element={<h1>Mi cuenta</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>
+  );
+}
+
+function fill({ email = 'ana.perez@example.com', password = 'tulipan-rojo-2026' } = {}) {
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+}
+
+function submit() {
+  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+}
+
+it('inicia sesión, guarda el token y lleva a Mi cuenta', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: 'session-login' }));
+  renderForm();
+  fill({ email: '  ana.perez@example.com ' });
+  submit();
+
+  expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeTruthy();
+  expect(loginWithPassword).toHaveBeenCalledWith({
+    email: 'ana.perez@example.com',
+    password: 'tulipan-rojo-2026',
+  });
+  expect(localStorage.getItem('authToken')).toBe('session-login');
+});
+
+it('no envía nada si falta el email o la contraseña', () => {
+  renderForm();
+  fill({ email: 'no-es-un-email', password: '' });
+  submit();
+
+  expect(screen.getByText('Ingresá un email válido.')).toBeTruthy();
+  expect(screen.getByText('Ingresá tu contraseña.')).toBeTruthy();
+  expect(loginWithPassword).not.toHaveBeenCalled();
+});
+
+it('con credenciales incorrectas muestra un mensaje genérico y borra la contraseña', async () => {
+  loginWithPassword.mockRejectedValue(new ApiError('Debe iniciar sesión', 401));
+  renderForm();
+  fill();
+  submit();
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Email o contraseña incorrectos.');
+  expect(screen.getByLabelText('Contraseña').value).toBe('');
+  expect(screen.getByLabelText('Email').value).toBe('ana.perez@example.com');
+  expect(localStorage.getItem('authToken')).toBeNull();
+});
+
+it('si el backend no responde muestra un error general', async () => {
+  loginWithPassword.mockRejectedValue(new ApiError('HTTP Error 500', 500));
+  renderForm();
+  fill();
+  submit();
+
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'No pudimos iniciar sesión. Probá de nuevo.'
+  );
+});

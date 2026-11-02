@@ -1,5 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { bookingReturnPath } from './auth/bookingReturnPath.js';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import AccountSectionPage from './pages/AccountSectionPage.jsx';
@@ -16,11 +15,9 @@ import AdminServicesPage from './pages/AdminServicesPage.jsx';
 import AdminAgendaPage from './pages/AdminAgendaPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
-import BookingPage from './pages/BookingPage.jsx';
 
 export default function App() {
   const { isAuthenticated } = useAuth();
-  const location = useLocation();
   return (
     <Routes>
       <Route path="admin" element={<AdminLayout />}>
@@ -57,7 +54,15 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route element={<PublicLayout />}>
-        <Route path="reservar" element={<BookingPage />} />
+        <Route
+          path="reservar"
+          element={
+            <SectionPage
+              title="Solicitar una reserva"
+              description="La consulta de horarios y las reservas estarán disponibles próximamente."
+            />
+          }
+        />
         <Route
           index
           element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <HomePage />}
@@ -104,11 +109,11 @@ export default function App() {
         <Route path="orientacion" element={<OrientationPage />} />
         <Route
           path="ingresar"
-          element={isAuthenticated ? <Navigate to={bookingReturnPath(location.search)} replace /> : <LoginPage />}
+          element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <LoginPage />}
         />
         <Route
           path="registrarse"
-          element={isAuthenticated ? <Navigate to={bookingReturnPath(location.search)} replace /> : <RegisterPage />}
+          element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <RegisterPage />}
         />
         <Route
           path="nosotros"

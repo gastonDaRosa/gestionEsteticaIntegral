@@ -9,14 +9,13 @@ import LocalLoginForm from './LocalLoginForm.jsx';
 
 vi.mock('../../api/authApi.js', () => ({ loginWithPassword: vi.fn() }));
 
-function renderForm(initialPath = '/ingresar') {
+function renderForm() {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[initialPath]}>
+      <MemoryRouter initialEntries={['/ingresar']}>
         <Routes>
           <Route path="/ingresar" element={<LocalLoginForm />} />
           <Route path="/mi-cuenta" element={<h1>Mi cuenta</h1>} />
-          <Route path="/reservar" element={<h1>Solicitar una reserva</h1>} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>
@@ -77,12 +76,4 @@ it('si el backend no responde muestra un error general', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe(
     'No pudimos iniciar sesión. Probá de nuevo.'
   );
-});
-it('después del ingreso vuelve al turno elegido', async () => {
-  loginWithPassword.mockResolvedValue(authResponse({ accessToken: 'session-login' }));
-  const selected = '/reservar?professionalServiceId=123&startsAt=2035-06-08T10%3A00';
-  renderForm('/ingresar?returnTo=' + encodeURIComponent(selected));
-  fill();
-  submit();
-  expect(await screen.findByRole('heading', { name: 'Solicitar una reserva' })).toBeTruthy();
 });

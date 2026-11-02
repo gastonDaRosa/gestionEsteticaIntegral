@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.booking;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -82,6 +83,22 @@ class BookingRequestServiceIntegrationTest {
         assertThat(second.getResponse().getContentAsString())
                 .isEqualTo(first.getResponse().getContentAsString());
         assertThat(bookings.count()).isEqualTo(before + 1);
+    }
+    @Test void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 16, 10, 0));
+        var url = "/api/v1/bookings/preview";
+        mvc.perform(get(url).param("professionalServiceId", fixture.offeringId().toString())
+                        .param("startsAt", fixture.startsAt().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceName").value("Tratamiento de prueba"))
+                .andExpect(jsonPath("$.professionalName").value("Profesional de prueba"))
+                .andExpect(jsonPath("$.price").value(1000.0))
+                .andExpect(jsonPath("$.deposit").value(200.0));
+        requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        mvc.perform(get(url).param("professionalServiceId", fixture.offeringId().toString())
+                        .param("startsAt", fixture.startsAt().toString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
     }
     @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));

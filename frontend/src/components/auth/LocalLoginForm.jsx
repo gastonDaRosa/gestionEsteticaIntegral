@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { bookingReturnPath } from '../../auth/bookingReturnPath.js';
 import { loginWithPassword } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Field from './FormField.jsx';
@@ -29,6 +30,7 @@ function errorsFromApi(requestError) {
 export default function LocalLoginForm() {
   const { startSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -55,7 +57,7 @@ export default function LocalLoginForm() {
       });
       // El login no trae el nombre: AuthContext lo pide a /users/me al iniciar la sesión
       startSession(authResponse, null);
-      navigate('/mi-cuenta', { replace: true });
+      navigate(bookingReturnPath(location.search), { replace: true });
     } catch (requestError) {
       setErrors(errorsFromApi(requestError));
       setForm((current) => ({ ...current, password: '' }));

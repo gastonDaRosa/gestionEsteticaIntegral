@@ -1,0 +1,109 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import BookingPage from './BookingPage.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { getBookingPreview, requestBooking } from '../api/bookingsApi.js';
+
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/bookingsApi.js', () => ({
+  getBookingPreview: vi.fn(),
+  requestBooking: vi.fn(),
+}));
+
+const offeringId = '123e4567-e89b-42d3-a456-426614174000';
+const path = '/reservar?professionalServiceId=' + offeringId + '&startsAt=2035-06-08T10%3A00%3A00';
+const preview = {
+  professionalServiceId: offeringId, serviceName: 'Facial', professionalName: 'Leniza',
+  startsAt: '2035-06-08T10:00:00', endsAt: '2035-06-08T11:00:00',
+  durationMinutes: 60, price: 1000, deposit: 200,
+};
+const result = {
+  bookingId: '223e4567-e89b-42d3-a456-426614174000',
+  professionalServiceId: offeringId, startsAt: preview.startsAt,
+  endsAt: preview.endsAt, agreedPrice: 1000, agreedDeposit: 200,
+  heldUntil: '2035-06-07T10:00:00', paymentMethod: 'MERCADO_PAGO',
+  status: 'PENDING_PAYMENT',
+};
+
+afterEach(() => vi.resetAllMocks());
+
+function renderPage({ authenticated = true, initialPath = path } = {}) {
+  useAuth.mockReturnValue({ isAuthenticated: authenticated, endSession: vi.fn() });
+  return render(
+    <MemoryRouter initialEntries={[initialPath]}>
+      <Routes>
+        <Route path="/reservar" element={<BookingPage />} />
+        <Route path="/ingresar" element={<h1>Ingresar</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+it('sin horario seleccionado no inventa disponibilidad ni permite enviar una reserva', () => {
+  renderPage({ initialPath: '/reservar' });
+  expect(screen.getByRole('heading', { name: 'Elegí un tratamiento y un horario' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+  expect(getBookingPreview).not.toHaveBeenCalled();
+});
+
+it('muestra el resumen del servidor y conserva la selección al pedir ingreso', async () => {
+  getBookingPreview.mockResolvedValue(preview);
+  renderPage({ authenticated: false });
+  expect(await screen.findByText('Facial')).toBeTruthy();
+  expect(screen.getByText('Leniza')).toBeTruthy();
+  expect(screen.getByText('60 minutos')).toBeTruthy();
+  expect(screen.getByText(/1.000,00/)).toBeTruthy();
+  const login = screen.getByRole('link', { name: 'Ingresar para reservar' });
+  expect(login.getAttribute('href')).toContain('returnTo=');
+  expect(decodeURIComponent(login.getAttribute('href'))).toContain(path);
+  expect(requestBooking).not.toHaveBeenCalled();
+});
+
+it('permite reintentar la consulta si falla la red', async () => {
+  getBookingPreview.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(preview);
+  renderPage();
+  expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos consultar el turno');
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
+  expect(await screen.findByText('Facial')).toBeTruthy();
+  expect(getBookingPreview).toHaveBeenCalledTimes(2);
+});
+it('envía la selección y muestra reserva pendiente, no confirmada', async () => {
+  getBookingPreview.mockResolvedValue(preview);
+  requestBooking.mockResolvedValue(result);
+  vi.stubGlobal('crypto', { randomUUID: () => '323e4567-e89b-42d3-a456-426614174000' });
+  renderPage();
+  await screen.findByText('Facial');
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  expect(await screen.findByRole('heading', { name: 'Solicitud recibida' })).toBeTruthy();
+  expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
+  expect(screen.getByText(result.bookingId)).toBeTruthy();
+  expect(screen.getByText(/completar el pago en línea/)).toBeTruthy();
+  expect(requestBooking).toHaveBeenCalledWith(
+    { professionalServiceId: offeringId, startsAt: preview.startsAt },
+    'MERCADO_PAGO', '323e4567-e89b-42d3-a456-426614174000'
+  );
+});
+
+it('al perderse el horario informa el conflicto y retira la acción de envío', async () => {
+  getBookingPreview.mockResolvedValue(preview);
+  requestBooking.mockRejectedValue({ status: 409, code: 'SLOT_UNAVAILABLE' });
+  renderPage();
+  await screen.findByText('Facial');
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario acaba de ocuparse');
+  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+});
+
+it('reintenta con la misma clave si no se conoce el resultado del primer envío', async () => {
+  getBookingPreview.mockResolvedValue(preview);
+  requestBooking.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(result);
+  vi.stubGlobal('crypto', { randomUUID: () => '423e4567-e89b-42d3-a456-426614174000' });
+  renderPage();
+  await screen.findByText('Facial');
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Podés reintentar');
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  await waitFor(() => expect(requestBooking).toHaveBeenCalledTimes(2));
+  expect(requestBooking.mock.calls[0][2]).toBe(requestBooking.mock.calls[1][2]);
+});

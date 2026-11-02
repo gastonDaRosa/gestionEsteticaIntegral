@@ -73,7 +73,7 @@ public class ServiceAvailability {
         this.exclusiveForProfessional = exclusiveForProfessional;
     }
 
-    /** The caller must check conflicts and any required equipment rental first. */
+    /** The caller must check booking conflicts first; equipment arrangements are external. */
     public void publish() {
         if (!professionalService.isEnabled()
                 || professionalService.getAvailabilityMode() != AvailabilityMode.SPECIFIC_WINDOWS) {

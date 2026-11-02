@@ -70,3 +70,26 @@ Una solicitud inválida no altera la agenda. La API responde 401 sin sesión, 40
 ## Alcance pendiente
 
 El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client; el navegador solo envía oferta, inicio, medio de pago y la clave de idempotencia. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. La migración SQL de referencia para request_key y request_signature está en backend/src/main/documents/migrations/issue-15-booking-request.sql y debe incorporarse al esquema versionado cuando se complete #103.
+## Flujo web de #112
+
+CU01 deberá enlazar al horario elegido con la ruta
+/reservar?professionalServiceId=<UUID>&startsAt=<fecha-hora-local>.
+Sin ambos parámetros, la pantalla explica que primero debe elegirse un horario;
+no inventa disponibilidad. CU02 consulta
+GET /api/v1/bookings/preview?professionalServiceId=<UUID>&startsAt=<fecha-hora-local>
+para mostrar tratamiento, profesional, duración, precio y seña vigentes. Esta
+consulta pública no retiene el horario: el POST vuelve a comprobarlo.
+
+La pantalla móvil permite escoger Mercado Pago, transferencia o efectivo y
+envía el POST con una clave de idempotencia por intención de reserva. Un reintento
+tras un fallo de red conserva esa clave mientras la pantalla siga abierta. Si
+el horario se ocupa, muestra el conflicto y retira la acción de envío. La
+respuesta exitosa muestra número de reserva, importes acordados, vencimiento y
+el siguiente paso, siempre como pendiente. Si es necesario iniciar sesión, el
+enlace de ingreso o registro conserva la selección del turno.
+
+La selección pública de horarios de CU01 aún no enlaza a esta ruta. La
+configuración administrativa de medios de pago y las condiciones comerciales
+versionadas tampoco están disponibles; por ahora se muestran los tres medios
+admitidos por el contrato de CU02 y las condiciones de confirmación que sí están
+definidas. No se inicia ningún cobro ni se carga un comprobante en este flujo.

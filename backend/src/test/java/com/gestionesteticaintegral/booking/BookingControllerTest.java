@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -51,6 +52,7 @@ class BookingControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean BookingRequestService bookingRequests;
+    @MockitoBean BookingPreviewService previews;
     @MockitoBean ClientRepository clients;
     @MockitoBean JwtService jwtService;
     @MockitoBean UserRepository users;
@@ -79,6 +81,20 @@ class BookingControllerTest {
                 .content(body());
     }
 
+    @Test void publicPreviewShowsCurrentServerAmountsForSelectedSlot() throws Exception {
+        when(previews.preview(OFFERING_ID, LocalDateTime.of(2035, 6, 8, 10, 0)))
+                .thenReturn(new BookingPreviewService.Preview(OFFERING_ID, "Tratamiento",
+                        "Leniza", LocalDateTime.of(2035, 6, 8, 10, 0),
+                        LocalDateTime.of(2035, 6, 8, 11, 0), 60,
+                        new BigDecimal("1000.00"), new BigDecimal("200.00")));
+        mvc.perform(get(URL + "/preview").param("professionalServiceId", OFFERING_ID.toString())
+                        .param("startsAt", "2035-06-08T10:00:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceName").value("Tratamiento"))
+                .andExpect(jsonPath("$.professionalName").value("Leniza"))
+                .andExpect(jsonPath("$.price").value(1000.0));
+        verifyNoInteractions(bookingRequests);
+    }
     @Test void createsPendingBookingUsingOnlyAuthenticatedClientAndServerAmounts() throws Exception {
         var result = new BookingRequestService.Result(UUID.randomUUID(), OFFERING_ID,
                 LocalDateTime.of(2035, 6, 8, 10, 0), LocalDateTime.of(2035, 6, 8, 11, 0),

@@ -1,5 +1,5 @@
 import { useGoogleOneTapLogin } from '@react-oauth/google';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 export default function GoogleOneTap() {
   const { isAuthenticated, startSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useGoogleOneTapLogin({
     disabled: isAuthenticated,
@@ -18,10 +19,12 @@ export default function GoogleOneTap() {
       try {
         const authResponse = await authenticateWithGoogle(credential, false);
         startSession(authResponse, credential);
-        navigate('/mi-cuenta', { replace: true });
+        navigate(location.pathname === '/reservar' ? location.pathname + location.search : '/mi-cuenta', { replace: true });
       } catch (requestError) {
         if (requestError.code === 'CONSENT_REQUIRED') {
-          navigate('/registrarse', { state: { pendingCredential: credential } });
+          navigate(location.pathname === '/reservar'
+            ? '/registrarse?returnTo=' + encodeURIComponent(location.pathname + location.search)
+            : '/registrarse', { state: { pendingCredential: credential } });
         }
       }
     },

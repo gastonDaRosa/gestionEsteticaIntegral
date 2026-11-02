@@ -6,7 +6,10 @@ import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,12 +28,20 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingRequestService bookingRequests;
+    private final BookingPreviewService previews;
     private final ClientRepository clients;
 
     public record Request(
             @NotNull UUID professionalServiceId,
             @NotNull LocalDateTime startsAt,
             @NotNull PaymentMethod paymentMethod) { }
+
+    @GetMapping("/preview")
+    public BookingPreviewService.Preview preview(
+            @RequestParam UUID professionalServiceId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startsAt) {
+        return previews.preview(professionalServiceId, startsAt);
+    }
 
     @PostMapping
     public ResponseEntity<BookingRequestService.Result> request(

@@ -66,7 +66,8 @@ public class SecurityConfig {
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, users),
                         UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**",
+                                "/api/v1/admin/agenda", "/api/v1/admin/agenda/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/api/v1/auth/**",

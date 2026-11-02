@@ -26,7 +26,6 @@ describe('Navegación pública', () => {
     ['/registrarse', 'Registrarse'],
     ['/reservar', 'Solicitar una reserva'],
     ['/admin', 'Administración'],
-    ['/admin/agenda', 'Configurar disponibilidad'],
     ['/admin/usuarios', 'Usuarios y roles'],
   ])('permite entrar directamente a %s sin backend', (path, title) => {
     renderApp(path);
@@ -37,11 +36,11 @@ describe('Navegación pública', () => {
   it('conecta las secciones administrativas y permite volver al sitio público', () => {
     renderApp('/admin');
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
-    fireEvent.click(within(navigation).getByRole('link', { name: 'Disponibilidad' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Configurar disponibilidad');
+    fireEvent.click(within(navigation).getByRole('link', { name: 'Usuarios y roles' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Usuarios y roles');
     expect(document.activeElement).toBe(screen.getByRole('main'));
     expect(
-      within(navigation).getByRole('link', { name: 'Disponibilidad' }).getAttribute('aria-current')
+      within(navigation).getByRole('link', { name: 'Usuarios y roles' }).getAttribute('aria-current')
     ).toBe('page');
     expect(
       within(navigation).getByRole('link', { name: 'Resumen' }).getAttribute('aria-current')

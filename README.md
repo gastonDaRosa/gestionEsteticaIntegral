@@ -1,6 +1,7 @@
 # Gestión Estética Integral (`gestion-estetica-integral`)
 
 Administración de servicios (CU19): [alcance, API y pruebas](docs/issue-9-services.md).
+Disponibilidad de agenda (CU20): [alcance, API, integración y pruebas](docs/issue-10-agenda.md).
 
 **Estética y Salud Leniza Acuña · Sistema de Gestión de Reservas, Pagos, Cuponeras y Fichas de Clientes**
 

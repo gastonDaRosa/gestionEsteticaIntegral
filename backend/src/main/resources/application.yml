@@ -48,6 +48,8 @@ app:
     jwt-secret: ${JWT_SECRET:change_this_secret_in_production_minimum_256_bits_long_key_2026}
     jwt-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   business-rules:
+    # Días calendario en America/Montevideo. 1: admite mañana, nunca hoy; 2: corte al iniciar el día anterior.
+    minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}
     # RF09: Plazo máximo de retención para pago en línea o transferencia (12 horas)
     online-or-transfer-hold-hours: 12
     # RF09 / RF27: Plazo máximo de retención para pago en efectivo al asistir (24 horas)

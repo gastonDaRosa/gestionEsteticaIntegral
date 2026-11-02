@@ -1,0 +1,114 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import AdminAgendaPage from './AdminAgendaPage.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { getAgenda, saveAgenda } from '../api/agendaApi.js';
+import { listServices } from '../api/servicesApi.js';
+
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/agendaApi.js', () => ({ getAgenda: vi.fn(), saveAgenda: vi.fn() }));
+vi.mock('../api/servicesApi.js', () => ({ listServices: vi.fn() }));
+const empty = { version: -1, definition: { weeklySlots: [], restrictions: [], minimumAdvanceDays: 1 } };
+const endSession = vi.fn();
+beforeEach(() => {
+  vi.resetAllMocks();
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'ADMIN', endSession });
+  getAgenda.mockResolvedValue(structuredClone(empty));
+  listServices.mockResolvedValue([{ id: 'facial', name: 'Facial', status: 'PUBLISHED' },
+    { id: 'draft', name: 'Borrador', status: 'DRAFT' }]);
+});
+function page() {
+  return render(<MemoryRouter initialEntries={['/admin/agenda']}><Routes>
+    <Route path="/admin/agenda" element={<AdminAgendaPage />} />
+    <Route path="/ingresar" element={<h1>Ingresar</h1>} />
+  </Routes></MemoryRouter>);
+}
+async function loaded() { await screen.findByText('No hay restricciones configuradas.'); }
+it('protects the route without querying the API for visitors and customers', () => {
+  useAuth.mockReturnValue({ isAuthenticated: false });
+  const view = page();
+  expect(screen.getByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+  view.unmount();
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'CUSTOMER' });
+  page();
+  expect(screen.getByRole('heading', { name: 'Acceso restringido' })).toBeTruthy();
+  expect(getAgenda).not.toHaveBeenCalled();
+});
+it('loads closed days and saves weekly hours only after confirmation', async () => {
+  saveAgenda.mockImplementation(async (value) => ({ ...value, version: 0 }));
+  page(); await loaded();
+  expect(screen.getAllByText('Sin atención')).toHaveLength(7);
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '17:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  expect(saveAgenda).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await screen.findByText('Configuración guardada correctamente.');
+  expect(saveAgenda).toHaveBeenCalledWith({ version: -1, definition: {
+    weeklySlots: [{ weekday: 1, startTime: '09:00', endTime: '17:00' }], restrictions: [], minimumAdvanceDays: 1,
+  } });
+});
+it('discards unconfirmed changes without calling the API', async () => {
+  page(); await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar cambios' }));
+  expect(screen.queryByLabelText('Inicio Lunes 1')).toBeNull();
+  expect(saveAgenda).not.toHaveBeenCalled();
+});
+it('creates a daily service restriction and offers only published services', async () => {
+  page(); await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva restricción' }));
+  fireEvent.change(screen.getByLabelText('Desde el día'), { target: { value: '2035-06-08' } });
+  fireEvent.change(screen.getByLabelText('Hasta el día (inclusive)'), { target: { value: '2035-06-10' } });
+  fireEvent.click(screen.getByLabelText('Día completo'));
+  fireEvent.change(screen.getByLabelText('Tipo de restricción'), { target: { value: 'ALLOW_SERVICES' } });
+  expect(screen.queryByLabelText('Borrador')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Facial'));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar a los cambios' }));
+  expect(screen.getByText('Solo servicios seleccionados')).toBeTruthy();
+  expect(screen.getByText(/09:00 a 18:00 cada día/)).toBeTruthy();
+  expect(saveAgenda).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Modificar restricción' }));
+  fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '16:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar restricción' }));
+  expect(screen.getByText(/09:00 a 18:00 cada día/)).toBeTruthy();
+});
+it('rejects invalid hours before requesting confirmation', async () => {
+  page(); await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '08:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  expect(screen.getByRole('alert').textContent).toContain('anterior al fin');
+  expect(saveAgenda).not.toHaveBeenCalled();
+});
+it('keeps edits when the backend reports booking conflicts', async () => {
+  saveAgenda.mockRejectedValue({ status: 409, code: 'EXISTING_BOOKINGS', message: 'La configuración afecta reservas vigentes' });
+  page(); await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('reservas vigentes');
+  expect(screen.getByLabelText('Inicio Lunes 1')).toBeTruthy();
+});
+it('requires reloading after a stale edit and disables further saves', async () => {
+  saveAgenda.mockRejectedValue({ status: 409, code: 'AGENDA_CHANGED', message: 'La agenda cambió' });
+  page(); await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('button', { name: 'Revisar y guardar' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar agenda' }));
+  await waitFor(() => expect(getAgenda).toHaveBeenCalledTimes(2));
+});
+it('retries a loading error and ends the session on unauthorized responses', async () => {
+  getAgenda.mockRejectedValueOnce({ message: 'Sin conexión' });
+  page();
+  await screen.findByText('Sin conexión');
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar agenda' }));
+  await loaded();
+  saveAgenda.mockRejectedValue({ status: 401, message: 'Sesión vencida' });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await waitFor(() => expect(endSession).toHaveBeenCalled());
+});

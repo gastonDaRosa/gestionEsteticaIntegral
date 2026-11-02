@@ -1,17 +1,17 @@
 # CU02 — Solicitar una reserva: contrato del primer incremento
 
-Este contrato fija qué debe validar el backend al solicitar una reserva. El servicio transaccional de #110 crea la reserva pendiente y su retención. La API y su enlace con la sesión autenticada corresponden a #111. CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
+Este contrato fija qué debe validar el backend al solicitar una reserva. El servicio transaccional de #110 crea la reserva pendiente y su retención. La API de #111 conecta ese servicio con la identidad autenticada. CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
 
-## Solicitud prevista
+## Solicitud implementada
 
 - Cliente: se obtiene de la sesión autenticada; no se acepta un identificador de cliente enviado por el navegador.
 - Oferta: identificador de ProfessionalService, que determina profesional y tratamiento. No alcanza con enviar solo el identificador del tratamiento.
 - Inicio: fecha y hora local de America/Montevideo. El fin se calcula en el servidor con la duración vigente del tratamiento.
-- Medio de pago: MERCADO_PAGO, BANK_TRANSFER o CASH, según las condiciones habilitadas. La reserva con cuponera pertenece a CU15.
+- Medio de pago: MERCADO_PAGO, BANK_TRANSFER o CASH, como valores admitidos por el contrato actual. La habilitación configurable de cada medio depende de CU21; la reserva con cuponera pertenece a CU15.
 - Precio, seña, estado y plazo de retención: los determina el servidor; no se aceptan como datos de entrada confiables.
-- Los reintentos de la misma solicitud son idempotentes mediante una clave UUID por cliente: #110 conserva la clave y los datos originales de la operación. #111 la recibirá en el encabezado Idempotency-Key.
+- Los reintentos de la misma solicitud son idempotentes mediante una clave UUID por cliente: #110 conserva la clave y los datos originales de la operación. #111 la recibe en el encabezado Idempotency-Key.
 
-## Contrato HTTP previsto para #111
+## Contrato HTTP de #111
 
 POST /api/v1/bookings, con sesión autenticada e Idempotency-Key (UUID generado
 por el cliente para esta intención de reserva). Ejemplo de cuerpo:
@@ -24,7 +24,7 @@ por el cliente para esta intención de reserva). Ejemplo de cuerpo:
 }
 ~~~
 
-Una creación exitosa responde 201 con bookingId, professionalServiceId,
+Una creación exitosa, incluido un reintento con la misma clave, responde 201 con bookingId, professionalServiceId,
 startsAt, endsAt, agreedPrice, agreedDeposit, paymentMethod, status y heldUntil.
 Las fechas y horas locales se interpretan en America/Montevideo. Repetir la
 misma clave con el mismo cuerpo devuelve la misma operación; usarla con otro
@@ -63,10 +63,10 @@ Una solicitud aceptada crea una reserva pendiente con identificador, oferta, ini
 
 La configuración actual prevé 12 horas para pago en línea o transferencia y 24 horas para aprobación de efectivo. #110 aplica esos plazos al crear la reserva pendiente. El registro pendiente ocupa el horario en la validación de disponibilidad. #19 deberá marcar como vencida la reserva y liberar el horario al terminar el plazo. Los importes acordados se conservan aunque cambie después el catálogo.
 
-## Fallos previstos
+## Respuestas de error
 
-Una solicitud inválida no altera la agenda. La API deberá distinguir autenticación ausente, oferta no disponible, datos inválidos y conflicto porque el horario se ocupó o cambió. El cliente puede consultar horarios nuevos y volver a intentarlo. La confirmación de pago, la validación de transferencia y las notificaciones quedan en sus casos de uso respectivos.
+Una solicitud inválida no altera la agenda. La API responde 401 sin sesión, 400 ante datos mal formados o faltantes, 422 sin ficha Client o ante una regla de negocio incumplida, 404 si la oferta no existe, 409 si el horario se ocupó o la clave ya corresponde a otra intención, y 500 genérico ante un fallo inesperado. El cliente puede consultar horarios nuevos y volver a intentarlo. La confirmación de pago, la validación de transferencia y las notificaciones quedan en sus casos de uso respectivos.
 
 ## Alcance pendiente
 
-El servicio de #110 recibe un clientId interno; #111 debe obtenerlo exclusivamente de la sesión autenticada, exponer la API y devolver los errores al navegador. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. La migración SQL de referencia para request_key y request_signature está en backend/src/main/documents/migrations/issue-15-booking-request.sql y debe incorporarse al esquema versionado cuando se complete #103.
+El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client; el navegador solo envía oferta, inicio, medio de pago y la clave de idempotencia. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. La migración SQL de referencia para request_key y request_signature está en backend/src/main/documents/migrations/issue-15-booking-request.sql y debe incorporarse al esquema versionado cuando se complete #103.

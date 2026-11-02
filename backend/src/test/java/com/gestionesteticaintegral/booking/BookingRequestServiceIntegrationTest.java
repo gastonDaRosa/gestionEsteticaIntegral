@@ -1,6 +1,9 @@
 package com.gestionesteticaintegral.booking;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.any;
 
@@ -14,6 +17,9 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.annotation.DirtiesContext;
@@ -26,15 +32,19 @@ import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
 import com.gestionesteticaintegral.catalog.agenda.AgendaService;
 import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
 
 import jakarta.persistence.EntityManager;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
     @Autowired BookingRequestService requests;
+    @Autowired MockMvc mvc;
+    @Autowired JwtService jwt;
     @MockitoSpyBean BookingRepository bookings;
     @Autowired AgendaService agenda;
     @Autowired EntityManager entities;
@@ -45,6 +55,34 @@ class BookingRequestServiceIntegrationTest {
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
             UUID treatmentId, LocalDateTime startsAt) { }
 
+    @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 15, 10, 0));
+        long before = bookings.count();
+        var token = transactions.execute(status -> {
+            var client = entities.find(Client.class, fixture.clientId());
+            return jwt.generateToken(client.getUser());
+        });
+        var key = UUID.randomUUID();
+        var body = """
+                {"professionalServiceId":"%s","startsAt":"%s",
+                 "paymentMethod":"MERCADO_PAGO"}
+                """.formatted(fixture.offeringId(), fixture.startsAt());
+        var first = mvc.perform(post("/api/v1/bookings")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andReturn();
+        var second = mvc.perform(post("/api/v1/bookings")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn();
+        assertThat(second.getResponse().getContentAsString())
+                .isEqualTo(first.getResponse().getContentAsString());
+        assertThat(bookings.count()).isEqualTo(before + 1);
+    }
     @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));
         var now = LocalDateTime.now(agendaClock);

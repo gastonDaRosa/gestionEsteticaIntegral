@@ -6,7 +6,7 @@ import java.util.UUID;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 import static com.gestionesteticaintegral.catalog.agenda.AgendaDefinition.*;
 
-/** Pure rules shared by configuration validation and CU01/CU02 availability checks. */
+/** Pure rules shared by configuration validation and future CU01/CU02 services. */
 public final class AgendaRules {
     private AgendaRules() { }
 
@@ -44,36 +44,10 @@ public final class AgendaRules {
         }
     }
 
-    /** General services must fit the centre's recurring opening hours and restrictions. */
     public static boolean permits(AgendaDefinition definition, UUID serviceId,
             LocalDateTime start, LocalDateTime end) {
-        return validWindow(start, end)
-                && withinWeeklyHours(definition, start, end)
-                && permitsRestrictions(definition, serviceId, start, end);
-    }
-
-    /** Dated special-service windows may be outside recurring hours but still obey centre restrictions. */
-    public static boolean permitsRestrictions(AgendaDefinition definition, UUID serviceId,
-            LocalDateTime start, LocalDateTime end) {
-        if (!validWindow(start, end)) return false;
-        for (var restriction : definition.restrictions()) {
-            var date = start.toLocalDate();
-            if (date.isBefore(restriction.startDate()) || date.isAfter(restriction.endDate())) continue;
-            boolean intersects = restriction.startTime() == null || overlaps(start.toLocalTime(), end.toLocalTime(),
-                    restriction.startTime(), restriction.endTime());
-            if (intersects && (restriction.type() == RestrictionType.BLOCK
-                    || !restriction.serviceIds().contains(serviceId))) return false;
-        }
-        return true;
-    }
-
-    private static boolean validWindow(LocalDateTime start, LocalDateTime end) {
-        return start != null && end != null && start.isBefore(end)
-                && start.toLocalDate().equals(end.toLocalDate());
-    }
-
-    private static boolean withinWeeklyHours(AgendaDefinition definition,
-            LocalDateTime start, LocalDateTime end) {
+        if (start == null || end == null || !start.isBefore(end) || !start.toLocalDate().equals(end.toLocalDate()))
+            return false;
         // Adjacent weekly intervals form continuous opening hours.
         var intervals = definition.weeklySlots().stream()
                 .filter(slot -> slot.weekday() == start.getDayOfWeek().getValue())
@@ -83,7 +57,16 @@ public final class AgendaRules {
             if (!slot.startTime().isAfter(covered) && slot.endTime().isAfter(covered)) covered = slot.endTime();
             if (!covered.isBefore(end.toLocalTime())) break;
         }
-        return !covered.isBefore(end.toLocalTime());
+        if (covered.isBefore(end.toLocalTime())) return false;
+        for (var restriction : definition.restrictions()) {
+            var date = start.toLocalDate();
+            if (date.isBefore(restriction.startDate()) || date.isAfter(restriction.endDate())) continue;
+            boolean intersects = restriction.startTime() == null || overlaps(start.toLocalTime(), end.toLocalTime(),
+                    restriction.startTime(), restriction.endTime());
+            if (intersects && (restriction.type() == RestrictionType.BLOCK
+                    || !restriction.serviceIds().contains(serviceId))) return false;
+        }
+        return true;
     }
 
     public static boolean meetsAdvance(AgendaDefinition definition, LocalDateTime start, Clock clock) {

@@ -1,10 +1,9 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton.jsx';
 import LocalRegisterForm from '../components/auth/LocalRegisterForm.jsx';
 
 export default function RegisterPage() {
-  const location = useLocation();
   return (
     <section className="container page-section auth-page">
       <PageHeading title="Registrarse" description="Creá tu cuenta para reservar en línea." />
@@ -14,7 +13,7 @@ export default function RegisterPage() {
       </p>
       <LocalRegisterForm />
       <p>
-        ¿Ya tenés cuenta? <Link to={"/ingresar" + location.search}>Ingresá</Link>
+        ¿Ya tenés cuenta? <Link to="/ingresar">Ingresá</Link>
       </p>
     </section>
   );

@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { bookingReturnPath } from '../../auth/bookingReturnPath.js';
+import { useNavigate } from 'react-router-dom';
 import { registerWithPassword } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Field from './FormField.jsx';
@@ -78,7 +77,6 @@ function errorsFromApi(requestError) {
 export default function LocalRegisterForm() {
   const { startSession } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -107,7 +105,7 @@ export default function LocalRegisterForm() {
         password: form.password,
       });
       startSession(authResponse, { firstName: form.firstName.trim() });
-      navigate(bookingReturnPath(location.search), { replace: true });
+      navigate('/mi-cuenta', { replace: true });
     } catch (requestError) {
       setErrors(errorsFromApi(requestError));
     } finally {

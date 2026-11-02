@@ -17,15 +17,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 
 /** One client's appointment with a qualified professional for one service. */
 @Entity
-@Table(name = "bookings", uniqueConstraints = @UniqueConstraint(
-        name = "uk_bookings_client_request_key", columnNames = {"client_id", "request_key"}))
+@Table(name = "bookings")
 public class Booking {
 
     @Id
@@ -78,13 +76,6 @@ public class Booking {
     @Column(name = "payment_method", length = 30)
     private PaymentMethod paymentMethod;
 
-    /** Null for bookings created outside the autonomous payment request flow. */
-    @Column(name = "request_key", updatable = false)
-    private UUID requestKey;
-
-    /** Immutable original input, so a later reprogramming does not change idempotency. */
-    @Column(name = "request_signature", length = 128, updatable = false)
-    private String requestSignature;
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
@@ -132,28 +123,6 @@ public class Booking {
         }
         return new Booking(client, offering, startsAt, endsAt, heldUntil,
                 agreedPrice, agreedDeposit, method, initial);
-    }
-
-    /** Autonomous request: keeps the original input for safe retries, even after reprogramming. */
-    public static Booking requestWithPayment(Client client, ProfessionalService offering,
-            LocalDateTime startsAt, LocalDateTime endsAt, LocalDateTime heldUntil,
-            BigDecimal agreedPrice, BigDecimal agreedDeposit, PaymentMethod method,
-            UUID requestKey, String requestSignature, LocalDateTime now) {
-        Objects.requireNonNull(now, "Current time is required");
-        if (heldUntil == null || !heldUntil.isAfter(now)) {
-            throw new IllegalArgumentException("Hold deadline must be in the future");
-        }
-        UUID key = Objects.requireNonNull(requestKey, "Request key is required");
-        if (requestSignature == null || requestSignature.isBlank() || requestSignature.length() > 128) {
-            throw new IllegalArgumentException("Request signature is required and must fit in 128 characters");
-        }
-        BookingStatus initial = Objects.requireNonNull(method, "Payment method is required") == PaymentMethod.CASH
-                ? BookingStatus.PENDING_CASH_APPROVAL : BookingStatus.PENDING_PAYMENT;
-        var booking = new Booking(client, offering, startsAt, endsAt, heldUntil,
-                agreedPrice, agreedDeposit, method, initial);
-        booking.requestKey = key;
-        booking.requestSignature = requestSignature;
-        return booking;
     }
 
     /** The voucher service must reserve exactly one matching session atomically. */
@@ -269,8 +238,6 @@ public class Booking {
     public BigDecimal getAgreedPrice() { return agreedPrice; }
     public BigDecimal getAgreedDeposit() { return agreedDeposit; }
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
-    public UUID getRequestKey() { return requestKey; }
-    public String getRequestSignature() { return requestSignature; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }
     public String getCancellationReason() { return cancellationReason; }
 }

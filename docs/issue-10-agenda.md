@@ -86,21 +86,21 @@ Errores: 400 para campos/formato inválidos, 401 sin autenticación, 403 sin per
 409 (`AGENDA_CHANGED`, `EXISTING_BOOKINGS`) para conflictos y 500 ante fallas técnicas.
 Si cambia la versión, la interfaz obliga a recargar antes de guardar otra vez.
 
-## Integración con CU01 y CU02
+## Integración pendiente con CU01 y CU02
 
-En esta rama, AgendaService.isAvailable(professionalServiceId, start, end) toma
-una oferta concreta de tratamiento y profesional. Combina publicación y estado
-de la oferta, antelación, horario y restricciones del centro, horario recurrente
-o ventana especial publicada, bloqueos del profesional y reservas vigentes de
-ese mismo profesional. Una ventana especial puede quedar fuera del horario
-semanal del centro, pero siempre respeta sus restricciones.
+`AgendaService.isAvailable(serviceId, start, end)` comprueba publicación, duración
+completa, horario habitual, restricciones, antelación y ausencia de reservas
+vigentes que se superpongan en la agenda del centro. No ofrece nuevos endpoints
+públicos ni implementa la pantalla del catálogo de #14 o la reserva de #15.
 
-CU02 debe llamar a AgendaService.requireAvailableForBooking(...) dentro de la
-misma transacción que inserta la reserva. El método bloquea la configuración
-del centro hasta terminar esa transacción, de modo que la revalidación y la
-inserción se serialicen con otros escritores que usen el mismo método. La
-consulta pública de horarios de CU01, la creación de la reserva, la retención
-y la liberación siguen siendo incrementos separados.
+CU02 debe llamar a `AgendaService.requireAvailableForBooking(...)` **dentro de la
+misma transacción que inserta la reserva**. El método exige una transacción activa
+y bloquea la configuración hasta que esa transacción termine. Todos los caminos
+de creación de reservas deben usarlo para coordinarse con los cambios de agenda y
+otras reservas. Los constructores de `Booking` no se modificaron: no acceden a la
+base. Las validaciones específicas de profesional/oferta y las revalidaciones de
+CU19 siguen siendo responsabilidad del flujo de reserva.
+
 ## Ejecución local y actualización de la base
 
 No se agregaron dependencias ni se requieren nuevas credenciales. Usar JDK 25,

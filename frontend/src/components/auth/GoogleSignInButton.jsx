@@ -3,7 +3,6 @@ import { GoogleLogin } from '@react-oauth/google';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import { bookingReturnPath } from '../../auth/bookingReturnPath.js';
 import Button from '../ui/Button.jsx';
 
 export default function GoogleSignInButton({ mode = 'signin' }) {
@@ -24,7 +23,7 @@ export default function GoogleSignInButton({ mode = 'signin' }) {
     try {
       const authResponse = await authenticateWithGoogle(credential, consentAccepted);
       startSession(authResponse, credential);
-      navigate(bookingReturnPath(location.search), { replace: true });
+      navigate('/mi-cuenta', { replace: true });
     } catch (requestError) {
       if (requestError.code === 'CONSENT_REQUIRED') {
         setPendingCredential(credential);

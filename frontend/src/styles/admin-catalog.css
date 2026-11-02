@@ -1,0 +1,43 @@
+﻿/* CU19/CU20: referencia visual de los mockups administrativos de Servicios. */
+.services-admin, .agenda-page {
+  --catalog-lavender: #f0eaf8;
+  --catalog-border: #e4ddef;
+  max-width: 72rem;
+  color: #29263e;
+  font-size: .9375rem;
+}
+.services-admin h1, .agenda-page h1 {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+.services-admin h2, .agenda-page h2 { font-size: 1.1rem; }
+.services-admin h3, .agenda-page h3 { margin: 0; font-size: 1rem; }
+.services-admin .button, .agenda-page .button { min-height: 44px; border-radius: .65rem; }
+.services-admin .button--secondary, .agenda-page .button--secondary {
+  border-color: var(--catalog-border);
+  background: white;
+}
+.services-admin .button--secondary:hover, .agenda-page .button--secondary:hover {
+  background: #f7f3fc;
+  border-color: #b4a1d7;
+}
+.services-admin input, .agenda-page input:not([type='checkbox']), .agenda-page select {
+  width: 100%;
+  min-height: 44px;
+  padding: .65rem .75rem;
+  border: 1px solid var(--catalog-border);
+  border-radius: .4rem;
+  background: white;
+  color: inherit;
+}
+.services-admin input:focus-visible, .agenda-page input:focus-visible, .agenda-page select:focus-visible {
+  border-color: #6750a4;
+  outline: 2px solid #6750a4;
+  outline-offset: 2px;
+}
+.services-admin button:disabled, .agenda-page button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 639px) {
+  .services-admin .service-actions, .agenda-page .agenda-actions { flex-direction: column; align-items: stretch; }
+  .services-admin .service-actions > *, .agenda-page .agenda-actions > * { width: 100%; }
+}

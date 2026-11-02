@@ -152,6 +152,7 @@ function AgendaContent() {
           <fieldset disabled={saving || confirming || Boolean(editing) || stale}>
             <legend>Horario habitual semanal</legend>
             <p>Un día sin franjas queda cerrado. Las restricciones no amplían el horario habitual.</p>
+            <div className="agenda-week">
             {days.map((day, dayIndex) => <div className="agenda-day" key={day}>
               <h3>{day}</h3>
               {!draft.weeklySlots.some((slot) => slot.weekday === dayIndex + 1) && <p>Sin atención</p>}
@@ -166,6 +167,7 @@ function AgendaContent() {
               <Button variant="secondary" onClick={() => changeDraft({ ...draft,
                 weeklySlots: [...draft.weeklySlots, { weekday: dayIndex + 1, startTime: '09:00', endTime: '18:00' }] })}>Agregar franja {day}</Button>
             </div>)}
+            </div>
             <label>Antelación mínima (días calendario)<input type="number" required min="1" max="365" step="1"
               value={draft.minimumAdvanceDays} onChange={(event) => changeDraft({ ...draft,
                 minimumAdvanceDays: event.target.value === '' ? '' : Number(event.target.value) })} /></label>

@@ -1,4 +1,6 @@
-/* Conserva los colores y componentes del sitio en una grilla adaptable. */
+@import './admin-catalog.css';
+
+/* Tarjetas de datos y paneles lavanda siguiendo los mockups de CU19. */
 .service-status {
   display: inline-block;
   margin-top: 0.5rem;
@@ -28,6 +30,10 @@
 }
 .service-toolbar {
   justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: white;
 }
 .service-form,
 .service-card,
@@ -40,14 +46,18 @@
 .service-form {
   display: grid;
   gap: 1rem;
+  background: var(--catalog-lavender);
+  border-color: transparent;
 }
 .service-form fieldset {
   border: 0;
-  padding: 0;
+  padding: 1.25rem;
   margin: 0;
   display: grid;
   gap: 1rem;
   min-width: 0;
+  background: white;
+  border-radius: 0.75rem;
 }
 .service-field {
   display: grid;
@@ -76,20 +86,36 @@
   margin: 0;
 }
 .service-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: grid;
   gap: 1rem;
+  padding: 1.25rem;
+  background: var(--catalog-lavender);
+  border-color: transparent;
 }
 .service-card h2 {
   overflow-wrap: anywhere;
 }
 .service-card dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 2rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
   margin-bottom: 0;
 }
+.service-card dl > div {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--catalog-border);
+  border-radius: 0.4rem;
+  background: white;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.service-card dl > div:last-child { grid-column: 1 / -1; }
+.service-card .service-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.5rem;
+}
+.service-form > .service-actions > .button--primary { flex: 1; }
 .service-card dt {
   color: var(--color-muted);
   font-size: 0.875rem;
@@ -113,6 +139,7 @@
   clip-path: inset(50%);
 }
 @media (min-width: 640px) {
+  .service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .service-form fieldset {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

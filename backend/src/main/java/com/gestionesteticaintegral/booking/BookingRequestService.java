@@ -3,6 +3,7 @@ package com.gestionesteticaintegral.booking;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -88,7 +89,7 @@ public class BookingRequestService {
         // This pessimistic lock is held until the booking insert commits or rolls back.
         agenda.requireAvailableForBooking(offering.getId(), command.startsAt(), endsAt);
 
-        var now = LocalDateTime.now(agendaClock);
+        var now = LocalDateTime.now(agendaClock).truncatedTo(ChronoUnit.MICROS);
         int holdHours = command.paymentMethod() == PaymentMethod.CASH
                 ? cashApprovalHoldHours : onlineOrTransferHoldHours;
         if (holdHours <= 0) {

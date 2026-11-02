@@ -1,0 +1,49 @@
+package com.gestionesteticaintegral.booking;
+
+import java.net.URI;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.repository.ClientRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/bookings")
+@RequiredArgsConstructor
+public class BookingController {
+    private final BookingRequestService bookingRequests;
+    private final ClientRepository clients;
+
+    public record Request(
+            @NotNull UUID professionalServiceId,
+            @NotNull LocalDateTime startsAt,
+            @NotNull PaymentMethod paymentMethod) { }
+
+    @PostMapping
+    public ResponseEntity<BookingRequestService.Result> request(
+            @AuthenticationPrincipal UUID userId,
+            @RequestHeader("Idempotency-Key") UUID requestKey,
+            @Valid @RequestBody Request request) {
+        var client = clients.findByUserId(userId)
+                .orElseThrow(() -> new BusinessRuleException("CLIENT_PROFILE_REQUIRED",
+                        "La cuenta no tiene una ficha de cliente para solicitar reservas"));
+        var result = bookingRequests.request(new BookingRequestService.Command(
+                client.getId(), request.professionalServiceId(), request.startsAt(),
+                request.paymentMethod(), requestKey));
+        return ResponseEntity.created(URI.create("/api/v1/bookings/" + result.bookingId()))
+                .body(result);
+    }
+}

@@ -1,6 +1,6 @@
 # CU02 — Solicitar una reserva: contrato del primer incremento
 
-Este contrato fija qué debe validar el backend al solicitar una reserva. La API, la creación de la reserva y la retención efectiva del horario corresponden a los siguientes incrementos (#110 y #111). CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
+Este contrato fija qué debe validar el backend al solicitar una reserva. El servicio transaccional de #110 crea la reserva pendiente y su retención. La API y su enlace con la sesión autenticada corresponden a #111. CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
 
 ## Solicitud prevista
 
@@ -9,7 +9,7 @@ Este contrato fija qué debe validar el backend al solicitar una reserva. La API
 - Inicio: fecha y hora local de America/Montevideo. El fin se calcula en el servidor con la duración vigente del tratamiento.
 - Medio de pago: MERCADO_PAGO, BANK_TRANSFER o CASH, según las condiciones habilitadas. La reserva con cuponera pertenece a CU15.
 - Precio, seña, estado y plazo de retención: los determina el servidor; no se aceptan como datos de entrada confiables.
-- Los reintentos de la misma solicitud serán idempotentes mediante Idempotency-Key; #110 persistirá la clave de operación antes de exponer la API.
+- Los reintentos de la misma solicitud son idempotentes mediante una clave UUID por cliente: #110 conserva la clave y los datos originales de la operación. #111 la recibirá en el encabezado Idempotency-Key.
 
 ## Contrato HTTP previsto para #111
 
@@ -28,7 +28,7 @@ Una creación exitosa responde 201 con bookingId, professionalServiceId,
 startsAt, endsAt, agreedPrice, agreedDeposit, paymentMethod, status y heldUntil.
 Las fechas y horas locales se interpretan en America/Montevideo. Repetir la
 misma clave con el mismo cuerpo devuelve la misma operación; usarla con otro
-cuerpo produce conflicto. #110 implementará la persistencia de esta garantía.
+cuerpo produce conflicto. El servicio de #110 ya persiste esta garantía.
 
 ## Reglas que se comprueban antes de guardar
 
@@ -53,7 +53,7 @@ aislado, varios días o semanalmente. El alquiler de la máquina, cuando
 corresponda, se organiza fuera de la aplicación y no es un dato ni una
 validación de estas reglas.
 
-## Resultado previsto
+## Resultado implementado en #110
 
 Una solicitud aceptada crea una reserva pendiente con identificador, oferta, inicio, fin, precio y seña acordados, medio de pago, estado y vencimiento de la retención. No se presenta como confirmada antes de cumplirse la condición correspondiente:
 
@@ -61,8 +61,12 @@ Una solicitud aceptada crea una reserva pendiente con identificador, oferta, ini
 - BANK_TRANSFER: PENDING_PAYMENT; al presentar comprobante pasa a PENDING_TRANSFER_VALIDATION hasta su validación.
 - CASH: PENDING_CASH_APPROVAL hasta la aprobación administrativa; el cobro se registra al asistir.
 
-La configuración actual prevé 12 horas para pago en línea o transferencia y 24 horas para aprobación de efectivo. #110 y #18 deben aplicar esos plazos al crear y retener; #19 liberará las reservas vencidas. Los importes acordados se conservan aunque cambie después el catálogo.
+La configuración actual prevé 12 horas para pago en línea o transferencia y 24 horas para aprobación de efectivo. #110 aplica esos plazos al crear la reserva pendiente. El registro pendiente ocupa el horario en la validación de disponibilidad. #19 deberá marcar como vencida la reserva y liberar el horario al terminar el plazo. Los importes acordados se conservan aunque cambie después el catálogo.
 
 ## Fallos previstos
 
 Una solicitud inválida no altera la agenda. La API deberá distinguir autenticación ausente, oferta no disponible, datos inválidos y conflicto porque el horario se ocupó o cambió. El cliente puede consultar horarios nuevos y volver a intentarlo. La confirmación de pago, la validación de transferencia y las notificaciones quedan en sus casos de uso respectivos.
+
+## Alcance pendiente
+
+El servicio de #110 recibe un clientId interno; #111 debe obtenerlo exclusivamente de la sesión autenticada, exponer la API y devolver los errores al navegador. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. La migración SQL de referencia para request_key y request_signature está en backend/src/main/documents/migrations/issue-15-booking-request.sql y debe incorporarse al esquema versionado cuando se complete #103.

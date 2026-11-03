@@ -12,9 +12,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# El workflow solo puede leer el repo (principio de mínimo privilegio)
+permissions:
+  contents: read
+
 jobs:
   backend:
-    name: Backend (mvn test)
+    name: Backend (tests)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -29,10 +33,10 @@ jobs:
           cache: maven # guarda ~/.m2 entre corridas: la 2ª vez es mucho más rápida
 
       - name: Compilar y correr tests
-        run: mvn -B test # -B = modo batch, logs más limpios
+        run: ./mvnw -B test # wrapper: misma versión de Maven que en local; -B = modo batch
 
   frontend:
-    name: Frontend (test + build)
+    name: Frontend (lint + test + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,6 +52,9 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci # instala exactamente lo del package-lock (no "npm install")
+
+      - name: Lint
+        run: npm run lint
 
       - name: Tests
         run: npm test

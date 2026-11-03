@@ -13,6 +13,7 @@ import FaqPage from './pages/FaqPage.jsx';
 import OrientationPage from './pages/OrientationPage.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 import AdminServicesPage from './pages/AdminServicesPage.jsx';
+import AdminProfessionalsPage from './pages/AdminProfessionalsPage.jsx';
 import AdminAgendaPage from './pages/AdminAgendaPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
@@ -39,6 +40,7 @@ export default function App() {
             <AdminServicesPage />
           }
         />
+        <Route path="profesionales" element={<AdminProfessionalsPage />} />
         <Route
           path="agenda"
           element={

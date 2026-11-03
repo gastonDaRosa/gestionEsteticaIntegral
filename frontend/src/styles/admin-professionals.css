@@ -1,0 +1,20 @@
+@import './admin-catalog.css';
+
+.professional-config { display: grid; gap: 1.25rem; }
+.professional-panel {
+  display: grid; gap: 1rem; padding: 1.25rem; border-radius: var(--radius);
+  background: var(--catalog-lavender);
+}
+.professional-panel label { display: grid; gap: .4rem; font-weight: 600; }
+.professional-panel input, .professional-panel select {
+  min-width: 0; width: 100%; padding: .7rem; border: 1px solid var(--color-border);
+  border-radius: .5rem; background: white;
+}
+.professional-inline-form { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: white; }
+.professional-fields { display: grid; gap: .75rem; }
+.professional-panel ul { margin: 0; padding-left: 1.25rem; }
+.professional-panel li { margin-block: .35rem; }
+.professional-error { color: #8c1934; padding: 1rem; border: 1px solid #e8bcc6; border-radius: .75rem; }
+@media (min-width: 768px) {
+  .professional-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -4,6 +4,7 @@ import usePageNavigation from '../hooks/usePageNavigation.js';
 const links = [
   ['/admin', 'Resumen'],
   ['/admin/servicios', 'Servicios'],
+  ['/admin/profesionales', 'Profesionales'],
   ['/admin/agenda', 'Disponibilidad'],
   ['/admin/usuarios', 'Usuarios y roles'],
 ];

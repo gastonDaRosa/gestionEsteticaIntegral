@@ -2,6 +2,7 @@
 
 Administración de servicios (CU19): [alcance, API y pruebas](docs/issue-9-services.md).
 Disponibilidad de agenda (CU20): [alcance, API, integración y pruebas](docs/issue-10-agenda.md).
+Configuración inicial de profesionales y servicios reservables: [alcance y API](docs/professional-service-availability.md).
 
 **Estética y Salud Leniza Acuña · Sistema de Gestión de Reservas, Pagos, Cuponeras y Fichas de Clientes**
 

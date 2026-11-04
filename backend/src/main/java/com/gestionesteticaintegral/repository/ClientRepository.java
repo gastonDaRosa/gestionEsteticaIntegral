@@ -12,6 +12,7 @@ import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.User;
 
 public interface ClientRepository extends JpaRepository<Client, UUID> {
+    org.springframework.data.domain.Page<Client> findByFirstNameContainingIgnoreCase(String name, org.springframework.data.domain.Pageable pageable);
 
     Optional<Client> findByUser(User user);
 

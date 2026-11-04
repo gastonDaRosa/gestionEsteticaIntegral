@@ -365,10 +365,10 @@ function ServicesContent() {
 }
 
 export default function AdminServicesPage() {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, permissions = [] } = useAuth();
   // La protección visual complementa los permisos obligatorios del backend.
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
-  if (role !== 'ADMIN')
+  if (role !== 'ADMIN' && !(role === 'COLLABORATOR' && permissions.includes('MANAGE_SERVICES')))
     return (
       <section className="container page-section">
         <PageHeading

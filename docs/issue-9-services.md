@@ -54,14 +54,14 @@ se deshabilitan los controles para evitar solicitudes repetidas.
 
 `WebConfig` agrega el prefijo `/api/v1` a los controladores.
 
-| Método | URL efectiva | Respuesta |
-| --- | --- | --- |
-| GET | `/api/v1/admin/services` | 200 con arreglo ordenado por nombre e id, o `[]` |
-| GET | `/api/v1/admin/services/{id}` | 200 con servicio, o 404 |
-| POST | `/api/v1/admin/services` | 201 con servicio e identificador; header Location |
-| PUT | `/api/v1/admin/services/{id}` | 200 con servicio actualizado, o 404 |
-| POST | `/api/v1/admin/services/{id}/publish` | 200 con estado PUBLISHED; 404, 409 o 422 si no puede publicarse |
-| POST | `/api/v1/admin/services/{id}/deactivate` | 200 con estado INACTIVE; 404 o 409 |
+| Método | URL efectiva                             | Respuesta                                                       |
+| ------ | ---------------------------------------- | --------------------------------------------------------------- |
+| GET    | `/api/v1/admin/services`                 | 200 con arreglo ordenado por nombre e id, o `[]`                |
+| GET    | `/api/v1/admin/services/{id}`            | 200 con servicio, o 404                                         |
+| POST   | `/api/v1/admin/services`                 | 201 con servicio e identificador; header Location               |
+| PUT    | `/api/v1/admin/services/{id}`            | 200 con servicio actualizado, o 404                             |
+| POST   | `/api/v1/admin/services/{id}/publish`    | 200 con estado PUBLISHED; 404, 409 o 422 si no puede publicarse |
+| POST   | `/api/v1/admin/services/{id}/deactivate` | 200 con estado INACTIVE; 404 o 409                              |
 
 POST y PUT reciben:
 
@@ -69,8 +69,8 @@ POST y PUT reciben:
 {
   "name": "Limpieza facial",
   "durationMinutes": 60,
-  "currentPrice": 1500.00,
-  "currentDeposit": 300.00
+  "currentPrice": 1500.0,
+  "currentDeposit": 300.0
 }
 ```
 
@@ -191,8 +191,3 @@ Validación local del 30/10/2026:
 - RNF06: no se acredita rendimiento bajo carga; la especificación recibida no
   establece un umbral ni una carga concretos para medirlo. Deben acordarse antes
   de realizar esa validación.
-
-Registrar estos resultados en el PR. Maven genera detalle en
-`backend/target/surefire-reports/`; esos archivos no se versionan. H2 no acredita
-particularidades de SQL o concurrencia de PostgreSQL. La aceptación final requiere
-revisión de otro integrante del equipo.

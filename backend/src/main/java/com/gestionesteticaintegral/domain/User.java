@@ -29,6 +29,24 @@ import jakarta.validation.constraints.NotNull;
 @Entity
 @Table(name = "users")
 public class User {
+    public enum Permission { MANAGE_SERVICES, MANAGE_AGENDA }
+
+    @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.CollectionTable(name = "user_permissions", joinColumns = @jakarta.persistence.JoinColumn(name = "user_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permission", nullable = false)
+    private java.util.Set<Permission> permissions = new java.util.HashSet<>();
+
+    @Column(name = "display_name", length = 200)
+    private String displayName;
+
+    public String getDisplayName() { return displayName; }
+    public void setDisplayName(String name) { displayName = name; }
+    public java.util.Set<Permission> getPermissions() { return java.util.Set.copyOf(permissions); }
+    public void setPermissions(java.util.Set<Permission> next) {
+        permissions.clear();
+        if (role == Role.COLLABORATOR) permissions.addAll(next);
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -84,24 +102,12 @@ public class User {
     }
 
     /**
-     * Changes an existing account's role. The authorized application service must
-     * create or update the required Client/Professional profile in the same
-     * transaction.
-     * Promotion to COLLABORATOR preserves any existing Client profile and history.
+     * Changes access role without creating a Professional profile.
+     * Existing business profiles and history are retained.
      */
     public void changeRole(Role role) {
-        /**
-         * Cambia únicamente el rol del usuario.
-         *
-         * El servicio administrativo debe verificar que quien solicita el cambio
-         * tiene rol ADMIN. Si asigna COLLABORATOR, debe crear o vincular la ficha
-         * Professional al mismo User en la misma transacción. Si falla cualquiera
-         * de las dos operaciones, debe revertir ambas.
-         *
-         * Si el usuario ya tiene una ficha Client, se conserva junto con su historial.
-         * El registro público nunca debe llamar a este método para asignar roles.
-         */
         this.role = Objects.requireNonNull(role, "Role is required");
+        if (role != Role.COLLABORATOR) permissions.clear();
     }
 
     public void updateContact(String emailAccess, String phone) {

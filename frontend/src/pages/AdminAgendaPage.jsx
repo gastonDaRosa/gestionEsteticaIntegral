@@ -215,9 +215,9 @@ function AgendaContent() {
 }
 
 export default function AdminAgendaPage() {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, permissions = [] } = useAuth();
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
-  if (role !== 'ADMIN') return <section><PageHeading title="Acceso restringido"
+  if (role !== 'ADMIN' && !(role === 'COLLABORATOR' && permissions.includes('MANAGE_AGENDA'))) return <section><PageHeading title="Acceso restringido"
     description="Solo administradores pueden configurar la agenda." /><Button to="/mi-cuenta">Volver a mi cuenta</Button></section>;
   return <AgendaContent />;
 }

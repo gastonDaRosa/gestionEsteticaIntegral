@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/admin/agenda")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('MANAGE_AGENDA')")
 @RequiredArgsConstructor
 public class AdminAgendaController {
     private final AgendaService service;

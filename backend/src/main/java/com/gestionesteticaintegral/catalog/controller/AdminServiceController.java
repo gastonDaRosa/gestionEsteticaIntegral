@@ -14,12 +14,13 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/admin/services")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('MANAGE_SERVICES')")
 @RequiredArgsConstructor
 public class AdminServiceController {
     private final ServiceManagementService service;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('MANAGE_SERVICES') or hasAuthority('MANAGE_AGENDA')")
     public List<ServiceResponse> list() { return service.list(); }
 
     @GetMapping("/{id}")

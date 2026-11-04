@@ -1,7 +1,6 @@
 package com.gestionesteticaintegral.shared.security;
 
 import java.io.IOException;
-import java.util.List;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -39,8 +38,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .filter(account -> account.getStatus() == UserStatus.ACTIVE)
                         .orElseThrow(() -> new UnauthorizedException("La cuenta no está habilitada"));
                 // Usa el rol vigente para respetar bloqueos y cambios posteriores al login.
-                var authentication = new UsernamePasswordAuthenticationToken(user.getId(), null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
+                var authorities = new java.util.ArrayList<SimpleGrantedAuthority>();
+                authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+                if (user.getRole() == com.gestionesteticaintegral.domain.Role.COLLABORATOR)
+                    user.getPermissions().forEach(p -> authorities.add(new SimpleGrantedAuthority(p.name())));
+                var authentication = new UsernamePasswordAuthenticationToken(user.getId(), null, authorities);
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(authentication);
                 SecurityContextHolder.setContext(context);

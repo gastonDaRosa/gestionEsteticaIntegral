@@ -92,7 +92,7 @@ export default function Header({ area = 'public' }) {
               {isStaff && <Link to="/admin" onClick={(event) => {
                 event.currentTarget.closest('details').open = false;
                 setMenuOpen(false);
-              }}>Inicio del panel</Link>}
+              }}>{role === 'ADMIN' ? 'Panel de administrador' : 'Panel del colaborador'}</Link>}
               <Link
                 to="/mi-perfil"
                 onClick={(event) => {

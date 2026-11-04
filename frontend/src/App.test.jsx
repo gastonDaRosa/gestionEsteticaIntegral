@@ -54,7 +54,7 @@ describe('Navegación pública', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
     expect(navigation.classList.contains('is-open')).toBe(true);
     fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
-    expect(screen.getByRole('link', { name: 'Inicio del panel' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Salir' })).toBeTruthy();
   });

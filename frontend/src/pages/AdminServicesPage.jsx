@@ -30,6 +30,9 @@ function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) 
       durationMinutes: Number(data.get('durationMinutes')),
       currentPrice: data.get('currentPrice'),
       currentDeposit: data.get('currentDeposit'),
+      description: data.get('description'),
+      conditions: data.get('conditions'),
+      waitingMinutes: Number(data.get('waitingMinutes')),
     });
   }
 
@@ -45,6 +48,7 @@ function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) 
         <legend className="service-sr-only">Datos del servicio</legend>
         {[
           ['name', 'Nombre', 'text', { maxLength: 150 }],
+          ['waitingMinutes', 'Espera posterior (minutos)', 'number', { min: 0, max: 1440, step: 1 }],
           ['durationMinutes', 'Duración (minutos)', 'number', { min: 1, max: 2147483647, step: 1 }],
           [
             'currentPrice',
@@ -68,7 +72,7 @@ function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) 
               required
               {...attributes}
               ref={name === 'name' ? nameInput : undefined}
-              defaultValue={service?.[name] ?? ''}
+              defaultValue={service?.[name] ?? (name === 'waitingMinutes' ? 0 : '')}
               aria-invalid={Boolean(fieldErrors[name])}
               aria-describedby={fieldErrors[name] ? `error-${name}` : undefined}
             />
@@ -79,6 +83,12 @@ function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) 
             )}
           </div>
         ))}
+        {['description', 'conditions'].map((name) => <div className="service-field" key={name}>
+          <label htmlFor={'service-' + name}>{name === 'description' ? 'Descripción' : 'Condiciones vigentes'}</label>
+          <textarea id={'service-' + name} name={name} maxLength={4000} rows={4}
+            defaultValue={service?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
+          {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
+        </div>)}
       </fieldset>
       {error && (
         <p className="service-error" role="alert">

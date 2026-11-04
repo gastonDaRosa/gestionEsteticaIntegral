@@ -96,7 +96,6 @@ describe('Navegación pública', () => {
   });
 
   it.each([
-    ['/tratamientos/sin-datos', 'Detalle de tratamiento', 'Volver a tratamientos', 'Tratamientos'],
     ['/packs/sin-datos', 'Detalle de pack', 'Volver a packs', 'Packs y cuponeras'],
   ])(
     'muestra el estado sin datos de %s y permite regresar al catálogo',

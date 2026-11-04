@@ -61,3 +61,7 @@ export const setProfessionalWeeklySlotEnabled = (professionalId, slotId, enabled
   apiRequest(`/admin/professionals/${professionalId}/weekly-slots/${slotId}`, {
     method: 'PATCH', body: JSON.stringify({ enabled }),
   });
+export const deleteProfessionalWeeklySlot = (professionalId, slotId) =>
+  apiRequest(`/admin/professionals/${professionalId}/weekly-slots/${slotId}`, {
+    method: 'DELETE',
+  });

@@ -8,7 +8,7 @@ import { getAgenda } from '../api/agendaApi.js';
 import {
   addProfessionalWeeklySlot, addServiceDatedWindow, addServiceWeeklyWindow,
   assignProfessionalService, changeProfessionalServiceMode, createProfessional,
-  deleteServiceDatedWindow, deleteServiceWeeklyWindow,
+  deleteProfessionalWeeklySlot, deleteServiceDatedWindow, deleteServiceWeeklyWindow,
   removeProfessionalService,
   listEligibleStaff, listProfessionals, publishServiceDatedWindow,
   publishServiceWeeklyWindow, updateServiceDatedWindow, updateServiceWeeklyWindow,
@@ -21,6 +21,7 @@ vi.mock('../api/professionalsApi.js', () => ({
   addProfessionalWeeklySlot: vi.fn(), addServiceDatedWindow: vi.fn(),
   addServiceWeeklyWindow: vi.fn(), assignProfessionalService: vi.fn(),
   changeProfessionalServiceMode: vi.fn(), createProfessional: vi.fn(),
+  deleteProfessionalWeeklySlot: vi.fn(),
   deleteServiceDatedWindow: vi.fn(), deleteServiceWeeklyWindow: vi.fn(),
   removeProfessionalService: vi.fn(),
   listEligibleStaff: vi.fn(), listProfessionals: vi.fn(),
@@ -99,6 +100,11 @@ beforeEach(() => {
   deleteServiceDatedWindow.mockImplementation(async (_, offeringId, windowId) => {
     const result = profiles.flatMap((item) => item.services).find((item) => item.id === offeringId);
     result.datedWindows = result.datedWindows.filter((window) => window.id !== windowId);
+    return null;
+  });
+  deleteProfessionalWeeklySlot.mockImplementation(async (professionalId, slotId) => {
+    const professional = profiles.find((item) => item.id === professionalId);
+    professional.weeklySlots = professional.weeklySlots.filter((slot) => slot.id !== slotId);
     return null;
   });
   publishServiceWeeklyWindow.mockImplementation(async (_, offeringId, windowId, published) => {
@@ -271,6 +277,20 @@ it('guarda el horario habitual únicamente en el perfil profesional seleccionado
     weekday: 2, startTime: '09:00', endTime: '12:00',
     effectiveFrom: '2035-01-01', effectiveUntil: null,
   });
+});
+
+it('borra una franja habitual confirmada y presenta las acciones sin viñetas', async () => {
+  profiles[0].weeklySlots = [{ id: 'slot-1', weekday: 1, startTime: '09:00:00',
+    endTime: '13:00:00', effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
+  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  page();
+  const list = await screen.findByRole('list', { name: 'Horario habitual' });
+  expect(list.classList.contains('professional-slot-list')).toBe(true);
+  fireEvent.click(within(list).getByRole('button', { name: 'Borrar' }));
+  await screen.findByText('Horario habitual borrado.');
+  expect(confirmation).toHaveBeenCalled();
+  expect(deleteProfessionalWeeklySlot).toHaveBeenCalledWith('professional-1', 'slot-1');
+  expect(screen.queryByRole('list', { name: 'Horario habitual' })).toBeNull();
 });
 
 it('el colaborador solo ve y configura sus horarios sin opciones de agenda central', async () => {

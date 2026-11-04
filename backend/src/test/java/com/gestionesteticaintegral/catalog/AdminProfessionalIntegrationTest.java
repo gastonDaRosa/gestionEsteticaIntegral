@@ -372,6 +372,15 @@ class AdminProfessionalIntegrationTest {
         mvc.perform(patch(generalUrl + "/" + generalId).header("Authorization", aliceToken)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(patch(generalUrl + "/" + generalId).header("Authorization", aliceToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true));
+        mvc.perform(delete(generalUrl + "/" + generalId).header("Authorization", bobToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(generalUrl + "/" + generalId).header("Authorization", aliceToken))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(URL).header("Authorization", aliceToken))
+                .andExpect(jsonPath("$[0].weeklySlots").isEmpty());
 
         var dateUrl = URL + "/" + aliceId + "/services/" + offeringId + "/dated-windows";
         var created = mvc.perform(post(dateUrl).header("Authorization", aliceToken)

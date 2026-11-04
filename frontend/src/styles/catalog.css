@@ -1,0 +1,18 @@
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
+.catalog-card, .catalog-feedback, .catalog-slots {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+.catalog-card h2, .catalog-slots h2 { margin-top: 0; }
+.catalog-card .button { margin-top: 0.75rem; }
+.catalog-detail { max-width: 850px; display: grid; gap: 1.25rem; }
+.catalog-date { display: grid; gap: 0.5rem; max-width: 350px; }
+.catalog-date input, .catalog-date select { padding: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius); font: inherit; background: var(--color-surface); }
+.catalog-slots ul { list-style: none; padding: 0; margin: 0; }
+.catalog-slots li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--color-border); }
+@media (max-width: 560px) {
+  .catalog-slots li { align-items: stretch; flex-direction: column; }
+  .catalog-slots .button { justify-content: center; }
+}

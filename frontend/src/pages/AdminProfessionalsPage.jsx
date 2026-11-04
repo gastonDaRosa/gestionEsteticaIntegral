@@ -5,7 +5,7 @@ import { listServices } from '../api/servicesApi.js';
 import { getAgenda } from '../api/agendaApi.js';
 import {
   addProfessionalWeeklySlot, assignProfessionalService, changeProfessionalServiceMode,
-  createProfessional, listEligibleStaff, listProfessionals,
+  createProfessional, deleteProfessionalWeeklySlot, listEligibleStaff, listProfessionals,
   removeProfessionalService,
   setProfessionalWeeklySlotEnabled, updateProfessionalWeeklySlot,
 } from '../api/professionalsApi.js';
@@ -148,6 +148,13 @@ function ProfessionalConfiguration({ isAdmin }) {
       slot.enabled ? 'Horario habitual desactivado.' : 'Horario habitual reactivado.');
   }
 
+  async function deleteGeneralSlot(slot) {
+    if (!globalThis.confirm('¿Borrar este horario habitual? Esta acción no se puede deshacer.')) return;
+    const { saved } = await perform(() => deleteProfessionalWeeklySlot(selectedId, slot.id),
+      'Horario habitual borrado.');
+    if (saved && editingGeneralSlot?.id === slot.id) setEditingGeneralSlot(null);
+  }
+
   if (denied) return <p role="alert">No tenés permisos para gestionar estos horarios.</p>;
   return <section className="container page-section professional-config">
     <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios profesionales'}
@@ -238,15 +245,19 @@ function ProfessionalConfiguration({ isAdmin }) {
             <div className="professional-inline-form">
               <h3>Horario habitual de {selected?.name}</h3>
               <p>Estas franjas pertenecen solo a este profesional y se aplican a sus servicios con «Horario habitual del profesional».</p>
-              {selected?.weeklySlots.length > 0 && <ul aria-label="Horario habitual">
+              {selected?.weeklySlots.length > 0 && <ul className="professional-slot-list" aria-label="Horario habitual">
                 {selected.weeklySlots.map((slot) => <li key={slot.id}>
-                  {days[slot.weekday - 1]} {slot.startTime.slice(0, 5)}–{slot.endTime.slice(0, 5)}
-                  {' · desde '}{slot.effectiveFrom}{slot.effectiveUntil ? ' hasta ' + slot.effectiveUntil : ''}
-                  {' · '}{slot.enabled ? 'Activo' : 'Inactivo'}
-                  <Button type="button" disabled={busy} onClick={() => setEditingGeneralSlot(slot)}>Editar</Button>
-                  <Button type="button" disabled={busy} onClick={() => toggleGeneralSlot(slot)}>
-                    {slot.enabled ? 'Desactivar' : 'Reactivar'}
-                  </Button>
+                  <span>{days[slot.weekday - 1]} {slot.startTime.slice(0, 5)}–{slot.endTime.slice(0, 5)}
+                    {' · desde '}{slot.effectiveFrom}{slot.effectiveUntil ? ' hasta ' + slot.effectiveUntil : ''}
+                    {' · '}{slot.enabled ? 'Activo' : 'Inactivo'}</span>
+                  <div className="professional-slot-actions">
+                    <Button type="button" disabled={busy} onClick={() => setEditingGeneralSlot(slot)}>Editar</Button>
+                    <Button type="button" disabled={busy} onClick={() => toggleGeneralSlot(slot)}>
+                      {slot.enabled ? 'Desactivar' : 'Reactivar'}
+                    </Button>
+                    <Button type="button" variant="secondary" disabled={busy}
+                      onClick={() => deleteGeneralSlot(slot)}>Borrar</Button>
+                  </div>
                 </li>)}
               </ul>}
               <form key={editingGeneralSlot?.id || selectedId} className="professional-inline-form"

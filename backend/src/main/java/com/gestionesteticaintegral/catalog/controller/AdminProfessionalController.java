@@ -224,4 +224,13 @@ public class AdminProfessionalController {
         return configuration.setWeeklySlotEnabled(id, slotId, request.enabled(),
                 userId, role(authentication));
     }
+
+    @DeleteMapping("/{id}/weekly-slots/{slotId}")
+    @PreAuthorize("hasAnyRole('ADMIN','COLLABORATOR')")
+    public ResponseEntity<Void> deleteWeeklySlot(
+            @PathVariable UUID id, @PathVariable UUID slotId,
+            @AuthenticationPrincipal UUID userId, Authentication authentication) {
+        configuration.deleteWeeklySlot(id, slotId, userId, role(authentication));
+        return ResponseEntity.noContent().build();
+    }
 }

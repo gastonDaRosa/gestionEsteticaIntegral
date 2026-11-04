@@ -359,6 +359,16 @@ public class ProfessionalConfigurationService {
         return weeklySlot(slot);
     }
 
+    @Transactional
+    public void deleteWeeklySlot(UUID professionalId, UUID slotId, UUID actorId, Role actorRole) {
+        var professional = activeProfessional(professionalId);
+        requireEditor(professional, actorId, actorRole);
+        var slot = professionalSlot(professional, slotId);
+        if (slot.isEnabled()) ensureNoFutureGeneralBookings(professional);
+        availability.delete(slot);
+        availability.flush();
+    }
+
     private static boolean dateRangesOverlap(LocalDate leftStart, LocalDate leftEnd,
             LocalDate rightStart, LocalDate rightEnd) {
         return (leftEnd == null || !leftEnd.isBefore(rightStart))

@@ -43,7 +43,7 @@ public class AccessIdentity {
     private AuthProvider provider;
 
     /** LOCAL: normalized email. GOOGLE: the "sub" claim of the ID token. */
-    @Column(name = "provider_subject", nullable = false, length = 254, updatable = false)
+    @Column(name = "provider_subject", nullable = false, length = 254)
     private String providerSubject;
 
     /** BCrypt hash. Only for LOCAL. */
@@ -94,6 +94,11 @@ public class AccessIdentity {
             throw new IllegalStateException("Only LOCAL access has a password");
         }
         this.passwordHash = Objects.requireNonNull(passwordHash, "Password hash is required");
+    }
+
+    public void changeLocalEmail(String email) {
+        if (provider != AuthProvider.LOCAL) throw new IllegalStateException("Google identity cannot be edited");
+        providerSubject = email.trim().toLowerCase(Locale.ROOT);
     }
 
     @PrePersist

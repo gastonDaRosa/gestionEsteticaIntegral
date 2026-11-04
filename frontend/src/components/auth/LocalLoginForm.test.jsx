@@ -9,12 +9,13 @@ import LocalLoginForm from './LocalLoginForm.jsx';
 
 vi.mock('../../api/authApi.js', () => ({ loginWithPassword: vi.fn() }));
 
-function renderForm(initialPath = '/ingresar') {
+function renderForm(initialPath = '/ingresar', returnTo) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
-          <Route path="/ingresar" element={<LocalLoginForm />} />
+          <Route path="/ingresar" element={<LocalLoginForm returnTo={returnTo} />} />
+          <Route path="/admin/agenda" element={<h1>Disponibilidad administrativa</h1>} />
           <Route path="/mi-cuenta" element={<h1>Mi cuenta</h1>} />
           <Route path="/reservar" element={<h1>Solicitar una reserva</h1>} />
         </Routes>
@@ -22,6 +23,13 @@ function renderForm(initialPath = '/ingresar') {
     </AuthProvider>
   );
 }
+
+it('el ingreso del personal vuelve al destino administrativo indicado', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: 'staff-session' }));
+  renderForm('/ingresar', '/admin/agenda');
+  fill(); submit();
+  expect(await screen.findByRole('heading', { name: 'Disponibilidad administrativa' })).toBeTruthy();
+});
 
 function fill({ email = 'ana.perez@example.com', password = 'tulipan-rojo-2026' } = {}) {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });

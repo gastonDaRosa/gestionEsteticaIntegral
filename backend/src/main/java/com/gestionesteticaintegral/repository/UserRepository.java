@@ -8,6 +8,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.gestionesteticaintegral.domain.User;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+    org.springframework.data.domain.Page<User> findByRole(com.gestionesteticaintegral.domain.Role role, org.springframework.data.domain.Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from User u order by u.id")
+    java.util.List<User> lockAccounts();
 
     Optional<User> findByEmailAccess(String emailAccess);
 

@@ -25,6 +25,26 @@ function page() {
   </Routes></MemoryRouter>);
 }
 async function loaded() { await screen.findByText('No hay restricciones configuradas.'); }
+it('removes an existing restriction only after saving and can undo removal', async () => {
+  const restriction = { id: 'block-1', type: 'BLOCK', startDate: '2035-06-08', endDate: '2035-06-10', startTime: null, endTime: null, serviceIds: [] };
+  const snapshot = { version: 3, definition: { ...empty.definition, restrictions: [restriction] } };
+  getAgenda.mockResolvedValue(structuredClone(snapshot));
+  saveAgenda.mockImplementation(async value => ({ ...value, version: 4 }));
+  page();
+  fireEvent.click(await screen.findByRole('button', { name: 'Quitar restricción' }));
+  expect(screen.queryByText('Agenda bloqueada')).toBeNull();
+  expect(saveAgenda).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar cambios' }));
+  expect(screen.getByText('Agenda bloqueada')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Modificar restricción' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar restricción' }));
+  expect(screen.queryByRole('form', { name: 'Configurar restricción' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  expect(saveAgenda).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await screen.findByText('Configuración guardada correctamente.');
+  expect(saveAgenda).toHaveBeenCalledWith({ version: 3, definition: { ...empty.definition, restrictions: [] } });
+});
 it('protects the route without querying the API for visitors and customers', () => {
   useAuth.mockReturnValue({ isAuthenticated: false });
   const view = page();
@@ -39,7 +59,7 @@ it('loads closed days and saves weekly hours only after confirmation', async () 
   saveAgenda.mockImplementation(async (value) => ({ ...value, version: 0 }));
   page(); await loaded();
   expect(screen.getAllByText('Sin atención')).toHaveLength(7);
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
   fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '17:00' } });
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   expect(saveAgenda).not.toHaveBeenCalled();
@@ -51,7 +71,7 @@ it('loads closed days and saves weekly hours only after confirmation', async () 
 });
 it('discards unconfirmed changes without calling the API', async () => {
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar cambios' }));
   expect(screen.queryByLabelText('Inicio Lunes 1')).toBeNull();
   expect(saveAgenda).not.toHaveBeenCalled();
@@ -76,7 +96,7 @@ it('creates a daily service restriction and offers only published services', asy
 });
 it('rejects invalid hours before requesting confirmation', async () => {
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
   fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '08:00' } });
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   expect(screen.getByRole('alert').textContent).toContain('anterior al fin');
@@ -85,7 +105,7 @@ it('rejects invalid hours before requesting confirmation', async () => {
 it('keeps edits when the backend reports booking conflicts', async () => {
   saveAgenda.mockRejectedValue({ status: 409, code: 'EXISTING_BOOKINGS', message: 'La configuración afecta reservas vigentes' });
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja Lunes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('reservas vigentes');

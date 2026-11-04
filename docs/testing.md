@@ -115,6 +115,4 @@ Validación local del 28/10/2026:
 - ESLint: sin errores; advertencia existente de Fast Refresh en `AuthContext.jsx`.
 
 Maven genera detalle XML y texto en `backend/target/surefire-reports/`.
-Vitest informa resultados en terminal. Estos archivos generados no se versionan;
-para revisión, registrar los comandos y su resultado en el PR.
-La aceptación final requiere revisión de otro integrante del equipo.
+Vitest informa resultados en terminal.

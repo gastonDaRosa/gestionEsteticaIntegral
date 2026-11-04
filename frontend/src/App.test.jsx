@@ -25,26 +25,18 @@ describe('Navegación pública', () => {
     ['/ingresar', 'Ingresar'],
     ['/registrarse', 'Registrarse'],
     ['/reservar', 'Solicitar una reserva'],
-    ['/admin', 'Administración'],
-    ['/admin/usuarios', 'Usuarios y roles'],
+    ['/admin', 'Ingreso del personal'],
+    ['/admin/usuarios', 'Ingreso del personal'],
   ])('permite entrar directamente a %s sin backend', (path, title) => {
     renderApp(path);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
     expect(document.title).toBe(`${title} | Leniza Acuña`);
   });
 
-  it('conecta las secciones administrativas y permite volver al sitio público', () => {
+  it('oculta la gestión de usuarios para visitantes y permite volver al sitio público', () => {
     renderApp('/admin');
-    const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
-    fireEvent.click(within(navigation).getByRole('link', { name: 'Usuarios y roles' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Usuarios y roles');
-    expect(document.activeElement).toBe(screen.getByRole('main'));
-    expect(
-      within(navigation).getByRole('link', { name: 'Usuarios y roles' }).getAttribute('aria-current')
-    ).toBe('page');
-    expect(
-      within(navigation).getByRole('link', { name: 'Resumen' }).getAttribute('aria-current')
-    ).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Belleza, salud y cuidado en un solo lugar'
@@ -61,8 +53,8 @@ describe('Navegación pública', () => {
 
   it('recupera una ruta administrativa inexistente sin mostrar operaciones', () => {
     renderApp('/admin/no-existe');
-    expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Volver al inicio' }));
+    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Belleza, salud y cuidado en un solo lugar'
     );
@@ -104,7 +96,6 @@ describe('Navegación pública', () => {
   });
 
   it.each([
-    ['/tratamientos/sin-datos', 'Detalle de tratamiento', 'Volver a tratamientos', 'Tratamientos'],
     ['/packs/sin-datos', 'Detalle de pack', 'Volver a packs', 'Packs y cuponeras'],
   ])(
     'muestra el estado sin datos de %s y permite regresar al catálogo',

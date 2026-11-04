@@ -69,6 +69,7 @@ it('muestra carga y listado vacío antes de crear un servicio', async () => {
   fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
   expect(await screen.findByText('Servicio creado correctamente.')).toBeTruthy();
   expect(createService).toHaveBeenCalledWith({
+    description: '', conditions: '', waitingMinutes: 0,
     name: 'Facial',
     durationMinutes: 60,
     currentPrice: '1000',

@@ -55,6 +55,30 @@ public class TreatmentService {
     @Column(name = "current_deposit", nullable = false, precision = 12, scale = 2)
     private BigDecimal currentDeposit;
 
+    @Column(length = 4000)
+    private String description;
+
+    @Column(length = 4000)
+    private String conditions;
+
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private int waitingMinutes;
+
+    public void updatePublicDetails(String description, String conditions, Integer waitingMinutes) {
+        if ((description != null && description.length() > 4000)
+                || (conditions != null && conditions.length() > 4000)
+                || (waitingMinutes != null && (waitingMinutes < 0 || waitingMinutes > 1440)))
+            throw new IllegalArgumentException("Información pública del servicio inválida");
+        this.description = description == null ? null : description.trim();
+        this.conditions = conditions == null ? null : conditions.trim();
+        this.waitingMinutes = waitingMinutes == null ? 0 : waitingMinutes;
+    }
+
+    public String getDescription() { return description; }
+    public String getConditions() { return conditions; }
+    public int getWaitingMinutes() { return waitingMinutes; }
+
     protected TreatmentService() {
         // Required by JPA.
     }

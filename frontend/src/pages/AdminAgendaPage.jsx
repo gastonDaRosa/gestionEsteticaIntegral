@@ -165,7 +165,7 @@ function AgendaContent() {
                   weeklySlots: draft.weeklySlots.filter((_, position) => position !== index) })}>Quitar franja {day} {index + 1}</Button>
               </div>)}
               <Button variant="secondary" onClick={() => changeDraft({ ...draft,
-                weeklySlots: [...draft.weeklySlots, { weekday: dayIndex + 1, startTime: '09:00', endTime: '18:00' }] })}>Agregar franja {day}</Button>
+                weeklySlots: [...draft.weeklySlots, { weekday: dayIndex + 1, startTime: '09:00', endTime: '18:00' }] })}>Agregar horario de atención {day}</Button>
             </div>)}
             </div>
             <label>Antelación mínima (días calendario)<input type="number" required min="1" max="365" step="1"
@@ -182,6 +182,11 @@ function AgendaContent() {
                 {restriction.type === 'ALLOW_SERVICES' && <p>{restriction.serviceIds.map((id) =>
                   services.find((service) => service.id === id)?.name || 'Servicio no disponible').join(', ')}</p>}
                 <Button variant="secondary" onClick={() => { setEditing(restriction); setError(''); }}>Modificar restricción</Button>
+                <Button variant="secondary" onClick={() => {
+                  changeDraft({ ...draft, restrictions: draft.restrictions.filter((item) => item.id !== restriction.id) });
+                  if (editing?.id === restriction.id) setEditing(null);
+                  setNotice('Restricción quitada de los cambios. Confirmá el guardado para aplicar la eliminación.');
+                }}>Quitar restricción</Button>
               </li>)}
             </ul>
             <Button variant="secondary" onClick={() => { setEditing(emptyRestriction()); setError(''); }}>Nueva restricción</Button>
@@ -215,9 +220,9 @@ function AgendaContent() {
 }
 
 export default function AdminAgendaPage() {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, permissions = [] } = useAuth();
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
-  if (role !== 'ADMIN') return <section><PageHeading title="Acceso restringido"
+  if (role !== 'ADMIN' && !(role === 'COLLABORATOR' && permissions.includes('MANAGE_AGENDA'))) return <section><PageHeading title="Acceso restringido"
     description="Solo administradores pueden configurar la agenda." /><Button to="/mi-cuenta">Volver a mi cuenta</Button></section>;
   return <AgendaContent />;
 }

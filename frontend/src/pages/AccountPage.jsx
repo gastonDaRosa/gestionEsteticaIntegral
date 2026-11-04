@@ -16,7 +16,7 @@ const categories = [
 ];
 
 export default function AccountPage() {
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
   const name = profile?.firstName;
   return (
     <>
@@ -37,6 +37,8 @@ export default function AccountPage() {
             <Button to="/mis-turnos" variant="secondary">
               Ver mis turnos <span aria-hidden="true">→</span>
             </Button>
+            {(role === 'ADMIN' || role === 'COLLABORATOR')
+              && <Button to="/admin/profesionales" variant="secondary">Gestionar horarios</Button>}
           </div>
         </div>
         <div

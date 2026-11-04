@@ -9,13 +9,16 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/admin/agenda")
-@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AdminAgendaController {
     private final AgendaService service;
     public record Update(@NotNull @Min(-1) Long version, @NotNull @Valid AgendaDefinition definition) { }
-    @GetMapping public AgendaService.Snapshot get() { return service.get(); }
-    @PutMapping public AgendaService.Snapshot replace(@Valid @RequestBody Update request) {
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','COLLABORATOR')")
+    public AgendaService.Snapshot get() { return service.get(); }
+    @PutMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public AgendaService.Snapshot replace(@Valid @RequestBody Update request) {
         return service.replace(request.version(), request.definition());
     }
 }

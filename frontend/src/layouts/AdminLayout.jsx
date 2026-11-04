@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import usePageNavigation from '../hooks/usePageNavigation.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const links = [
   ['/admin', 'Resumen'],
@@ -11,6 +12,9 @@ const links = [
 
 export default function AdminLayout() {
   const main = usePageNavigation();
+  const { role } = useAuth();
+  const visibleLinks = role === 'COLLABORATOR'
+    ? [['/admin/profesionales', 'Mis horarios']] : links;
   return (
     <div className="site-shell">
       <a className="skip-link" href="#main-content">
@@ -21,11 +25,11 @@ export default function AdminLayout() {
           <Link to="/" className="admin-brand">
             Estética &amp; Salud
           </Link>
-          <span>Administración</span>
+          <span>{role === 'ADMIN' ? 'Administración' : 'Área profesional'}</span>
         </div>
       </header>
       <nav className="container admin-navigation" aria-label="Navegación administrativa">
-        {links.map(([to, label]) => (
+        {visibleLinks.map(([to, label]) => (
           <NavLink key={to} to={to} end={to === '/admin'}>
             {label}
           </NavLink>

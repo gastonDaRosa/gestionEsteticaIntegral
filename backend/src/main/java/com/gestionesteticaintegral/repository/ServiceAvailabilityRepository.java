@@ -13,6 +13,8 @@ import com.gestionesteticaintegral.domain.ProfessionalService;
 import com.gestionesteticaintegral.domain.ServiceAvailability;
 
 public interface ServiceAvailabilityRepository extends JpaRepository<ServiceAvailability, UUID> {
+    List<ServiceAvailability> findByProfessionalService(ProfessionalService offering);
+
     @Query("select w from ServiceAvailability w where w.professionalService = :offering "
             + "and w.published = true and w.startsAt < :end and w.endsAt > :start")
     List<ServiceAvailability> publishedForOffering(@Param("offering") ProfessionalService offering,

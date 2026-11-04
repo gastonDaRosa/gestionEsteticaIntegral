@@ -10,4 +10,5 @@ import com.gestionesteticaintegral.domain.ProfessionalAvailability;
 
 public interface ProfessionalAvailabilityRepository extends JpaRepository<ProfessionalAvailability, UUID> {
     List<ProfessionalAvailability> findByProfessionalAndEnabledTrue(Professional professional);
+    List<ProfessionalAvailability> findByProfessional(Professional professional);
 }

@@ -105,12 +105,13 @@ class AdminAgendaIntegrationTest {
         assertThat(configurations.count()).isZero();
     }
     @ParameterizedTest @EnumSource(value = Role.class, names = {"CUSTOMER", "COLLABORATOR"})
-    void rejectsNonAdministratorsForReadingAndWriting(Role role) throws Exception {
+    void collaboratorsMayReadButOnlyAdministratorsMayWrite(Role role) throws Exception {
         var user = role == Role.CUSTOMER ? User.registerCustomer("agenda-client@example.test", null)
                 : User.createAdministrativeUser("agenda-staff@example.test", null, role);
         users.saveAndFlush(user);
         var bearer = "Bearer " + jwt.generateToken(user);
-        mvc.perform(get(URL).header("Authorization", bearer)).andExpect(status().isForbidden());
+        mvc.perform(get(URL).header("Authorization", bearer))
+                .andExpect(role == Role.COLLABORATOR ? status().isOk() : status().isForbidden());
         mvc.perform(put(URL).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
                 .content(request(-1, hours()))).andExpect(status().isForbidden());
     }

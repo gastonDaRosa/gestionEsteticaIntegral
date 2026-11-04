@@ -5,12 +5,25 @@
   display: grid; gap: 1rem; padding: 1.25rem; border-radius: var(--radius);
   background: var(--catalog-lavender);
 }
-.professional-panel label { display: grid; gap: .4rem; font-weight: 600; }
+.professional-panel label { display: grid; gap: .4rem; font-weight: 400; }
 .professional-panel input, .professional-panel select {
   min-width: 0; width: 100%; padding: .7rem; border: 1px solid var(--color-border);
   border-radius: .5rem; background: white;
 }
 .professional-inline-form { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: white; }
+.professional-center-hours { display: grid; gap: .5rem; padding: 1rem; border-radius: .75rem; background: white; }
+.professional-center-hours h3, .professional-center-hours p { margin: 0; }
+.professional-center-hours h3, .professional-inline-form h3 { font-weight: 400; }
+.professional-offerings { display: grid; gap: 1rem; }
+.professional-offering { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: .75rem; background: white; scroll-margin-top: 1rem; }
+.professional-offering h3, .professional-offering h4, .professional-offering p { margin: 0; }
+.professional-offering h3, .professional-offering h4, .professional-offering label { font-weight: 400; }
+.professional-offering-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.professional-remove { flex: 0 0 auto; width: auto; padding: .3rem .55rem; border: 0; border-radius: .35rem; background: transparent; color: var(--color-primary); font: inherit; cursor: pointer; }
+.professional-remove:hover, .professional-remove:focus-visible { background: var(--color-primary); color: white; }
+.professional-window-list { display: grid; gap: .75rem; }
+.professional-window-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.professional-window-list li span { flex: 1 1 14rem; }
 .professional-fields { display: grid; gap: .75rem; }
 .professional-panel ul { margin: 0; padding-left: 1.25rem; }
 .professional-panel li { margin-block: .35rem; }

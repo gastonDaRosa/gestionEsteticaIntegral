@@ -111,9 +111,9 @@ public class AgendaService {
                 || !AgendaRules.meetsAdvance(definition, start, agendaClock))
             return false;
 
-        boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.GENERAL
-                ? AgendaRules.permits(definition, treatment.getId(), start, end)
-                : AgendaRules.permitsRestrictions(definition, treatment.getId(), start, end);
+        boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.SPECIFIC_WINDOWS
+                ? AgendaRules.permitsRestrictions(definition, treatment.getId(), start, end)
+                : AgendaRules.permits(definition, treatment.getId(), start, end);
         if (!centrePermits || !professionalScheduleCovers(offering, start, end))
             return false;
 
@@ -127,6 +127,7 @@ public class AgendaService {
             return false;
         if (recurringSpecialSchedules.exclusiveForProfessionalOn(professional,
                 start.getDayOfWeek().getValue(), start.toLocalDate()).stream()
+                .filter(rule -> rule.occursOn(start.toLocalDate()))
                 .anyMatch(rule -> !rule.getProfessionalService().getId().equals(offering.getId())
                         && rule.getProfessionalService().isEnabled()
                         && rule.getProfessionalService().getTreatmentService().isPublished()
@@ -138,6 +139,7 @@ public class AgendaService {
 
     private boolean professionalScheduleCovers(ProfessionalService offering,
             LocalDateTime start, LocalDateTime end) {
+        if (offering.getAvailabilityMode() == AvailabilityMode.CENTER_HOURS) return true;
         List<Window> windows;
         if (offering.getAvailabilityMode() == AvailabilityMode.GENERAL) {
             var date = start.toLocalDate();
@@ -154,6 +156,7 @@ public class AgendaService {
                     .map(schedule -> new Window(schedule.getStartsAt(), schedule.getEndsAt()));
             var weekly = recurringSpecialSchedules.publishedForOfferingOn(offering,
                     start.getDayOfWeek().getValue(), start.toLocalDate()).stream()
+                    .filter(rule -> rule.occursOn(start.toLocalDate()))
                     .map(rule -> new Window(LocalDateTime.of(start.toLocalDate(), rule.getStartTime()),
                             LocalDateTime.of(start.toLocalDate(), rule.getEndTime())));
             windows = java.util.stream.Stream.concat(dated, weekly).toList();

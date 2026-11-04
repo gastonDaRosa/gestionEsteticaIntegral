@@ -78,6 +78,20 @@ public class Booking {
     @Column(name = "payment_method", length = 30)
     private PaymentMethod paymentMethod;
 
+    /** Bank instructions agreed when this transfer booking was requested. */
+    @Column(name = "transfer_bank_name", length = 120)
+    private String transferBankName;
+    @Column(name = "transfer_account_holder", length = 150)
+    private String transferAccountHolder;
+    @Column(name = "transfer_account_type", length = 80)
+    private String transferAccountType;
+    @Column(name = "transfer_account_number", length = 100)
+    private String transferAccountNumber;
+    @Column(name = "transfer_currency", length = 20)
+    private String transferCurrency;
+    @Column(name = "transfer_instructions", length = 1000)
+    private String transferInstructions;
+
     /** Null for bookings created outside the autonomous payment request flow. */
     @Column(name = "request_key", updatable = false)
     private UUID requestKey;
@@ -168,6 +182,24 @@ public class Booking {
             throw new IllegalStateException("A pending bank transfer is required");
         }
         status = BookingStatus.PENDING_TRANSFER_VALIDATION;
+    }
+
+    public void awaitTransferValidation(LocalDateTime validationDeadline) {
+        awaitTransferValidation();
+        Objects.requireNonNull(validationDeadline, "Validation deadline is required");
+        heldUntil = validationDeadline.isAfter(startsAt) ? startsAt : validationDeadline;
+    }
+
+    public void captureTransferDetails(BankTransferSettings settings) {
+        if (paymentMethod != PaymentMethod.BANK_TRANSFER)
+            throw new IllegalStateException("Bank instructions belong only to transfer bookings");
+        Objects.requireNonNull(settings, "Bank transfer settings are required");
+        transferBankName = settings.getBankName();
+        transferAccountHolder = settings.getAccountHolder();
+        transferAccountType = settings.getAccountType();
+        transferAccountNumber = settings.getAccountNumber();
+        transferCurrency = settings.getCurrency();
+        transferInstructions = settings.getInstructions();
     }
 
     public void confirm() {
@@ -269,6 +301,12 @@ public class Booking {
     public BigDecimal getAgreedPrice() { return agreedPrice; }
     public BigDecimal getAgreedDeposit() { return agreedDeposit; }
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public String getTransferBankName() { return transferBankName; }
+    public String getTransferAccountHolder() { return transferAccountHolder; }
+    public String getTransferAccountType() { return transferAccountType; }
+    public String getTransferAccountNumber() { return transferAccountNumber; }
+    public String getTransferCurrency() { return transferCurrency; }
+    public String getTransferInstructions() { return transferInstructions; }
     public UUID getRequestKey() { return requestKey; }
     public String getRequestSignature() { return requestSignature; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }

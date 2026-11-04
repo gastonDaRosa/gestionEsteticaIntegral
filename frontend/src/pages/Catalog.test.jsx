@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import CatalogPage from './CatalogPage.jsx';
 import CatalogDetailPage from './CatalogDetailPage.jsx';
-import { getPublicService, getPublicServices, getServiceAvailability } from '../api/catalogApi.js';
+import { getPublicService, getPublicServices, getServiceAvailability,
+  getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview, requestBooking } from '../api/bookingsApi.js';
 
 vi.mock('../api/catalogApi.js', () => ({
   getPublicService: vi.fn(), getPublicServices: vi.fn(), getServiceAvailability: vi.fn(),
+  getServiceProfessionals: vi.fn(),
 }));
 vi.mock('../api/bookingsApi.js', () => ({ getBookingPreview: vi.fn(), requestBooking: vi.fn() }));
 const service = { id: 'service-1', name: 'Facial', description: 'Cuidado facial',
@@ -26,6 +28,7 @@ beforeEach(() => {
   getPublicService.mockResolvedValue(service);
   getPublicServices.mockResolvedValue([service]);
   getServiceAvailability.mockResolvedValue([slot]);
+  getServiceProfessionals.mockResolvedValue([{ professionalServiceId: 'offer-1', name: 'Leniza' }]);
   getBookingPreview.mockResolvedValue({});
 });
 afterEach(() => vi.resetAllMocks());

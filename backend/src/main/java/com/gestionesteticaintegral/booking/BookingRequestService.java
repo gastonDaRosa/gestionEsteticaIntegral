@@ -33,6 +33,7 @@ public class BookingRequestService {
     private final BookingRepository bookings;
     private final ProfessionalServiceRepository offerings;
     private final AgendaService agenda;
+    private final BankTransferSettingsService transferSettings;
     private final Clock agendaClock;
 
     @Value("${app.business-rules.online-or-transfer-hold-hours:12}")
@@ -63,6 +64,11 @@ public class BookingRequestService {
                 || command.requestKey() == null) {
             throw new BusinessRuleException("INVALID_BOOKING_REQUEST", "Faltan datos para solicitar la reserva");
         }
+        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO)
+            throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE",
+                    "Mercado Pago todavía no está disponible para solicitar reservas");
+        var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
+                ? transferSettings.configuredEntity() : null;
 
         // Lock the client before the idempotency lookup: concurrent retries share this row.
         var client = clients.lockById(command.clientId())
@@ -101,6 +107,7 @@ public class BookingRequestService {
         var booking = Booking.requestWithPayment(client, offering, command.startsAt(), endsAt,
                 heldUntil, treatment.getCurrentPrice(), treatment.getCurrentDeposit(),
                 command.paymentMethod(), command.requestKey(), signature, now);
+        if (bankSettings != null) booking.captureTransferDetails(bankSettings);
         return Result.from(bookings.saveAndFlush(booking));
     }
 

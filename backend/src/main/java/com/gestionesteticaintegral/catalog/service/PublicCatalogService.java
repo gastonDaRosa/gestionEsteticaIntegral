@@ -1,16 +1,29 @@
 package com.gestionesteticaintegral.catalog.service;
 
-import java.time.*;
-import java.util.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import com.gestionesteticaintegral.catalog.agenda.AgendaService;
 import com.gestionesteticaintegral.catalog.dto.ServiceResponse;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.*;
-import com.gestionesteticaintegral.shared.exception.*;
+import com.gestionesteticaintegral.domain.ServiceStatus;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.UserStatus;
+import com.gestionesteticaintegral.repository.ProfessionalServiceRepository;
+import com.gestionesteticaintegral.repository.TreatmentServiceRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
+
 import lombok.RequiredArgsConstructor;
 
+/** Public CU01 selection. CU02 rechecks the selected slot when creating a booking. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -22,6 +35,7 @@ public class PublicCatalogService {
 
     public record Slot(UUID professionalServiceId, String professionalName,
             LocalDateTime startsAt, LocalDateTime endsAt) { }
+    public record ProfessionalOption(UUID professionalServiceId, String name) { }
 
     public List<ServiceResponse> list() {
         return services.findByStatusOrderByNameAscIdAsc(ServiceStatus.PUBLISHED)
@@ -29,6 +43,17 @@ public class PublicCatalogService {
     }
 
     public ServiceResponse detail(UUID id) { return ServiceResponse.from(published(id)); }
+
+    public List<ProfessionalOption> professionals(UUID serviceId) {
+        var treatment = published(serviceId);
+        return offerings.findByTreatmentServiceAndEnabledTrue(treatment).stream()
+                .filter(offering -> offering.getProfessional().getUser().getStatus() == UserStatus.ACTIVE
+                        && offering.getProfessional().getUser().getRole().canBeProfessional())
+                .map(offering -> new ProfessionalOption(offering.getId(),
+                        offering.getProfessional().getName()))
+                .sorted(Comparator.comparing(ProfessionalOption::name)
+                        .thenComparing(ProfessionalOption::professionalServiceId)).toList();
+    }
 
     public List<Slot> availability(UUID id, LocalDate date) {
         var treatment = published(id);

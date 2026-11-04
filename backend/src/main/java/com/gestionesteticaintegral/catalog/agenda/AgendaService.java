@@ -111,10 +111,10 @@ public class AgendaService {
                 || !AgendaRules.meetsAdvance(definition, start, agendaClock))
             return false;
 
-        boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.GENERAL
-                ? AgendaRules.permits(definition, treatment.getId(), start, end)
-                : AgendaRules.permitsRestrictions(definition, treatment.getId(), start, end);
-        if (!centrePermits || !professionalScheduleCovers(offering, start, end))
+        boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.SPECIFIC_WINDOWS
+                ? AgendaRules.permitsRestrictions(definition, treatment.getId(), start, end)
+                : AgendaRules.permits(definition, treatment.getId(), start, end);
+        if (!centrePermits || !professionalScheduleCovers(definition, offering, start, end))
             return false;
 
         var professional = offering.getProfessional();
@@ -128,6 +128,7 @@ public class AgendaService {
             return false;
         if (recurringSpecialSchedules.exclusiveForProfessionalOn(professional,
                 start.getDayOfWeek().getValue(), start.toLocalDate()).stream()
+                .filter(rule -> rule.occursOn(start.toLocalDate()))
                 .anyMatch(rule -> !rule.getProfessionalService().getId().equals(offering.getId())
                         && rule.getProfessionalService().isEnabled()
                         && rule.getProfessionalService().getTreatmentService().isPublished()
@@ -140,9 +141,9 @@ public class AgendaService {
                         booking.getProfessionalService().getTreatmentService().getWaitingMinutes()).isAfter(start));
     }
 
-    private boolean professionalScheduleCovers(ProfessionalService offering,
+    private boolean professionalScheduleCovers(AgendaDefinition definition, ProfessionalService offering,
             LocalDateTime start, LocalDateTime end) {
-        List<Window> windows = professionalWindows(offering, start, end);
+        List<Window> windows = professionalWindows(definition, offering, start, end);
         LocalDateTime covered = start;
         for (var window : windows.stream().sorted(Comparator.comparing(Window::start)).toList()) {
             if (window.start().isAfter(covered)) break;
@@ -159,7 +160,7 @@ public class AgendaService {
         var candidates = new java.util.TreeSet<LocalDateTime>();
         var startOfDay = date.atStartOfDay();
         var endOfDay = date.plusDays(1).atStartOfDay();
-        for (var window : professionalWindows(offering, startOfDay, endOfDay)) {
+        for (var window : professionalWindows(snapshot.definition(), offering, startOfDay, endOfDay)) {
             var start = window.start().isBefore(startOfDay) ? startOfDay : window.start();
             var limit = window.end().isBefore(endOfDay) ? window.end() : endOfDay;
             for (; start.isBefore(limit); start = start.plusMinutes(15)) candidates.add(start);
@@ -168,10 +169,17 @@ public class AgendaService {
                 start, start.plusMinutes(offering.getTreatmentService().getDurationMinutes()))).toList();
     }
 
-    private List<Window> professionalWindows(ProfessionalService offering,
+    private List<Window> professionalWindows(AgendaDefinition definition, ProfessionalService offering,
             LocalDateTime start, LocalDateTime end) {
         List<Window> windows;
-        if (offering.getAvailabilityMode() == AvailabilityMode.GENERAL) {
+        if (offering.getAvailabilityMode() == AvailabilityMode.CENTER_HOURS) {
+            var date = start.toLocalDate();
+            windows = definition.weeklySlots().stream()
+                    .filter(slot -> slot.weekday() == date.getDayOfWeek().getValue())
+                    .map(slot -> new Window(LocalDateTime.of(date, slot.startTime()),
+                            LocalDateTime.of(date, slot.endTime())))
+                    .toList();
+        } else if (offering.getAvailabilityMode() == AvailabilityMode.GENERAL) {
             var date = start.toLocalDate();
             windows = recurringSchedules.findByProfessionalAndEnabledTrue(offering.getProfessional()).stream()
                     .filter(schedule -> schedule.getWeekday() == start.getDayOfWeek()
@@ -186,6 +194,7 @@ public class AgendaService {
                     .map(schedule -> new Window(schedule.getStartsAt(), schedule.getEndsAt()));
             var weekly = recurringSpecialSchedules.publishedForOfferingOn(offering,
                     start.getDayOfWeek().getValue(), start.toLocalDate()).stream()
+                    .filter(rule -> rule.occursOn(start.toLocalDate()))
                     .map(rule -> new Window(LocalDateTime.of(start.toLocalDate(), rule.getStartTime()),
                             LocalDateTime.of(start.toLocalDate(), rule.getEndTime())));
             windows = java.util.stream.Stream.concat(dated, weekly).toList();

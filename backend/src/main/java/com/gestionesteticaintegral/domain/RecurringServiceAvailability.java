@@ -40,6 +40,12 @@ public class RecurringServiceAvailability {
     @Column(name = "weekday", nullable = false)
     private int weekday;
 
+    /** Null means every week; 1-5 means that occurrence of the weekday each month. */
+    @Min(1)
+    @Max(5)
+    @Column(name = "week_of_month")
+    private Integer weekOfMonth;
+
     @NotNull
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
@@ -68,13 +74,29 @@ public class RecurringServiceAvailability {
     public RecurringServiceAvailability(ProfessionalService professionalService, DayOfWeek weekday,
             LocalTime startTime, LocalTime endTime, LocalDate effectiveFrom,
             LocalDate effectiveUntil, boolean exclusiveForProfessional) {
+        this(professionalService, weekday, null, startTime, endTime, effectiveFrom,
+                effectiveUntil, exclusiveForProfessional);
+    }
+
+    public RecurringServiceAvailability(ProfessionalService professionalService, DayOfWeek weekday,
+            Integer weekOfMonth, LocalTime startTime, LocalTime endTime, LocalDate effectiveFrom,
+            LocalDate effectiveUntil, boolean exclusiveForProfessional) {
         this.professionalService = Objects.requireNonNull(professionalService, "Professional service is required");
-        changeRule(weekday, startTime, endTime, effectiveFrom, effectiveUntil, exclusiveForProfessional);
+        changeRule(weekday, weekOfMonth, startTime, endTime, effectiveFrom,
+                effectiveUntil, exclusiveForProfessional);
     }
 
     public void changeRule(DayOfWeek weekday, LocalTime startTime, LocalTime endTime,
             LocalDate effectiveFrom, LocalDate effectiveUntil, boolean exclusiveForProfessional) {
+        changeRule(weekday, null, startTime, endTime, effectiveFrom, effectiveUntil,
+                exclusiveForProfessional);
+    }
+
+    public void changeRule(DayOfWeek weekday, Integer weekOfMonth, LocalTime startTime, LocalTime endTime,
+            LocalDate effectiveFrom, LocalDate effectiveUntil, boolean exclusiveForProfessional) {
         if (published) throw new IllegalStateException("Unpublish the rule before changing it");
+        if (weekOfMonth != null && (weekOfMonth < 1 || weekOfMonth > 5))
+            throw new IllegalArgumentException("Week of month must be between 1 and 5");
         var nextStart = Objects.requireNonNull(startTime, "Start time is required");
         var nextEnd = Objects.requireNonNull(endTime, "End time is required");
         var nextFrom = Objects.requireNonNull(effectiveFrom, "Effective from is required");
@@ -83,6 +105,7 @@ public class RecurringServiceAvailability {
         if (effectiveUntil != null && effectiveUntil.isBefore(nextFrom))
             throw new IllegalArgumentException("Effective until cannot be before effective from");
         this.weekday = Objects.requireNonNull(weekday, "Weekday is required").getValue();
+        this.weekOfMonth = weekOfMonth;
         this.startTime = nextStart;
         this.endTime = nextEnd;
         this.effectiveFrom = nextFrom;
@@ -106,6 +129,13 @@ public class RecurringServiceAvailability {
     public UUID getId() { return id; }
     public ProfessionalService getProfessionalService() { return professionalService; }
     public DayOfWeek getWeekday() { return DayOfWeek.of(weekday); }
+    public Integer getWeekOfMonth() { return weekOfMonth; }
+    public boolean occursOn(LocalDate date) {
+        return date.getDayOfWeek().getValue() == weekday
+                && !date.isBefore(effectiveFrom)
+                && (effectiveUntil == null || !date.isAfter(effectiveUntil))
+                && (weekOfMonth == null || (date.getDayOfMonth() - 1) / 7 + 1 == weekOfMonth);
+    }
     public LocalTime getStartTime() { return startTime; }
     public LocalTime getEndTime() { return endTime; }
     public LocalDate getEffectiveFrom() { return effectiveFrom; }

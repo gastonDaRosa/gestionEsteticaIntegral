@@ -14,6 +14,10 @@ import com.gestionesteticaintegral.domain.RecurringServiceAvailability;
 
 public interface RecurringServiceAvailabilityRepository
         extends JpaRepository<RecurringServiceAvailability, UUID> {
+    List<RecurringServiceAvailability> findByProfessionalServiceAndPublishedTrue(
+            ProfessionalService offering);
+    List<RecurringServiceAvailability> findByProfessionalService(ProfessionalService offering);
+
     @Query("select w from RecurringServiceAvailability w where w.professionalService = :offering "
             + "and w.published = true and w.weekday = :weekday and w.effectiveFrom <= :date "
             + "and (w.effectiveUntil is null or w.effectiveUntil >= :date)")

@@ -111,4 +111,33 @@ class PublicCatalogIntegrationTest {
         mvc.perform(get(root + "/" + treatment.getId() + "/availability").param("date", "invalid"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test void centreHoursKeepProfessionalsIndependentAndExposeTheirOptions() throws Exception {
+        offering.changeAvailabilityMode(AvailabilityMode.CENTER_HOURS);
+        var otherUser = User.createAdministrativeUser(UUID.randomUUID() + "@example.test", null, Role.COLLABORATOR);
+        entities.persist(otherUser);
+        var otherProfessional = new Professional(otherUser, "Otro profesional");
+        entities.persist(otherProfessional);
+        var otherOffering = new ProfessionalService(otherProfessional, treatment, AvailabilityMode.CENTER_HOURS);
+        entities.persist(otherOffering);
+        entities.flush();
+
+        mvc.perform(get(root + "/" + treatment.getId() + "/professionals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.professionalServiceId == '" + offering.getId() + "')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.professionalServiceId == '" + otherOffering.getId() + "')]").isNotEmpty());
+
+        var customerUser = User.registerCustomer(UUID.randomUUID() + "@example.test", null);
+        entities.persist(customerUser);
+        var client = new Client(customerUser, "Cliente", "CU01", RegistrationSource.WEB);
+        entities.persist(client);
+        entities.flush();
+        requests.request(new BookingRequestService.Command(client.getId(), offering.getId(),
+                date.atTime(9, 0), PaymentMethod.CASH, UUID.randomUUID()));
+
+        var atNine = catalog.availability(treatment.getId(), date).stream()
+                .filter(slot -> slot.startsAt().equals(date.atTime(9, 0)))
+                .map(PublicCatalogService.Slot::professionalServiceId).toList();
+        assertThat(atNine).containsExactly(otherOffering.getId());
+    }
 }

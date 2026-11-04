@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getPublicService, getServiceAvailability } from '../api/catalogApi.js';
+import { getPublicService, getServiceAvailability, getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview } from '../api/bookingsApi.js';
 import Button from '../components/ui/Button.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
@@ -20,6 +20,8 @@ function businessDate(offset = 0) {
 export default function TreatmentDetail({ id }) {
   const navigate = useNavigate();
   const [service, setService] = useState(null);
+  const [professionals, setProfessionals] = useState([]);
+  const [selectedProfessional, setSelectedProfessional] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -38,8 +40,15 @@ export default function TreatmentDetail({ id }) {
     setService(null);
     setError('');
     setQueryDate('');
-    getPublicService(id, controller.signal).then((data) => {
-      if (!controller.signal.aborted) setService(data);
+    Promise.all([getPublicService(id, controller.signal), getServiceProfessionals(id, controller.signal)])
+      .then(([data, availableProfessionals]) => {
+      if (!controller.signal.aborted) {
+        setService(data);
+        setProfessionals(availableProfessionals);
+        setSelectedProfessional((current) => availableProfessionals.some((option) =>
+          option.professionalServiceId === current) ? current
+          : availableProfessionals.length === 1 ? availableProfessionals[0].professionalServiceId : '');
+      }
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.status === 404
         ? 'El servicio ya no se encuentra disponible.' : 'No pudimos consultar el servicio.');
@@ -107,6 +116,9 @@ export default function TreatmentDetail({ id }) {
     }
   }
 
+  const visibleSlots = selectedProfessional
+    ? slots.filter((slot) => slot.professionalServiceId === selectedProfessional) : [];
+
   return <>
     {loading && <p role="status">Cargando tratamiento…</p>}
     {error && <div role="alert"><p>{error}</p>
@@ -125,6 +137,15 @@ export default function TreatmentDetail({ id }) {
       </div>
       <h2>Consultar disponibilidad</h2>
       <p>Horarios de Uruguay. Consultar o elegir un horario no lo retiene ni genera una reserva.</p>
+      {professionals.length > 0 ? <label className="catalog-professional" htmlFor="availability-professional">
+        Profesional
+        <select id="availability-professional" value={selectedProfessional}
+          onChange={(event) => setSelectedProfessional(event.target.value)}>
+          {professionals.length > 1 && <option value="">Elegí un profesional</option>}
+          {professionals.map((professional) => <option key={professional.professionalServiceId}
+            value={professional.professionalServiceId}>{professional.name}</option>)}
+        </select>
+      </label> : <p>Este tratamiento todavía no tiene profesionales disponibles para reservar.</p>}
       <form className="catalog-date" onSubmit={(event) => {
         event.preventDefault(); setQueryDate(date); setSlotAttempt((value) => value + 1);
       }}>
@@ -140,8 +161,10 @@ export default function TreatmentDetail({ id }) {
       </div>}
       {queryDate && !slotsLoading && <div aria-live="polite">
         <h3>Horarios para {queryDate.split('-').reverse().join('/')}</h3>
-        {!slots.length && !slotsError && <p>No hay horarios disponibles para este día. Consultá otra fecha o tratamiento.</p>}
-        <div className="catalog-slots">{slots.map((slot) => <Button key={slot.professionalServiceId + slot.startsAt}
+        {!selectedProfessional && professionals.length > 0 && <p>Elegí un profesional para ver sus horarios.</p>}
+        {selectedProfessional && !visibleSlots.length && !slotsError &&
+          <p>No hay horarios disponibles para este día. Consultá otra fecha o tratamiento.</p>}
+        <div className="catalog-slots">{visibleSlots.map((slot) => <Button key={slot.professionalServiceId + slot.startsAt}
           variant="secondary" disabled={selecting} onClick={() => choose(slot).catch((failure) => {
             if (failure.name !== 'AbortError') setSlotsError('No pudimos actualizar los horarios. Reintentá la consulta.');
           })}>

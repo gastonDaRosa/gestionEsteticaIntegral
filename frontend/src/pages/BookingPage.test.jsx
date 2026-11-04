@@ -9,6 +9,7 @@ vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
   getBookingPreview: vi.fn(),
   requestBooking: vi.fn(),
+  getBankTransferSettings: vi.fn(),
 }));
 
 const offeringId = '123e4567-e89b-42d3-a456-426614174000';
@@ -22,8 +23,8 @@ const result = {
   bookingId: '223e4567-e89b-42d3-a456-426614174000',
   professionalServiceId: offeringId, startsAt: preview.startsAt,
   endsAt: preview.endsAt, agreedPrice: 1000, agreedDeposit: 200,
-  heldUntil: '2035-06-07T10:00:00', paymentMethod: 'MERCADO_PAGO',
-  status: 'PENDING_PAYMENT',
+  heldUntil: '2035-06-07T10:00:00', paymentMethod: 'CASH',
+  status: 'PENDING_CASH_APPROVAL',
 };
 
 afterEach(() => vi.resetAllMocks());
@@ -34,6 +35,7 @@ function renderPage({ authenticated = true, initialPath = path } = {}) {
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/reservar" element={<BookingPage />} />
+        <Route path="/reservar/mercado-pago" element={<h1>Mercado Pago en construcción</h1>} />
         <Route path="/ingresar" element={<h1>Ingresar</h1>} />
       </Routes>
     </MemoryRouter>
@@ -78,11 +80,21 @@ it('envía la selección y muestra reserva pendiente, no confirmada', async () =
   expect(await screen.findByRole('heading', { name: 'Solicitud recibida' })).toBeTruthy();
   expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
   expect(screen.getByText(result.bookingId)).toBeTruthy();
-  expect(screen.getByText(/completar el pago en línea/)).toBeTruthy();
+  expect(screen.getByText(/pagarás al asistir/)).toBeTruthy();
   expect(requestBooking).toHaveBeenCalledWith(
     { professionalServiceId: offeringId, startsAt: preview.startsAt },
-    'MERCADO_PAGO', '323e4567-e89b-42d3-a456-426614174000'
+    'CASH', '323e4567-e89b-42d3-a456-426614174000'
   );
+});
+
+it('muestra Mercado Pago en construcción sin crear la reserva', async () => {
+  getBookingPreview.mockResolvedValue(preview);
+  renderPage();
+  await screen.findByText('Facial');
+  fireEvent.click(screen.getByRole('radio', { name: /Mercado Pago/ }));
+  expect(screen.getByRole('heading', { name: 'Mercado Pago en construcción' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+  expect(requestBooking).not.toHaveBeenCalled();
 });
 
 it('al perderse el horario informa el conflicto y retira la acción de envío', async () => {

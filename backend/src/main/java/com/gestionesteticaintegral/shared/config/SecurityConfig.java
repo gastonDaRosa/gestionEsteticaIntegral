@@ -68,9 +68,13 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/v1/bookings/preview").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/agenda").hasAnyRole("ADMIN", "COLLABORATOR")
+                        .requestMatchers("/api/v1/admin/professionals", "/api/v1/admin/professionals/**")
+                                .hasAnyRole("ADMIN", "COLLABORATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/services").hasAnyAuthority("ROLE_ADMIN", "MANAGE_SERVICES", "MANAGE_AGENDA")
                         .requestMatchers("/api/v1/admin/services", "/api/v1/admin/services/**").hasAnyAuthority("ROLE_ADMIN", "MANAGE_SERVICES")
-                        .requestMatchers("/api/v1/admin/agenda", "/api/v1/admin/agenda/**").hasAnyAuthority("ROLE_ADMIN", "MANAGE_AGENDA")
+                        .requestMatchers("/api/v1/admin/agenda", "/api/v1/admin/agenda/**")
+                                .hasAnyAuthority("ROLE_ADMIN", "MANAGE_AGENDA")
                         .requestMatchers("/api/v1/admin/users", "/api/v1/admin/users/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/api/v1/health",

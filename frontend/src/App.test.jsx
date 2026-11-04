@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
+import { useAuth } from './auth/AuthContext.jsx';
+
+vi.mock('./auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 
 vi.mock('@react-oauth/google', () => ({
   GoogleOAuthProvider: ({ children }) => children,
@@ -9,7 +12,9 @@ vi.mock('@react-oauth/google', () => ({
   useGoogleOneTapLogin: () => {},
 }));
 
-function renderApp(path = '/') {
+function renderApp(path = '/', role = null) {
+  useAuth.mockReturnValue({ isAuthenticated: Boolean(role), role, profile: null,
+    endSession: vi.fn(), startSession: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -33,14 +38,70 @@ describe('Navegación pública', () => {
     expect(document.title).toBe(`${title} | Leniza Acuña`);
   });
 
+  it('protege el panel cuando no hay sesión', () => {
+    renderApp('/admin');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ingreso del personal' })).toBeTruthy();
+  });
+
+  it('muestra la navegación y el menú de cuenta para Admin', () => {
+    renderApp('/admin', 'ADMIN');
+    expect(screen.getByRole('banner').classList.contains('site-header--admin')).toBe(true);
+    expect(screen.queryByLabelText('Tipo de perfil')).toBeNull();
+    const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+    expect(within(navigation).getByRole('link', { name: 'Turnos' })).toBeTruthy();
+    expect(screen.getByRole('banner').querySelector('.header-quick-link').textContent).toBe('Resumen');
+    expect(within(navigation).getByRole('link', { name: 'Resumen' }).classList.contains('header-menu-home')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(navigation.classList.contains('is-open')).toBe(true);
+    fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
+    expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Salir' })).toBeTruthy();
+  });
+
+  it('muestra los accesos profesionales en el encabezado', () => {
+    renderApp('/admin', 'COLLABORATOR');
+    expect(screen.getByRole('banner').classList.contains('site-header--collaborator')).toBe(true);
+    const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+    expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href'))
+      .toBe('/admin/turnos');
+    expect(within(navigation).getByRole('link', { name: 'Mis horarios' })).toBeTruthy();
+  });
+
+  it('mantiene Inicio visible fuera del menú compacto del cliente', () => {
+    renderApp('/mi-cuenta', 'CUSTOMER');
+    const navigation = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Inicio' })).toBeTruthy();
+    expect(within(navigation).queryByRole('link', { name: 'Inicio' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(navigation.classList.contains('is-open')).toBe(true);
+    expect(within(navigation).getByRole('link', { name: 'Tratamientos' })).toBeTruthy();
+  });
+
+  it('conecta las secciones administrativas y permite volver al sitio público', () => {
+    renderApp('/admin', 'ADMIN');
+    const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+    fireEvent.click(within(navigation).getByRole('link', { name: 'Usuarios y roles' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Usuarios y roles');
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    expect(
+      within(navigation).getByRole('link', { name: 'Usuarios y roles' }).getAttribute('aria-current')
+    ).toBe('page');
+    expect(
+      screen.getByRole('banner').querySelector('.header-quick-link').getAttribute('aria-current')
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);
+    expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
+  });
+
   it('oculta la gestión de usuarios para visitantes y permite volver al sitio público', () => {
     renderApp('/admin');
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Belleza, salud y cuidado en un solo lugar'
-    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent)
+      .toBe('Belleza, salud y cuidado en un solo lugar');
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
   });
 
@@ -52,6 +113,12 @@ describe('Navegación pública', () => {
   });
 
   it('recupera una ruta administrativa inexistente sin mostrar operaciones', () => {
+    renderApp('/admin/no-existe', 'ADMIN');
+    expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver al inicio' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);
+  });
+  it('redirige una ruta administrativa inexistente al acceso del personal sin sesión', () => {
     renderApp('/admin/no-existe');
     expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
@@ -99,10 +166,14 @@ describe('Navegación pública', () => {
     ['/packs/sin-datos', 'Detalle de pack', 'Volver a packs', 'Packs y cuponeras'],
   ])(
     'muestra el estado sin datos de %s y permite regresar al catálogo',
-    (path, title, back, catalog) => {
+    async (path, title, back, catalog) => {
       renderApp(path);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
-      expect(screen.getByRole('heading', { name: 'Información no disponible' })).toBeTruthy();
+      if (path.startsWith('/packs')) {
+        expect(screen.getByRole('heading', { name: 'Información no disponible' })).toBeTruthy();
+      } else {
+        expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos consultar los horarios.');
+      }
       expect(screen.queryByRole('button', { name: /reservar|comprar/i })).toBeNull();
       fireEvent.click(screen.getByRole('link', { name: back }));
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(catalog);

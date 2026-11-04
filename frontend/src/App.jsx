@@ -13,16 +13,22 @@ import FaqPage from './pages/FaqPage.jsx';
 import OrientationPage from './pages/OrientationPage.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 import AdminServicesPage from './pages/AdminServicesPage.jsx';
+import AdminProfessionalsPage from './pages/AdminProfessionalsPage.jsx';
 import AdminAgendaPage from './pages/AdminAgendaPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import BookingPage from './pages/BookingPage.jsx';
+import MercadoPagoComingSoonPage from './pages/MercadoPagoComingSoonPage.jsx';
+import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
+import MyBookingsPage from './pages/MyBookingsPage.jsx';
+import AdminBankTransferPage from './pages/AdminBankTransferPage.jsx';
+import AdminBookingsPage from './pages/AdminBookingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import ActivateAccountPage from './pages/ActivateAccountPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 
 export default function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const location = useLocation();
   return (
     <Routes>
@@ -32,8 +38,10 @@ export default function App() {
           index
           element={
             <SectionPage
-              title="Administración"
-              description="Gestión de servicios, disponibilidad y usuarios."
+              title={role === 'COLLABORATOR' ? 'Área profesional' : 'Administración'}
+              description={role === 'COLLABORATOR'
+                ? 'Consultá tus turnos y coordiná tus horarios.'
+                : 'Gestión de servicios, disponibilidad y usuarios.'}
             />
           }
         />
@@ -43,6 +51,9 @@ export default function App() {
             <AdminServicesPage />
           }
         />
+        <Route path="profesionales" element={<AdminProfessionalsPage />} />
+        <Route path="transferencias" element={<AdminBankTransferPage />} />
+        <Route path="turnos" element={<AdminBookingsPage />} />
         <Route
           path="agenda"
           element={
@@ -60,6 +71,7 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="reservar" element={<BookingPage />} />
+        <Route path="reservar/mercado-pago" element={<MercadoPagoComingSoonPage />} />
         <Route
           index
           element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <HomePage />}
@@ -72,12 +84,14 @@ export default function App() {
           path="mis-turnos"
           element={
             isAuthenticated ? (
-              <AccountSectionPage section="appointments" />
+              <MyBookingsPage />
             ) : (
               <Navigate to="/ingresar" replace />
             )
           }
         />
+        <Route path="mis-turnos/:bookingId" element={isAuthenticated
+          ? <BookingDetailsPage /> : <Navigate to="/ingresar" replace />} />
         <Route
           path="mis-cuponeras"
           element={

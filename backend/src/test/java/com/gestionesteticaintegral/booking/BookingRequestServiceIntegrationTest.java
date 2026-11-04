@@ -16,6 +16,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -27,6 +29,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
@@ -35,6 +39,8 @@ import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import jakarta.persistence.EntityManager;
 
@@ -51,10 +57,20 @@ class BookingRequestServiceIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transactions;
     @Autowired Clock agendaClock;
+    @Autowired BankTransferSettingsService transferSettings;
+    @Autowired TransferProofService transferProofs;
+    @Autowired TransferReviewService transferReviews;
+    @Autowired BookingQueryService bookingQueries;
+    @Autowired StaffBookingService staffBookings;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
             UUID treatmentId, LocalDateTime startsAt) { }
+
+    @BeforeEach void configureBankTransfer() {
+        transferSettings.update(new BankTransferSettingsService.Details(true,
+                "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
+    }
 
     @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 15, 10, 0));
@@ -66,7 +82,7 @@ class BookingRequestServiceIntegrationTest {
         var key = UUID.randomUUID();
         var body = """
                 {"professionalServiceId":"%s","startsAt":"%s",
-                 "paymentMethod":"MERCADO_PAGO"}
+                 "paymentMethod":"BANK_TRANSFER"}
                 """.formatted(fixture.offeringId(), fixture.startsAt());
         var first = mvc.perform(post("/api/v1/bookings")
                         .header("Authorization", "Bearer " + token)
@@ -84,6 +100,78 @@ class BookingRequestServiceIntegrationTest {
                 .isEqualTo(first.getResponse().getContentAsString());
         assertThat(bookings.count()).isEqualTo(before + 1);
     }
+
+    @Test void mercadoPagoDoesNotCreateABookingUntilItsIntegrationExists() {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 18, 10, 0));
+        long before = bookings.count();
+        assertThatThrownBy(() -> requests.request(command(fixture,
+                PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("PAYMENT_METHOD_UNAVAILABLE"));
+        assertThat(bookings.count()).isEqualTo(before);
+    }
+
+    @Test void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 20, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var otherClient = newClient();
+        var tokens = transactions.execute(status -> List.of(
+                jwt.generateToken(entities.find(Client.class, fixture.clientId()).getUser()),
+                jwt.generateToken(entities.find(Client.class, otherClient).getUser())));
+        mvc.perform(get("/api/v1/bookings/mine").header("Authorization", "Bearer " + tokens.get(0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(created.bookingId().toString()));
+        mvc.perform(get("/api/v1/bookings/" + created.bookingId())
+                        .header("Authorization", "Bearer " + tokens.get(1)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void clientCanListOwnBookingAndProofWaitsForAdministrativeValidation(@TempDir java.nio.file.Path directory) {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 19, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        assertThat(bookingQueries.mine(owner)).extracting(BookingQueryService.Details::bookingId)
+                .contains(created.bookingId());
+        var otherClient = newClient();
+        var otherOwner = transactions.execute(status -> entities.find(Client.class, otherClient).getUser().getId());
+        assertThatThrownBy(() -> bookingQueries.mineById(otherOwner, created.bookingId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).transferDetails().bankName())
+                .isEqualTo("Banco de prueba");
+        transferSettings.update(new BankTransferSettingsService.Details(true,
+                "Banco nuevo", "Estética", "Cuenta corriente", "67890", "UYU", ""));
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).transferDetails().bankName())
+                .isEqualTo("Banco de prueba");
+
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        assertThatThrownBy(() -> transferProofs.upload(otherOwner, created.bookingId(), png))
+                .isInstanceOf(ResourceNotFoundException.class);
+        var receipt = transferProofs.upload(owner, created.bookingId(), png);
+        assertThat(receipt.bookingStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
+                .isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(transferReviews.pending()).extracting(TransferReviewService.Pending::proofId)
+                .contains(receipt.proofId());
+        var professionalUser = transactions.execute(status -> entities.find(ProfessionalService.class,
+                fixture.offeringId()).getProfessional().getUser().getId());
+        var adminUser = transactions.execute(status -> {
+            var admin = User.createAdministrativeUser("transfer-admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            entities.persist(admin);
+            entities.flush();
+            return admin.getId();
+        });
+        assertThat(staffBookings.pending(professionalUser, Role.COLLABORATOR, null)).isEmpty();
+        assertThat(staffBookings.pending(adminUser, Role.ADMIN, fixture.professionalId()))
+                .extracting(StaffBookingService.Pending::proofId).contains(receipt.proofId());
+        assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
+                .isInstanceOf(BusinessRuleException.class);
+        transferReviews.approve(receipt.proofId());
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
+                .isEqualTo(BookingStatus.CONFIRMED);
+    }
     @Test void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 16, 10, 0));
         var url = "/api/v1/bookings/preview";
@@ -100,10 +188,75 @@ class BookingRequestServiceIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
     }
+
+    @Test void professionalOnlySeesAndApprovesOwnPendingCashWhileAdminCanFilterEveryone() throws Exception {
+        var first = fixture(LocalDateTime.of(2035, 6, 21, 10, 0));
+        var secondOffering = anotherProfessionalFor(first);
+        var firstBooking = requests.request(command(first, PaymentMethod.CASH, UUID.randomUUID()));
+        var secondBooking = requests.request(new BookingRequestService.Command(newClient(),
+                secondOffering, first.startsAt(), PaymentMethod.CASH, UUID.randomUUID()));
+        var ids = transactions.execute(status -> {
+            var firstUserId = entities.find(Professional.class, first.professionalId()).getUser().getId();
+            var secondUserId = entities.find(ProfessionalService.class, secondOffering)
+                    .getProfessional().getUser().getId();
+            var admin = User.createAdministrativeUser("admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            entities.persist(admin);
+            entities.flush();
+            var secondProfessionalId = entities.find(ProfessionalService.class, secondOffering)
+                    .getProfessional().getId();
+            return List.of(firstUserId, secondUserId, admin.getId(), secondProfessionalId);
+        });
+        var firstToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, ids.get(0))));
+        var adminToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, ids.get(2))));
+
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(firstBooking.bookingId().toString()))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + firstToken)
+                        .param("professionalId", ids.get(3).toString()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("professionalId", first.professionalId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+        assertThat(bookings.findById(secondBooking.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+        mvc.perform(post("/api/v1/staff/bookings/" + firstBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isNoContent());
+        assertThat(bookings.findById(firstBooking.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+        mvc.perform(get("/api/v1/staff/bookings").header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(firstBooking.bookingId().toString()))
+                .andExpect(jsonPath("$[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/v1/staff/bookings").header("Authorization", "Bearer " + adminToken)
+                        .param("professionalId", ids.get(3).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(secondBooking.bookingId().toString()))
+                .andExpect(jsonPath("$.length()").value(1));
+        var allHistory = mvc.perform(get("/api/v1/staff/bookings")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(allHistory).contains(firstBooking.bookingId().toString(),
+                secondBooking.bookingId().toString());
+    }
     @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));
         var now = LocalDateTime.now(agendaClock);
-        var result = requests.request(command(online, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var result = requests.request(command(online, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         assertThat(result.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
         assertThat(result.endsAt()).isEqualTo(online.startsAt().plusHours(1));
         assertThat(result.agreedPrice()).isEqualByComparingTo("1000.00");
@@ -138,12 +291,12 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 6, 11, 10, 0));
         long before = bookings.count();
         var key = UUID.randomUUID();
-        var command = command(fixture, PaymentMethod.MERCADO_PAGO, key);
+        var command = command(fixture, PaymentMethod.CASH, key);
         var first = requests.request(command);
         var replay = requests.request(command);
         assertThat(replay.bookingId()).isEqualTo(first.bookingId());
         assertThat(bookings.count()).isEqualTo(before + 1);
-        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.CASH, key)))
+        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, key)))
                 .isInstanceOfSatisfying(ConflictException.class,
                         error -> assertThat(error.getCode()).isEqualTo("IDEMPOTENCY_KEY_REUSED"));
         assertThat(bookings.count()).isEqualTo(before + 1);

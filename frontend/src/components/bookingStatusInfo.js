@@ -1,0 +1,19 @@
+const STATUS = {
+  PENDING_PAYMENT: ['Pendiente de comprobante', 'Presentá el comprobante antes de que venza la retención del horario.'],
+  PENDING_TRANSFER_VALIDATION: ['Transferencia en revisión', 'Recibimos el comprobante. Leniza confirmará el pago al verificar su cuenta bancaria.'],
+  PENDING_CASH_APPROVAL: ['Pendiente de aprobación', 'La estética debe aprobar el turno. El pago en efectivo se realizará al asistir.'],
+  CONFIRMED: ['Turno confirmado', 'Tu reserva está confirmada.'],
+  EXPIRED: ['Solicitud vencida', 'El plazo de retención terminó y el horario ya no está reservado.'],
+  CANCELLED_BY_CLIENT: ['Reserva cancelada', 'Cancelaste esta reserva.'],
+  CANCELLED_BY_BUSINESS: ['Reserva cancelada por la estética', 'La estética canceló esta reserva.'],
+  PENDING_ATTENDANCE_CONFIRMATION: ['Atención por confirmar', 'El resultado de la atención está pendiente de registro.'],
+  ATTENDED: ['Atención realizada', 'La atención se registró como realizada.'],
+  NO_SHOW: ['Inasistencia registrada', 'La atención se registró como inasistencia.'],
+};
+
+export function bookingStatusInfo(booking) {
+  if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') {
+    return ['Pago en línea pendiente', 'Esta solicitud anterior sigue pendiente. Mercado Pago aún no está integrado; contactá a la estética.'];
+  }
+  return STATUS[booking?.status] || ['Estado de la reserva', 'Consultá con la estética por esta reserva.'];
+}

@@ -11,9 +11,7 @@ export default function CatalogPage({ kind }) {
         description={isPack ? 'Más momentos de bienestar.' : 'Encontrá un momento para vos.'}
       />
       {!isPack ? <TreatmentCatalog /> : <EmptyState title="Packs próximamente">
-        <p>
-          El catálogo estará disponible próximamente. Por ahora no hay información para mostrar.
-        </p>
+        <p>El catálogo estará disponible próximamente. Por ahora no hay información para mostrar.</p>
       </EmptyState>}
     </section>
   );

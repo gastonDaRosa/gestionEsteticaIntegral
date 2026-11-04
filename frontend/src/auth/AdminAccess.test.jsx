@@ -31,16 +31,28 @@ it('un cliente no puede ver el panel escribiendo la URL', () => {
   expect(screen.getByRole('heading', { name: 'Acceso restringido' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Panel' })).toBeNull();
 });
-it('un colaborador ve únicamente las secciones autorizadas', () => {
-  useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR', permissions: ['MANAGE_AGENDA'] }); show('/admin');
+it('un colaborador ve sus turnos y horarios, más los servicios si tiene permiso', () => {
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR', permissions: ['MANAGE_SERVICES'] }); show('/admin');
+  const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+  expect(within(navigation).getByRole('link', { name: 'Mis horarios' })).toBeTruthy();
+  expect(within(navigation).getByRole('link', { name: 'Mis turnos' })).toBeTruthy();
+  expect(within(navigation).getByRole('link', { name: 'Servicios' })).toBeTruthy();
+  expect(within(navigation).queryByRole('link', { name: 'Disponibilidad' })).toBeNull();
+  expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
+});
+it('un colaborador con MANAGE_AGENDA puede abrir la agenda del centro', () => {
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR', permissions: ['MANAGE_AGENDA'] });
+  show('/admin');
   const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
   expect(within(navigation).getByRole('link', { name: 'Disponibilidad' })).toBeTruthy();
   expect(within(navigation).queryByRole('link', { name: 'Servicios' })).toBeNull();
-  expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
 });
-it('un colaborador sin permisos no entra al panel', () => {
+it('un colaborador sin permisos adicionales conserva acceso a sus turnos y horarios', () => {
   useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR', permissions: [] }); show('/admin');
-  expect(screen.getByRole('heading', { name: 'Acceso restringido' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Panel' })).toBeTruthy();
+  const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+  expect(within(navigation).getByRole('link', { name: 'Mis horarios' })).toBeTruthy();
+  expect(within(navigation).queryByRole('link', { name: 'Servicios' })).toBeNull();
 });
 it('el personal autenticado vuelve a su destino sin otro login', () => {
   useAuth.mockReturnValue({ isAuthenticated: true, role: 'ADMIN' }); show('/admin/ingresar?returnTo=%2Fadmin%2Fagenda');

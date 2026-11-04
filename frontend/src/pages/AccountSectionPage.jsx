@@ -5,12 +5,6 @@ import Button from '../components/ui/Button.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const sections = {
-  appointments: [
-    'Mis turnos',
-    'Todos tus momentos de bienestar en un solo lugar.',
-    'Tus turnos, próximamente',
-    'Estamos preparando la consulta y gestión de tus reservas.',
-  ],
   vouchers: [
     'Mis cuponeras',
     'Más oportunidades para cuidarte.',
@@ -46,9 +40,7 @@ export default function AccountSectionPage({ section }) {
         <p>{message}</p>
       </EmptyState>
       <div className="hero-actions">
-        <Button to={section === 'vouchers' ? '/packs' : '/reservar'}>
-          {section === 'vouchers' ? 'Explorar packs' : 'Nueva reserva'}
-        </Button>
+        <Button to="/packs">Explorar packs</Button>
         <Button to="/mi-cuenta" variant="secondary">
           Volver a mi cuenta
         </Button>

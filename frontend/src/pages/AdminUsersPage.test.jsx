@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminUsersPage from './AdminUsersPage.jsx';
@@ -84,12 +85,17 @@ it('creates a collaborator with explicit permissions and no password', async () 
   expect(await screen.findByRole('status')).toBeTruthy();
 });
 it('requires confirmation before disabling an account', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  // jsdom does not implement the native dialog lifecycle.
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Deshabilitar' }));
+  expect(screen.getByRole('dialog', { name: 'Deshabilitar acceso' })).toBeTruthy();
   expect(api.setUserEnabled).not.toHaveBeenCalled();
-  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Deshabilitar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar deshabilitación' }));
   await waitFor(() => expect(api.setUserEnabled).toHaveBeenCalledWith(account.id, false));
 });
 it('shows API validation errors without losing the form', async () => {
@@ -106,9 +112,11 @@ it('shows API validation errors without losing the form', async () => {
 it('activates once using the fragment token and removes it from the address', async () => {
   window.history.replaceState(null, '', '/activar-cuenta#token=single-use-token');
   render(
-    <MemoryRouter>
-      <ActivateAccountPage />
-    </MemoryRouter>
+    <StrictMode>
+      <MemoryRouter>
+        <ActivateAccountPage />
+      </MemoryRouter>
+    </StrictMode>
   );
   expect(window.location.hash).toBe('');
   fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Secure!Random789' } });

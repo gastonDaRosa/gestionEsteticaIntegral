@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
@@ -26,6 +26,33 @@ const empty = {
   verification: '',
 };
 
+function StatusConfirmation({ user, busy, error, onCancel, onConfirm }) {
+  const dialog = useRef(null);
+  const enabled = user.status !== 'ACTIVE';
+  useEffect(() => {
+    const element = dialog.current;
+    const previousFocus = document.activeElement;
+    element.showModal();
+    return () => { element.close(); previousFocus?.focus(); };
+  }, []);
+  return <dialog ref={dialog} className="user-status-dialog" aria-labelledby="user-status-title"
+    aria-describedby="user-status-description" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>
+    <span className="user-status-dialog__badge">Acceso de usuario</span>
+    <h2 id="user-status-title">{enabled ? 'Habilitar' : 'Deshabilitar'} acceso</h2>
+    <p className="user-status-dialog__name">{user.name || user.email}</p>
+    <p id="user-status-description">{enabled
+      ? 'Esta cuenta podrá volver a ingresar al sistema con sus permisos actuales.'
+      : 'Esta cuenta no podrá ingresar ni seguir utilizando su sesión. Sus datos e historial se conservarán.'}</p>
+    {error && <p role="alert">{error}</p>}
+    <div className="user-status-dialog__actions">
+      <button type="button" className="button button--secondary" autoFocus disabled={busy} onClick={onCancel}>Cancelar</button>
+      <button type="button" className="button button--primary" disabled={busy} onClick={onConfirm}>
+        {busy ? 'Guardando…' : enabled ? 'Confirmar habilitación' : 'Confirmar deshabilitación'}
+      </button>
+    </div>
+  </dialog>;
+}
+
 function Users() {
   const { profile } = useAuth();
   const [role, setRole] = useState('');
@@ -35,6 +62,7 @@ function Users() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingStatus, setPendingStatus] = useState(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [clientSearch, setClientSearch] = useState('');
@@ -74,8 +102,10 @@ function Users() {
       setNotice(message);
       if (close) setDraft(null);
       setRevision((v) => v + 1);
+      return true;
     } catch (failure) {
       setError([failure.message, ...Object.values(failure.body?.errors || {})].join('. '));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -129,7 +159,13 @@ function Users() {
       >
         Nuevo usuario
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && !pendingStatus && <p role="alert">{error}</p>}
+      {pendingStatus && <StatusConfirmation user={pendingStatus} busy={busy} error={error}
+        onCancel={() => { setPendingStatus(null); setError(''); }}
+        onConfirm={async () => {
+          const saved = await run(() => setUserEnabled(pendingStatus.id, pendingStatus.status !== 'ACTIVE'), 'Estado de acceso actualizado');
+          if (saved) setPendingStatus(null);
+        }} />}
       {notice && <p role="status">{notice}</p>}
       {draft && (
         <form onSubmit={submit} aria-label={draft.id ? 'Editar usuario' : 'Nuevo usuario'}>
@@ -324,16 +360,8 @@ function Users() {
                         <button
                           disabled={busy || (user.id === profile?.id && user.status === 'ACTIVE')}
                           onClick={() => {
-                            const enabled = user.status !== 'ACTIVE';
-                            if (
-                              window.confirm(
-                                `¿${enabled ? 'Habilitar' : 'Deshabilitar'} el acceso de ${user.name || user.email}?`
-                              )
-                            )
-                              run(
-                                () => setUserEnabled(user.id, enabled),
-                                'Estado de acceso actualizado'
-                              );
+                            setError('');
+                            setPendingStatus(user);
                           }}
                         >
                           {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Habilitar'}

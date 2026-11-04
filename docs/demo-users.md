@@ -45,3 +45,11 @@ Desactivar el inicializador no elimina las cuentas. La contraseña elegida sigue
 - El perfil de producción no registra este inicializador. Si se combina dev con cualquier otro perfil y se habilita el inicializador, el arranque falla antes de crear usuarios.
 
 Estas cuentas son fixtures para una base local, no el mecanismo de alta inicial del administrador de producción. Para comprobar el CU06 completo, ingresar con el administrador demo y crear otras cuentas mediante invitación y activación por correo.
+
+## Pruebas con correo real
+
+Las cuentas demo usan direcciones reservadas `example.test`: sirven para iniciar sesión, pero no son buzones reales ni recibirán mensajes enviados por Gmail. Para probar invitaciones o un cambio de correo, usar una dirección real propia como destinatario.
+
+El entorno de desarrollo utiliza [SMTP de Gmail configurado para el CU06](issue-13-users.md#smtp-de-gmail-en-desarrollo). El inicializador sigue sin enviar correos: crea directamente las credenciales locales. Para verificar el flujo normal, usar el administrador demo para invitar otra cuenta a una dirección real o solicitar un cambio de correo LOCAL hacia una dirección propia.
+
+Si se confirma el cambio de correo de una cuenta demo, el inicializador no sigue esa cuenta por su nuevo correo. Dejar `SEED_DEMO_USERS=false` después de la carga inicial para evitar volver a crear una cuenta con la dirección demo anterior.

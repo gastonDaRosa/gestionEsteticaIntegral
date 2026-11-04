@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { activateAccount } from '../api/usersApi.js';
 
 export default function ActivateAccountPage() {
-  const [token] = useState(() => {
-    const value = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
-    window.history.replaceState(null, '', window.location.pathname);
-    return value;
-  });
+  const [token] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('token') || ''
+  );
+  useEffect(() => {
+    // Keep initialization pure: StrictMode can invoke it twice before committing.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }, []);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);

@@ -16,7 +16,7 @@ export class ApiError extends Error {
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem('authToken');
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };

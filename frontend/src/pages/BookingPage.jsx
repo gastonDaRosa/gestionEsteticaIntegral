@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { getBookingPreview, requestBooking } from '../api/bookingsApi.js';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { getBankTransferSettings, getBookingPreview, requestBooking } from '../api/bookingsApi.js';
+import BookingStatus from '../components/BookingStatus.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
@@ -8,7 +9,7 @@ import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
 
 const METHODS = [
-  { value: 'MERCADO_PAGO', label: 'Mercado Pago', pending: 'Pendiente de pago en línea' },
+  { value: 'MERCADO_PAGO', label: 'Mercado Pago', pending: 'En construcción' },
   { value: 'BANK_TRANSFER', label: 'Transferencia bancaria', pending: 'Pendiente de comprobante' },
   { value: 'CASH', label: 'Efectivo al asistir', pending: 'Pendiente de aprobación' },
 ];
@@ -43,6 +44,7 @@ function nextStep(method) {
 export default function BookingPage() {
   const [params] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, endSession } = useAuth();
   const professionalServiceId = params.get('professionalServiceId');
   const startsAt = params.get('startsAt');
@@ -52,7 +54,9 @@ export default function BookingPage() {
   const [previewError, setPreviewError] = useState('');
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewAttempt, setPreviewAttempt] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('MERCADO_PAGO');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [bankSettings, setBankSettings] = useState(null);
+  const [bankError, setBankError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState(null);
   const [submitError, setSubmitError] = useState('');
@@ -83,7 +87,22 @@ export default function BookingPage() {
     return () => controller.abort();
   }, [selected, professionalServiceId, startsAt, previewAttempt]);
 
+  useEffect(() => {
+    if (paymentMethod !== 'BANK_TRANSFER' || !isAuthenticated) return undefined;
+    const controller = new AbortController();
+    setBankSettings(null);
+    setBankError('');
+    getBankTransferSettings(controller.signal).then(setBankSettings).catch(() => {
+      if (!controller.signal.aborted) setBankError('No pudimos consultar los datos de transferencia.');
+    });
+    return () => controller.abort();
+  }, [paymentMethod, isAuthenticated]);
+
   function chooseMethod(value) {
+    if (value === 'MERCADO_PAGO') {
+      navigate('/reservar/mercado-pago' + location.search);
+      return;
+    }
     setPaymentMethod(value);
     setSubmitError('');
     requestKey.current = null;
@@ -91,7 +110,8 @@ export default function BookingPage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!preview || !isAuthenticated || submitting || booking) return;
+    if (!preview || !isAuthenticated || submitting || booking || paymentMethod === 'MERCADO_PAGO'
+        || (paymentMethod === 'BANK_TRANSFER' && !bankSettings?.configured)) return;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -106,6 +126,9 @@ export default function BookingPage() {
       } else if (error.status === 401) {
         endSession();
         setSubmitError('Tu sesión venció. Ingresá nuevamente para solicitar el turno.');
+      } else if (error.code === 'BANK_TRANSFER_UNAVAILABLE') {
+        setBankSettings(null);
+        setSubmitError('La transferencia dejó de estar disponible. Elegí otro medio de pago.');
       } else {
         setSubmitError(error.status === 409 && error.code === 'IDEMPOTENCY_KEY_REUSED'
           ? 'La solicitud cambió. Volvé a elegir el turno antes de intentarlo.'
@@ -164,6 +187,21 @@ export default function BookingPage() {
                 </label>
               ))}
             </fieldset>
+            {paymentMethod === 'BANK_TRANSFER' && <div className="booking-bank-details">
+              <h2>Datos para transferir</h2>
+              {bankError && <p role="alert">{bankError}</p>}
+              {!bankSettings && !bankError && <p>Consultando datos bancarios…</p>}
+              {bankSettings && !bankSettings.configured && <p>La estética aún no configuró los datos bancarios. Esta opción no está disponible.</p>}
+              {bankSettings?.configured && <dl>
+                <div><dt>Banco</dt><dd>{bankSettings.bankName}</dd></div>
+                <div><dt>Titular</dt><dd>{bankSettings.accountHolder}</dd></div>
+                <div><dt>Tipo de cuenta</dt><dd>{bankSettings.accountType}</dd></div>
+                <div><dt>Número de cuenta</dt><dd>{bankSettings.accountNumber}</dd></div>
+                <div><dt>Moneda</dt><dd>{bankSettings.currency}</dd></div>
+              </dl>}
+              {bankSettings?.instructions && <p>{bankSettings.instructions}</p>}
+              {bankSettings?.configured && <p>Después de solicitar el turno, podrás subir el comprobante en el detalle de la reserva.</p>}
+            </div>}
             <p className="booking-note">Enviar la solicitud retiene temporalmente el horario;
               no confirma el turno ni realiza un cobro. Verás el plazo al finalizar.</p>
             {!isAuthenticated ? (
@@ -172,7 +210,9 @@ export default function BookingPage() {
                 <Button to={signInUrl}>Ingresar para reservar</Button>
               </div>
             ) : (
-              <button className="button button--primary" type="submit" disabled={submitting}>
+              <button className="button button--primary" type="submit" disabled={submitting
+                || paymentMethod === 'MERCADO_PAGO'
+                || (paymentMethod === 'BANK_TRANSFER' && !bankSettings?.configured)}>
                 {submitting ? 'Enviando solicitud…' : 'Solicitar este turno'}
               </button>
             )}
@@ -188,6 +228,7 @@ export default function BookingPage() {
       {booking && (
         <div className="booking-success" role="status">
           <h2>Solicitud recibida</h2>
+          <BookingStatus booking={booking} />
           <p>Tu turno con {preview?.professionalName} para {preview?.serviceName} quedó
             pendiente. Todavía no está confirmado.</p>
           <dl>
@@ -198,7 +239,9 @@ export default function BookingPage() {
             <div><dt>Horario retenido hasta</dt><dd>{appointmentTime(booking.heldUntil)}</dd></div>
           </dl>
           <p>{nextStep(booking.paymentMethod)}</p>
-          <p>La gestión del pago o comprobante se completará en el paso correspondiente.</p>
+          <Link className="button button--primary" to={'/mis-turnos/' + booking.bookingId}>
+            Ver detalle de la reserva
+          </Link>
         </div>
       )}
     </section>

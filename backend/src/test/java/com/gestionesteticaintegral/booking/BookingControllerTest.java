@@ -53,6 +53,8 @@ class BookingControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean BookingRequestService bookingRequests;
     @MockitoBean BookingPreviewService previews;
+    @MockitoBean BookingQueryService queries;
+    @MockitoBean TransferProofService transferProofs;
     @MockitoBean ClientRepository clients;
     @MockitoBean JwtService jwtService;
     @MockitoBean UserRepository users;
@@ -71,7 +73,7 @@ class BookingControllerTest {
     private String body() {
         return """
                 {"professionalServiceId":"%s","startsAt":"2035-06-08T10:00:00",
-                 "paymentMethod":"MERCADO_PAGO"}
+                 "paymentMethod":"CASH"}
                 """.formatted(OFFERING_ID);
     }
 
@@ -98,8 +100,8 @@ class BookingControllerTest {
     @Test void createsPendingBookingUsingOnlyAuthenticatedClientAndServerAmounts() throws Exception {
         var result = new BookingRequestService.Result(UUID.randomUUID(), OFFERING_ID,
                 LocalDateTime.of(2035, 6, 8, 10, 0), LocalDateTime.of(2035, 6, 8, 11, 0),
-                BookingStatus.PENDING_PAYMENT, LocalDateTime.of(2035, 6, 7, 10, 0),
-                new BigDecimal("1000.00"), new BigDecimal("200.00"), PaymentMethod.MERCADO_PAGO);
+                BookingStatus.PENDING_CASH_APPROVAL, LocalDateTime.of(2035, 6, 7, 10, 0),
+                new BigDecimal("1000.00"), new BigDecimal("200.00"), PaymentMethod.CASH);
         when(bookingRequests.request(any())).thenReturn(result);
         var attackerControlled = body().trim().replaceFirst("}$",
                 ",\"clientId\":\"" + UUID.randomUUID() + "\",\"agreedPrice\":1,\"agreedDeposit\":0}");
@@ -111,7 +113,7 @@ class BookingControllerTest {
                 .andExpect(header().string(HttpHeaders.LOCATION,
                         "/api/v1/bookings/" + result.bookingId()))
                 .andExpect(jsonPath("$.bookingId").value(result.bookingId().toString()))
-                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.status").value("PENDING_CASH_APPROVAL"))
                 .andExpect(jsonPath("$.agreedPrice").value(1000.0))
                 .andExpect(jsonPath("$.agreedDeposit").value(200.0))
                 .andExpect(jsonPath("$.heldUntil").value("2035-06-07T10:00:00"));
@@ -121,7 +123,7 @@ class BookingControllerTest {
         assertThat(command.getValue().clientId()).isEqualTo(CLIENT_ID);
         assertThat(command.getValue().professionalServiceId()).isEqualTo(OFFERING_ID);
         assertThat(command.getValue().requestKey()).isEqualTo(KEY);
-        assertThat(command.getValue().paymentMethod()).isEqualTo(PaymentMethod.MERCADO_PAGO);
+        assertThat(command.getValue().paymentMethod()).isEqualTo(PaymentMethod.CASH);
     }
 
     @Test void unauthenticatedRequestReturns401() throws Exception {

@@ -16,6 +16,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -27,6 +29,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
@@ -35,6 +39,8 @@ import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import jakarta.persistence.EntityManager;
 
@@ -51,10 +57,19 @@ class BookingRequestServiceIntegrationTest {
     @Autowired EntityManager entities;
     @Autowired TransactionTemplate transactions;
     @Autowired Clock agendaClock;
+    @Autowired BankTransferSettingsService transferSettings;
+    @Autowired TransferProofService transferProofs;
+    @Autowired TransferReviewService transferReviews;
+    @Autowired BookingQueryService bookingQueries;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
             UUID treatmentId, LocalDateTime startsAt) { }
+
+    @BeforeEach void configureBankTransfer() {
+        transferSettings.update(new BankTransferSettingsService.Details(true,
+                "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
+    }
 
     @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 15, 10, 0));
@@ -66,7 +81,7 @@ class BookingRequestServiceIntegrationTest {
         var key = UUID.randomUUID();
         var body = """
                 {"professionalServiceId":"%s","startsAt":"%s",
-                 "paymentMethod":"MERCADO_PAGO"}
+                 "paymentMethod":"BANK_TRANSFER"}
                 """.formatted(fixture.offeringId(), fixture.startsAt());
         var first = mvc.perform(post("/api/v1/bookings")
                         .header("Authorization", "Bearer " + token)
@@ -83,6 +98,66 @@ class BookingRequestServiceIntegrationTest {
         assertThat(second.getResponse().getContentAsString())
                 .isEqualTo(first.getResponse().getContentAsString());
         assertThat(bookings.count()).isEqualTo(before + 1);
+    }
+
+    @Test void mercadoPagoDoesNotCreateABookingUntilItsIntegrationExists() {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 18, 10, 0));
+        long before = bookings.count();
+        assertThatThrownBy(() -> requests.request(command(fixture,
+                PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("PAYMENT_METHOD_UNAVAILABLE"));
+        assertThat(bookings.count()).isEqualTo(before);
+    }
+
+    @Test void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 20, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var otherClient = newClient();
+        var tokens = transactions.execute(status -> List.of(
+                jwt.generateToken(entities.find(Client.class, fixture.clientId()).getUser()),
+                jwt.generateToken(entities.find(Client.class, otherClient).getUser())));
+        mvc.perform(get("/api/v1/bookings/mine").header("Authorization", "Bearer " + tokens.get(0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(created.bookingId().toString()));
+        mvc.perform(get("/api/v1/bookings/" + created.bookingId())
+                        .header("Authorization", "Bearer " + tokens.get(1)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void clientCanListOwnBookingAndProofWaitsForAdministrativeValidation(@TempDir java.nio.file.Path directory) {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 19, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        assertThat(bookingQueries.mine(owner)).extracting(BookingQueryService.Details::bookingId)
+                .contains(created.bookingId());
+        var otherClient = newClient();
+        var otherOwner = transactions.execute(status -> entities.find(Client.class, otherClient).getUser().getId());
+        assertThatThrownBy(() -> bookingQueries.mineById(otherOwner, created.bookingId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).transferDetails().bankName())
+                .isEqualTo("Banco de prueba");
+        transferSettings.update(new BankTransferSettingsService.Details(true,
+                "Banco nuevo", "Estética", "Cuenta corriente", "67890", "UYU", ""));
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).transferDetails().bankName())
+                .isEqualTo("Banco de prueba");
+
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        assertThatThrownBy(() -> transferProofs.upload(otherOwner, created.bookingId(), png))
+                .isInstanceOf(ResourceNotFoundException.class);
+        var receipt = transferProofs.upload(owner, created.bookingId(), png);
+        assertThat(receipt.bookingStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
+                .isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(transferReviews.pending()).extracting(TransferReviewService.Pending::proofId)
+                .contains(receipt.proofId());
+        assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
+                .isInstanceOf(BusinessRuleException.class);
+        transferReviews.approve(receipt.proofId());
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
+                .isEqualTo(BookingStatus.CONFIRMED);
     }
     @Test void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 16, 10, 0));
@@ -103,7 +178,7 @@ class BookingRequestServiceIntegrationTest {
     @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));
         var now = LocalDateTime.now(agendaClock);
-        var result = requests.request(command(online, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var result = requests.request(command(online, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         assertThat(result.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
         assertThat(result.endsAt()).isEqualTo(online.startsAt().plusHours(1));
         assertThat(result.agreedPrice()).isEqualByComparingTo("1000.00");
@@ -138,12 +213,12 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 6, 11, 10, 0));
         long before = bookings.count();
         var key = UUID.randomUUID();
-        var command = command(fixture, PaymentMethod.MERCADO_PAGO, key);
+        var command = command(fixture, PaymentMethod.CASH, key);
         var first = requests.request(command);
         var replay = requests.request(command);
         assertThat(replay.bookingId()).isEqualTo(first.bookingId());
         assertThat(bookings.count()).isEqualTo(before + 1);
-        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.CASH, key)))
+        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, key)))
                 .isInstanceOfSatisfying(ConflictException.class,
                         error -> assertThat(error.getCode()).isEqualTo("IDEMPOTENCY_KEY_REUSED"));
         assertThat(bookings.count()).isEqualTo(before + 1);

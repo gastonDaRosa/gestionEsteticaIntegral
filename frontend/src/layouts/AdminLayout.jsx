@@ -7,6 +7,7 @@ const links = [
   ['/admin/servicios', 'Servicios'],
   ['/admin/profesionales', 'Profesionales'],
   ['/admin/agenda', 'Disponibilidad'],
+  ['/admin/transferencias', 'Transferencias'],
   ['/admin/usuarios', 'Usuarios y roles'],
 ];
 

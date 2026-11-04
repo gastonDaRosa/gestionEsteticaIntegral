@@ -110,10 +110,10 @@ class AdminProfessionalIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(""" 
                         {"professionalServiceId":"%s","startsAt":"2035-06-15T10:00:00",
-                         "paymentMethod":"MERCADO_PAGO"}
+                         "paymentMethod":"CASH"}
                         """.formatted(offeringId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.status").value("PENDING_CASH_APPROVAL"))
                 .andExpect(jsonPath("$.professionalServiceId").value(offeringId))
                 .andReturn();
         assertThat(booking.getResponse().getContentAsString()).contains("1200.00");

@@ -108,10 +108,14 @@ describe('Navegación pública', () => {
     ['/packs/sin-datos', 'Detalle de pack', 'Volver a packs', 'Packs y cuponeras'],
   ])(
     'muestra el estado sin datos de %s y permite regresar al catálogo',
-    (path, title, back, catalog) => {
+    async (path, title, back, catalog) => {
       renderApp(path);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
-      expect(screen.getByRole('heading', { name: 'Información no disponible' })).toBeTruthy();
+      if (path.startsWith('/packs')) {
+        expect(screen.getByRole('heading', { name: 'Información no disponible' })).toBeTruthy();
+      } else {
+        expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos consultar los horarios.');
+      }
       expect(screen.queryByRole('button', { name: /reservar|comprar/i })).toBeNull();
       fireEvent.click(screen.getByRole('link', { name: back }));
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(catalog);

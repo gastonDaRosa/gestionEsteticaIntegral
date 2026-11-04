@@ -52,6 +52,8 @@ app:
     minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}
     # RF09: Plazo máximo de retención para pago en línea o transferencia (12 horas)
     online-or-transfer-hold-hours: 12
+    # Desde la presentación del comprobante: tiempo para que Admin valide la transferencia.
+    transfer-validation-hold-hours: 24
     # RF09 / RF27: Plazo máximo de retención para pago en efectivo al asistir (24 horas)
     cash-approval-hold-hours: 24
     # RF18 / CU14 / CU15: Antelación mínima para cancelar o reprogramar (24 horas)

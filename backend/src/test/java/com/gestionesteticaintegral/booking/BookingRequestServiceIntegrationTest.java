@@ -61,6 +61,7 @@ class BookingRequestServiceIntegrationTest {
     @Autowired TransferProofService transferProofs;
     @Autowired TransferReviewService transferReviews;
     @Autowired BookingQueryService bookingQueries;
+    @Autowired StaffBookingService staffBookings;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
@@ -153,6 +154,18 @@ class BookingRequestServiceIntegrationTest {
                 .isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
         assertThat(transferReviews.pending()).extracting(TransferReviewService.Pending::proofId)
                 .contains(receipt.proofId());
+        var professionalUser = transactions.execute(status -> entities.find(ProfessionalService.class,
+                fixture.offeringId()).getProfessional().getUser().getId());
+        var adminUser = transactions.execute(status -> {
+            var admin = User.createAdministrativeUser("transfer-admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            entities.persist(admin);
+            entities.flush();
+            return admin.getId();
+        });
+        assertThat(staffBookings.pending(professionalUser, Role.COLLABORATOR, null)).isEmpty();
+        assertThat(staffBookings.pending(adminUser, Role.ADMIN, fixture.professionalId()))
+                .extracting(StaffBookingService.Pending::proofId).contains(receipt.proofId());
         assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
                 .isInstanceOf(BusinessRuleException.class);
         transferReviews.approve(receipt.proofId());
@@ -174,6 +187,71 @@ class BookingRequestServiceIntegrationTest {
                         .param("startsAt", fixture.startsAt().toString()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
+    }
+
+    @Test void professionalOnlySeesAndApprovesOwnPendingCashWhileAdminCanFilterEveryone() throws Exception {
+        var first = fixture(LocalDateTime.of(2035, 6, 21, 10, 0));
+        var secondOffering = anotherProfessionalFor(first);
+        var firstBooking = requests.request(command(first, PaymentMethod.CASH, UUID.randomUUID()));
+        var secondBooking = requests.request(new BookingRequestService.Command(newClient(),
+                secondOffering, first.startsAt(), PaymentMethod.CASH, UUID.randomUUID()));
+        var ids = transactions.execute(status -> {
+            var firstUserId = entities.find(Professional.class, first.professionalId()).getUser().getId();
+            var secondUserId = entities.find(ProfessionalService.class, secondOffering)
+                    .getProfessional().getUser().getId();
+            var admin = User.createAdministrativeUser("admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            entities.persist(admin);
+            entities.flush();
+            var secondProfessionalId = entities.find(ProfessionalService.class, secondOffering)
+                    .getProfessional().getId();
+            return List.of(firstUserId, secondUserId, admin.getId(), secondProfessionalId);
+        });
+        var firstToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, ids.get(0))));
+        var adminToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, ids.get(2))));
+
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(firstBooking.bookingId().toString()))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + firstToken)
+                        .param("professionalId", ids.get(3).toString()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/staff/bookings/pending")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("professionalId", first.professionalId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+        assertThat(bookings.findById(secondBooking.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+        mvc.perform(post("/api/v1/staff/bookings/" + firstBooking.bookingId() + "/approve-cash")
+                        .header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isNoContent());
+        assertThat(bookings.findById(firstBooking.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+        mvc.perform(get("/api/v1/staff/bookings").header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(firstBooking.bookingId().toString()))
+                .andExpect(jsonPath("$[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/v1/staff/bookings").header("Authorization", "Bearer " + adminToken)
+                        .param("professionalId", ids.get(3).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].bookingId").value(secondBooking.bookingId().toString()))
+                .andExpect(jsonPath("$.length()").value(1));
+        var allHistory = mvc.perform(get("/api/v1/staff/bookings")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(allHistory).contains(firstBooking.bookingId().toString(),
+                secondBooking.bookingId().toString());
     }
     @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));

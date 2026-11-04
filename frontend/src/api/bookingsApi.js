@@ -25,6 +25,22 @@ export function getMyBooking(bookingId, signal) {
   return apiRequest('/bookings/' + encodeURIComponent(bookingId), { signal });
 }
 
+export function getPendingStaffBookings(professionalId, signal) {
+  const query = professionalId ? '?professionalId=' + encodeURIComponent(professionalId) : '';
+  return apiRequest('/staff/bookings/pending' + query, { signal });
+}
+
+export function getStaffBookings(professionalId, signal) {
+  const query = professionalId ? '?professionalId=' + encodeURIComponent(professionalId) : '';
+  return apiRequest('/staff/bookings' + query, { signal });
+}
+
+export function approveCashBooking(bookingId) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-cash', {
+    method: 'POST',
+  });
+}
+
 export function getBankTransferSettings(signal) {
   return apiRequest('/bank-transfer-settings', { signal });
 }

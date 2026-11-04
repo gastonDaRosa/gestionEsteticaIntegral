@@ -1,0 +1,103 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import AdminBookingsPage from './AdminBookingsPage.jsx';
+import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { listProfessionals } from '../api/professionalsApi.js';
+import { approveCashBooking, getStaffBookings } from '../api/bookingsApi.js';
+
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
+vi.mock('../api/bookingsApi.js', () => ({
+  approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
+  approveTransfer: vi.fn(), downloadTransferProof: vi.fn(),
+}));
+
+const first = {
+  bookingId: '11111111-1111-4111-8111-111111111111', professionalId: 'a',
+  professionalName: 'Leniza', clientName: 'Cliente Uno', serviceName: 'Depilación',
+  startsAt: '2035-06-08T10:00:00', status: 'PENDING_CASH_APPROVAL',
+};
+
+afterEach(() => vi.resetAllMocks());
+
+it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
+  getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
+  approveCashBooking.mockResolvedValue();
+  render(<StaffPendingBookings />);
+  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Aprobar turno' }));
+  expect(await screen.findByText('No hay turnos para este filtro.')).toBeTruthy();
+  expect(approveCashBooking).toHaveBeenCalledWith(first.bookingId);
+  expect(getStaffBookings).toHaveBeenCalledWith(null, expect.any(AbortSignal));
+});
+
+it('el filtro inicial muestra solo turnos que el personal puede aprobar', async () => {
+  const transfer = { ...first, bookingId: '33333333-3333-4333-8333-333333333333',
+    clientName: 'Cliente Transferencia', status: 'PENDING_TRANSFER_VALIDATION', proofId: 'proof-1' };
+  const awaitingClient = { ...first, bookingId: '44444444-4444-4444-8444-444444444444',
+    clientName: 'Cliente Sin Comprobante', status: 'PENDING_PAYMENT' };
+  getStaffBookings.mockResolvedValue([first, transfer, awaitingClient]);
+  render(<StaffPendingBookings canReviewTransfers />);
+  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  expect(screen.getByText(/Cliente Transferencia/)).toBeTruthy();
+  expect(screen.queryByText(/Cliente Sin Comprobante/)).toBeNull();
+  expect(screen.getByRole('combobox', { name: 'Estado o período' }).value).toBe('ACTION_REQUIRED');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Estado o período' }), {
+    target: { value: 'ALL' },
+  });
+  expect(screen.getByText(/Cliente Sin Comprobante/)).toBeTruthy();
+});
+
+it('el colaborador no ve transferencias entre sus pendientes de aprobación', async () => {
+  getStaffBookings.mockResolvedValue([{ ...first, status: 'PENDING_TRANSFER_VALIDATION', proofId: 'proof-1' }]);
+  render(<StaffPendingBookings />);
+  expect(await screen.findByText('No hay turnos para este filtro.')).toBeTruthy();
+});
+
+it('Admin filtra los turnos por profesional', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([{ id: 'a', name: 'Leniza' }, { id: 'b', name: 'Otra profesional' }]);
+  getStaffBookings.mockResolvedValue([first]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  expect(await screen.findByRole('option', { name: 'Otra profesional' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Profesional' }), { target: { value: 'b' } });
+  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  expect(getStaffBookings).toHaveBeenCalledWith('b', expect.any(AbortSignal));
+});
+
+it('el historial permite ver turnos confirmados al elegir Todos', async () => {
+  getStaffBookings.mockResolvedValue([{ ...first, status: 'CONFIRMED' }]);
+  render(<StaffPendingBookings />);
+  expect(await screen.findByText('No hay turnos para este filtro.')).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Estado o período' }), {
+    target: { value: 'ALL' },
+  });
+  expect(screen.getByText(/Cliente Uno/)).toBeTruthy();
+  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Aprobar turno' })).toBeNull();
+});
+
+it('filtra turnos pasados usando la hora de finalización', async () => {
+  const past = { ...first, bookingId: '22222222-2222-4222-8222-222222222222',
+    clientName: 'Cliente Anterior', status: 'ATTENDED',
+    startsAt: '2020-01-01T10:00:00', endsAt: '2020-01-01T11:00:00' };
+  getStaffBookings.mockResolvedValue([first, past]);
+  render(<StaffPendingBookings />);
+  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Estado o período' }), {
+    target: { value: 'PAST' },
+  });
+  expect(screen.getByText(/Cliente Anterior/)).toBeTruthy();
+  expect(screen.queryByText(/Cliente Uno/)).toBeNull();
+});
+
+it('el colaborador abre sus turnos sin selector de otros profesionales', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockResolvedValue([first]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  expect(await screen.findByRole('heading', { name: 'Mis turnos profesionales' })).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Profesional' })).toBeNull();
+  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+});

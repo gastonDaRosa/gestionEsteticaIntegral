@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from 'react';
+import { approveCashBooking, approveTransfer, downloadTransferProof,
+  getStaffBookings } from '../api/bookingsApi.js';
+import { bookingStatusInfo } from './bookingStatusInfo.js';
+
+const FILTERS = [
+  ['ACTION_REQUIRED', 'Pendientes de aprobación'],
+  ['UPCOMING', 'Próximos'], ['PAST', 'Pasados'], ['ALL', 'Todos'],
+  ['PENDING_PAYMENT', 'Pendiente de comprobante o pago'],
+  ['PENDING_TRANSFER_VALIDATION', 'Transferencia en revisión'],
+  ['PENDING_CASH_APPROVAL', 'Efectivo pendiente de aprobación'],
+  ['CONFIRMED', 'Confirmados'], ['EXPIRED', 'Vencidos'],
+  ['CANCELLED_BY_CLIENT', 'Cancelados por el cliente'],
+  ['CANCELLED_BY_BUSINESS', 'Cancelados por la estética'],
+  ['PENDING_ATTENDANCE_CONFIRMATION', 'Atención por confirmar'],
+  ['ATTENDED', 'Atendidos'], ['NO_SHOW', 'Inasistencias'],
+];
+
+function matchesFilter(item, filter, canReviewTransfers) {
+  if (filter === 'ALL') return true;
+  if (filter === 'ACTION_REQUIRED') return item.status === 'PENDING_CASH_APPROVAL'
+    || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
+  if (filter === 'PAST') return new Date(item.endsAt || item.startsAt).getTime() < Date.now();
+  if (filter === 'UPCOMING') return new Date(item.startsAt).getTime() >= Date.now()
+    && !['EXPIRED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
+  return item.status === filter;
+}
+
+export default function StaffPendingBookings({ professionalId = null, canReviewTransfers = false }) {
+  const [bookings, setBookings] = useState(null);
+  const [filter, setFilter] = useState('ACTION_REQUIRED');
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [reviewing, setReviewing] = useState(null);
+
+  const refresh = useCallback(async (signal) => {
+    try {
+      setBookings(await getStaffBookings(professionalId, signal));
+      setError('');
+    } catch (cause) {
+      if (!signal?.aborted) setError(cause.message || 'No pudimos cargar los turnos pendientes.');
+    }
+  }, [professionalId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setBookings(null);
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
+
+  async function approve(item) {
+    setReviewing(item.bookingId);
+    setError('');
+    setMessage('');
+    try {
+      if (item.status === 'PENDING_CASH_APPROVAL') await approveCashBooking(item.bookingId);
+      else await approveTransfer(item.proofId);
+      await refresh();
+      setMessage('Turno aprobado y confirmado.');
+    } catch (cause) {
+      setError(cause.message || 'No pudimos aprobar el turno.');
+    } finally {
+      setReviewing(null);
+    }
+  }
+
+  const visible = bookings?.filter((item) => matchesFilter(item, filter, canReviewTransfers));
+  return <div className="booking-list">
+    <label className="booking-professional-filter">Estado o período
+      <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+        {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
+    {error && <p role="alert" className="booking-alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {bookings === null && !error && <p>Cargando turnos…</p>}
+    {visible?.length === 0 && <p>No hay turnos para este filtro.</p>}
+    {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
+      <div>
+        <h3>{item.clientName} · {item.serviceName}</h3>
+        <p>{item.professionalName} · {new Date(item.startsAt).toLocaleString('es-UY', {
+          dateStyle: 'long', timeStyle: 'short',
+        })}</p>
+        <p>{bookingStatusInfo(item)[0]}</p>
+        {item.heldUntil && <p>Plazo: {new Date(item.heldUntil).toLocaleString('es-UY')}</p>}
+      </div>
+      <div className="booking-pending-actions">
+        {item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers
+          && <button className="button button--secondary" type="button"
+          onClick={() => downloadTransferProof(item.proofId).catch((cause) => setError(cause.message))}>
+          Descargar comprobante
+        </button>}
+        {(item.status === 'PENDING_CASH_APPROVAL'
+          || (item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers)) &&
+          <button className="button button--primary" type="button" disabled={reviewing !== null}
+            onClick={() => approve(item)}>
+            {reviewing === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
+          </button>}
+      </div>
+    </article>)}
+  </div>;
+}

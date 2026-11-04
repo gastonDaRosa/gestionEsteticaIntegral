@@ -22,9 +22,10 @@ import MercadoPagoComingSoonPage from './pages/MercadoPagoComingSoonPage.jsx';
 import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import AdminBankTransferPage from './pages/AdminBankTransferPage.jsx';
+import AdminBookingsPage from './pages/AdminBookingsPage.jsx';
 
 export default function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const location = useLocation();
   return (
     <Routes>
@@ -33,8 +34,10 @@ export default function App() {
           index
           element={
             <SectionPage
-              title="Administración"
-              description="Gestión de servicios, disponibilidad y usuarios."
+              title={role === 'COLLABORATOR' ? 'Área profesional' : 'Administración'}
+              description={role === 'COLLABORATOR'
+                ? 'Consultá tus turnos y coordiná tus horarios.'
+                : 'Gestión de servicios, disponibilidad y usuarios.'}
             />
           }
         />
@@ -46,6 +49,7 @@ export default function App() {
         />
         <Route path="profesionales" element={<AdminProfessionalsPage />} />
         <Route path="transferencias" element={<AdminBankTransferPage />} />
+        <Route path="turnos" element={<AdminBookingsPage />} />
         <Route
           path="agenda"
           element={

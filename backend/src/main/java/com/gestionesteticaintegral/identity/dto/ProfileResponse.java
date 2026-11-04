@@ -10,10 +10,14 @@ public record ProfileResponse(
         String firstName,
         String lastName,
         String email,
-        String role) {
+        String role,
+        java.util.Set<User.Permission> permissions) {
+    public ProfileResponse(UUID id, String firstName, String lastName, String email, String role) {
+        this(id, firstName, lastName, email, role, java.util.Set.of());
+    }
 
     public static ProfileResponse from(User user, Client client) {
-        String firstName = client != null ? client.getFirstName() : null;
+        String firstName = client != null ? client.getFirstName() : user.getDisplayName();
         String lastName = client != null ? client.getLastName() : null;
 
         return new ProfileResponse(
@@ -21,6 +25,6 @@ public record ProfileResponse(
                 firstName,
                 lastName,
                 user.getEmailAccess(),
-                user.getRole().name());
+                user.getRole().name(), user.getPermissions());
     }
 }

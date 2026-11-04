@@ -30,6 +30,8 @@ describe('Navegación pública', () => {
     ['/ingresar', 'Ingresar'],
     ['/registrarse', 'Registrarse'],
     ['/reservar', 'Solicitar una reserva'],
+    ['/admin', 'Ingreso del personal'],
+    ['/admin/usuarios', 'Ingreso del personal'],
   ])('permite entrar directamente a %s sin backend', (path, title) => {
     renderApp(path);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
@@ -38,7 +40,7 @@ describe('Navegación pública', () => {
 
   it('protege el panel cuando no hay sesión', () => {
     renderApp('/admin');
-    expect(screen.getByRole('heading', { level: 1, name: 'Ingresar' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ingreso del personal' })).toBeTruthy();
   });
 
   it('muestra la navegación y el menú de cuenta para Admin', () => {
@@ -93,6 +95,16 @@ describe('Navegación pública', () => {
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
   });
 
+  it('oculta la gestión de usuarios para visitantes y permite volver al sitio público', () => {
+    renderApp('/admin');
+    expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent)
+      .toBe('Belleza, salud y cuidado en un solo lugar');
+    expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
+  });
+
   it('permite llegar a reservas desde el pie', () => {
     renderApp();
     fireEvent.click(screen.getByRole('link', { name: 'Reservas' }));
@@ -105,6 +117,14 @@ describe('Navegación pública', () => {
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al inicio' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);
+  });
+  it('redirige una ruta administrativa inexistente al acceso del personal sin sesión', () => {
+    renderApp('/admin/no-existe');
+    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Belleza, salud y cuidado en un solo lugar'
+    );
   });
   it('cierra el menú al navegar y lleva el foco al contenido de destino', () => {
     renderApp();
@@ -143,7 +163,6 @@ describe('Navegación pública', () => {
   });
 
   it.each([
-    ['/tratamientos/sin-datos', 'Detalle de tratamiento', 'Volver a tratamientos', 'Tratamientos'],
     ['/packs/sin-datos', 'Detalle de pack', 'Volver a packs', 'Packs y cuponeras'],
   ])(
     'muestra el estado sin datos de %s y permite regresar al catálogo',

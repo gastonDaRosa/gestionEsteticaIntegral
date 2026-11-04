@@ -33,6 +33,7 @@ public class ServiceManagementService {
     public ServiceResponse create(ServiceRequest request) {
         var service = new TreatmentService(request.name(), request.durationMinutes(),
                 request.currentPrice(), request.currentDeposit());
+        service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
         return ServiceResponse.from(repository.saveAndFlush(service));
     }
 
@@ -42,6 +43,7 @@ public class ServiceManagementService {
         // Actualiza solo el catálogo: no recalcula importes ni horarios de reservas.
         service.updateDetails(request.name(), request.durationMinutes(),
                 request.currentPrice(), request.currentDeposit());
+        service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
         repository.flush();
         return ServiceResponse.from(service);
     }

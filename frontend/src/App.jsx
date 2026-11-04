@@ -23,12 +23,16 @@ import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import AdminBankTransferPage from './pages/AdminBankTransferPage.jsx';
 import AdminBookingsPage from './pages/AdminBookingsPage.jsx';
+import AdminUsersPage from './pages/AdminUsersPage.jsx';
+import ActivateAccountPage from './pages/ActivateAccountPage.jsx';
+import AdminLoginPage from './pages/AdminLoginPage.jsx';
 
 export default function App() {
   const { isAuthenticated, role } = useAuth();
   const location = useLocation();
   return (
     <Routes>
+      <Route path="admin/ingresar" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminLayout />}>
         <Route
           index
@@ -59,15 +63,13 @@ export default function App() {
         <Route
           path="usuarios"
           element={
-            <SectionPage
-              title="Usuarios y roles"
-              description="La administración de permisos estará disponible próximamente."
-            />
+            <AdminUsersPage />
           }
         />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route element={<PublicLayout />}>
+        <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="reservar" element={<BookingPage />} />
         <Route path="reservar/mercado-pago" element={<MercadoPagoComingSoonPage />} />
         <Route

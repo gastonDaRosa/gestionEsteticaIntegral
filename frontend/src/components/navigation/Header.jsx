@@ -17,14 +17,16 @@ const adminLinks = [
   ['/admin/transferencias', 'Transferencias'], ['/admin/turnos', 'Turnos'],
   ['/admin/usuarios', 'Usuarios y roles'],
 ];
-const collaboratorLinks = [
-  ['/admin', 'Inicio panel'], ['/admin/turnos', 'Mis turnos'],
-  ['/admin/profesionales', 'Mis horarios'],
-];
-
 export default function Header({ area = 'public' }) {
-  const { isAuthenticated, profile, role, endSession } = useAuth();
+  const { isAuthenticated, profile, role, permissions = [], endSession } = useAuth();
   const isStaff = role === 'ADMIN' || role === 'COLLABORATOR';
+  const collaboratorLinks = [
+    ['/admin', 'Inicio panel'],
+    ...(permissions.includes('MANAGE_SERVICES') ? [['/admin/servicios', 'Servicios']] : []),
+    ...(permissions.includes('MANAGE_AGENDA') ? [['/admin/agenda', 'Disponibilidad']] : []),
+    ['/admin/turnos', 'Mis turnos'],
+    ['/admin/profesionales', 'Mis horarios'],
+  ];
   const links = area === 'admin'
     ? role === 'ADMIN' ? adminLinks : collaboratorLinks
     : isAuthenticated

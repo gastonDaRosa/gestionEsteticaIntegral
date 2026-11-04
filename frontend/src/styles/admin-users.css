@@ -1,0 +1,53 @@
+.users-page {
+  padding-block: 2rem;
+}
+
+.user-status-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  border: 1px solid #e8ddd9;
+  border-radius: 1.25rem;
+  padding: 1.75rem;
+  color: #423634;
+  background: #fffaf7;
+  box-shadow: 0 1.5rem 5rem #30202030;
+}
+.user-status-dialog::backdrop { background: #30262680; backdrop-filter: blur(3px); }
+.user-status-dialog__badge { font-size: .8rem; color: #80675e; letter-spacing: .06em; }
+.user-status-dialog h2 { margin-block: .75rem; }
+.user-status-dialog__name { font-weight: 600; overflow-wrap: anywhere; }
+.user-status-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.5rem; }
+.users-page form {
+  margin-block: 1.5rem;
+  max-width: 46rem;
+}
+.users-page label {
+  display: block;
+  margin-block: 0.75rem;
+}
+.users-page input:not([type='checkbox']),
+.users-page select,
+.users-page textarea {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  padding: 0.5rem;
+}
+.users-page button {
+  margin: 0.3rem;
+  padding: 0.5rem 0.8rem;
+}
+.users-table {
+  overflow-x: auto;
+  margin-block: 1.5rem;
+}
+.users-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.users-table th,
+.users-table td {
+  padding: 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+}

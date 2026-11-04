@@ -1,18 +1,13 @@
-.catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
-.catalog-card, .catalog-feedback, .catalog-slots {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: 1.25rem;
-}
-.catalog-card h2, .catalog-slots h2 { margin-top: 0; }
-.catalog-card .button { margin-top: 0.75rem; }
-.catalog-detail { max-width: 850px; display: grid; gap: 1.25rem; }
-.catalog-date { display: grid; gap: 0.5rem; max-width: 350px; }
-.catalog-date input, .catalog-date select { padding: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius); font: inherit; background: var(--color-surface); }
-.catalog-slots ul { list-style: none; padding: 0; margin: 0; }
-.catalog-slots li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--color-border); }
-@media (max-width: 560px) {
-  .catalog-slots li { align-items: stretch; flex-direction: column; }
-  .catalog-slots .button { justify-content: center; }
-}
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.5rem; }
+.catalog-card { border: 1px solid var(--color-border, #ddd); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; background: var(--color-surface, #fff); overflow-wrap: anywhere; }
+.catalog-card h2 { margin-top: 0; }
+.catalog-description { white-space: pre-wrap; }
+.catalog-facts { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.catalog-facts dt { font-weight: 600; }
+.catalog-facts dd { margin: .5rem 0; }
+.catalog-date { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0; }
+.catalog-date input { padding: .75rem; font: inherit; border: 1px solid #aaa; border-radius: 8px; max-width: 100%; }
+.catalog-professional { display: grid; gap: .5rem; max-width: 350px; margin: 1.5rem 0; }
+.catalog-professional select { padding: .75rem; font: inherit; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+.catalog-slots { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+@media (max-width: 540px) { .catalog-date { align-items: stretch; flex-direction: column; } .catalog-slots .button { width: 100%; } }

@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.catalog.dto.ServiceResponse;
 import com.gestionesteticaintegral.catalog.service.PublicCatalogService;
-
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -23,16 +22,15 @@ public class PublicCatalogController {
     private final PublicCatalogService catalog;
 
     @GetMapping
-    public List<ServiceResponse> services() { return catalog.services(); }
+    public List<ServiceResponse> list() { return catalog.list(); }
 
     @GetMapping("/{id}")
-    public ServiceResponse service(@PathVariable UUID id) { return catalog.service(id); }
+    public ServiceResponse detail(@PathVariable UUID id) { return catalog.detail(id); }
 
     @GetMapping("/{id}/professionals")
     public List<PublicCatalogService.ProfessionalOption> professionals(@PathVariable UUID id) {
         return catalog.professionals(id);
     }
-
     @GetMapping("/{id}/availability")
     public List<PublicCatalogService.Slot> availability(@PathVariable UUID id,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

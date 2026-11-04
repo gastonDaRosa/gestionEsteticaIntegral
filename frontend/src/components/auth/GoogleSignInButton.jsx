@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import { bookingReturnPath } from '../../auth/bookingReturnPath.js';
 import Button from '../ui/Button.jsx';
 
-export default function GoogleSignInButton({ mode = 'signin' }) {
+export default function GoogleSignInButton({ mode = 'signin', returnTo, allowRegistration = true }) {
   const { startSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,10 +24,12 @@ export default function GoogleSignInButton({ mode = 'signin' }) {
     try {
       const authResponse = await authenticateWithGoogle(credential, consentAccepted);
       startSession(authResponse, credential);
-      navigate(bookingReturnPath(location.search), { replace: true });
+      navigate(returnTo || bookingReturnPath(location.search), { replace: true });
     } catch (requestError) {
-      if (requestError.code === 'CONSENT_REQUIRED') {
+      if (requestError.code === 'CONSENT_REQUIRED' && allowRegistration) {
         setPendingCredential(credential);
+      } else if (requestError.code === 'CONSENT_REQUIRED') {
+        setError('Este acceso requiere una cuenta del personal previamente habilitada.');
       } else {
         setError(requestError.message || 'No se pudo ingresar con Google.');
       }

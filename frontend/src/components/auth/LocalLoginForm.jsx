@@ -27,7 +27,7 @@ function errorsFromApi(requestError) {
   return { form: 'No pudimos iniciar sesión. Probá de nuevo.' };
 }
 
-export default function LocalLoginForm() {
+export default function LocalLoginForm({ returnTo }) {
   const { startSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -57,7 +57,7 @@ export default function LocalLoginForm() {
       });
       // El login no trae el nombre: AuthContext lo pide a /users/me al iniciar la sesión
       startSession(authResponse, null);
-      navigate(bookingReturnPath(location.search), { replace: true });
+      navigate(returnTo || bookingReturnPath(location.search), { replace: true });
     } catch (requestError) {
       setErrors(errorsFromApi(requestError));
       setForm((current) => ({ ...current, password: '' }));

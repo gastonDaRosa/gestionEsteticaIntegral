@@ -4,13 +4,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CatalogPage from './CatalogPage.jsx';
 import CatalogDetailPage from './CatalogDetailPage.jsx';
 import BookingPage from './BookingPage.jsx';
-import { getPublicAvailability, getPublicProfessionals, getPublicService, listPublicServices } from '../api/publicCatalogApi.js';
+import { getPublicService, getPublicServices, getServiceAvailability,
+  getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview } from '../api/bookingsApi.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
-vi.mock('../api/publicCatalogApi.js', () => ({
-  getPublicAvailability: vi.fn(), getPublicProfessionals: vi.fn(),
-  getPublicService: vi.fn(), listPublicServices: vi.fn(),
+vi.mock('../api/catalogApi.js', () => ({
+  getServiceAvailability: vi.fn(), getServiceProfessionals: vi.fn(),
+  getPublicService: vi.fn(), getPublicServices: vi.fn(),
 }));
 vi.mock('../api/bookingsApi.js', () => ({ getBookingPreview: vi.fn(), requestBooking: vi.fn() }));
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
@@ -27,13 +28,13 @@ afterEach(() => vi.resetAllMocks());
 
 it('lleva desde tratamientos al horario real y al resumen de reserva del cliente', async () => {
   useAuth.mockReturnValue({ isAuthenticated: true, endSession: vi.fn() });
-  listPublicServices.mockResolvedValue([service]);
+  getPublicServices.mockResolvedValue([service]);
   getPublicService.mockResolvedValue(service);
-  getPublicProfessionals.mockResolvedValue([
+  getServiceProfessionals.mockResolvedValue([
     { professionalServiceId: otherOfferingId, name: 'Ana' },
     { professionalServiceId: offeringId, name: 'Leniza' },
   ]);
-  getPublicAvailability.mockResolvedValue([
+  getServiceAvailability.mockResolvedValue([
     { professionalServiceId: otherOfferingId, professionalName: 'Ana',
       startsAt: '2035-06-08T11:00:00', endsAt: '2035-06-08T12:00:00' },
     slot,
@@ -47,14 +48,15 @@ it('lleva desde tratamientos al horario real y al resumen de reserva del cliente
     <Route path="/reservar" element={<BookingPage />} />
   </Routes></MemoryRouter>);
 
-  fireEvent.click(await screen.findByRole('link', { name: 'Ver horarios' }));
+  fireEvent.click(await screen.findByRole('link', { name: /Ver detalle y disponibilidad/ }));
   expect(await screen.findByRole('combobox', { name: 'Profesional' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Elegir horario' })).toBeNull();
   fireEvent.change(screen.getByRole('combobox', { name: 'Profesional' }),
     { target: { value: offeringId } });
-  expect(screen.getByText('10:00')).toBeTruthy();
-  expect(screen.queryByText('11:00')).toBeNull();
-  fireEvent.click(screen.getByRole('link', { name: 'Elegir horario' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar horarios' }));
+  expect(await screen.findByRole('button', { name: '10:00 · Leniza' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '11:00 · Ana' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '10:00 · Leniza' }));
   expect(await screen.findByRole('heading', { name: 'Resumen del turno' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Solicitar este turno' })).toBeTruthy();
   expect(getBookingPreview).toHaveBeenCalledWith(offeringId, slot.startsAt, expect.anything());

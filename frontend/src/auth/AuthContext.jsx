@@ -100,31 +100,39 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     let active = true;
-    getProfile()
-      .then((nextProfile) => {
-        if (!active) return;
-        try {
-          localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
-        } catch {
-          // sin persistencia se vuelve a pedir al recargar
-        }
-        setProfile(nextProfile);
-      })
-      .catch((requestError) => {
-        if (active && requestError?.status === 401) {
-          endSession();
-        }
-        // Otros errores (red, 500): se mantiene el perfil guardado
-      });
+    function refreshProfile() {
+      getProfile()
+        .then((nextProfile) => {
+          if (!active) return;
+          try {
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
+          } catch {
+            // sin persistencia se vuelve a pedir al recargar
+          }
+          setProfile(nextProfile);
+        })
+        .catch((requestError) => {
+          if (active && requestError?.status === 401) {
+            endSession();
+          }
+          // Otros errores (red, 500): se mantiene el perfil guardado
+        });
+    }
+    refreshProfile();
+    const refreshTimer = window.setInterval(refreshProfile, 30000);
+    window.addEventListener('focus', refreshProfile);
     return () => {
       active = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener('focus', refreshProfile);
     };
   }, [token, endSession]);
 
   const value = useMemo(
     () => ({
       isAuthenticated: Boolean(token),
-      role: roleFromToken(token),
+      role: profile?.role || roleFromToken(token),
+      permissions: profile?.permissions || [],
       profile,
       startSession,
       endSession,

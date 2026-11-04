@@ -105,7 +105,7 @@ class AdminAgendaIntegrationTest {
         assertThat(configurations.count()).isZero();
     }
     @ParameterizedTest @EnumSource(value = Role.class, names = {"CUSTOMER", "COLLABORATOR"})
-    void collaboratorsMayReadButOnlyAdministratorsMayWrite(Role role) throws Exception {
+    void customerAndCollaboratorWithoutPermissionMayNotWrite(Role role) throws Exception {
         var user = role == Role.CUSTOMER ? User.registerCustomer("agenda-client@example.test", null)
                 : User.createAdministrativeUser("agenda-staff@example.test", null, role);
         users.saveAndFlush(user);
@@ -114,6 +114,15 @@ class AdminAgendaIntegrationTest {
                 .andExpect(role == Role.COLLABORATOR ? status().isOk() : status().isForbidden());
         mvc.perform(put(URL).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
                 .content(request(-1, hours()))).andExpect(status().isForbidden());
+    }
+    @Test void collaboratorWithAgendaPermissionMayUpdateCentreHours() throws Exception {
+        var collaborator = User.createAdministrativeUser("agenda-authorized@example.test", null, Role.COLLABORATOR);
+        collaborator.setPermissions(Set.of(User.Permission.MANAGE_AGENDA));
+        users.saveAndFlush(collaborator);
+        var bearer = "Bearer " + jwt.generateToken(collaborator);
+        mvc.perform(put(URL).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content(request(-1, hours()))).andExpect(status().isOk());
+        assertThat(agenda.get().definition()).isEqualTo(hours());
     }
     @Test void rejectsAnonymousInvalidTokensAndRevokedPermissions() throws Exception {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());

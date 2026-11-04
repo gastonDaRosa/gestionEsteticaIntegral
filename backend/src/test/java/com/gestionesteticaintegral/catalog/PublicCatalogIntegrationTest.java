@@ -1,37 +1,25 @@
 package com.gestionesteticaintegral.catalog;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gestionesteticaintegral.catalog.agenda.AgendaConfiguration;
-import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
-import com.gestionesteticaintegral.domain.AvailabilityMode;
-import com.gestionesteticaintegral.domain.Booking;
-import com.gestionesteticaintegral.domain.Client;
-import com.gestionesteticaintegral.domain.Professional;
-import com.gestionesteticaintegral.domain.ProfessionalService;
-import com.gestionesteticaintegral.domain.RegistrationSource;
-import com.gestionesteticaintegral.domain.Role;
-import com.gestionesteticaintegral.domain.TreatmentService;
-import com.gestionesteticaintegral.domain.User;
-
+import com.gestionesteticaintegral.catalog.agenda.*;
+import com.gestionesteticaintegral.catalog.service.PublicCatalogService;
+import com.gestionesteticaintegral.booking.BookingRequestService;
+import com.gestionesteticaintegral.domain.*;
+import com.gestionesteticaintegral.repository.BookingRepository;
 import jakarta.persistence.EntityManager;
 
 @SpringBootTest
@@ -39,65 +27,117 @@ import jakarta.persistence.EntityManager;
 @ActiveProfiles("test")
 @Transactional
 class PublicCatalogIntegrationTest {
-    private static final String URL = "/api/v1/catalog/public/services";
     @Autowired MockMvc mvc;
-    @Autowired ObjectMapper mapper;
     @Autowired EntityManager entities;
-    @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
+    @Autowired PublicCatalogService catalog;
+    @Autowired AgendaService agenda;
+    @Autowired Clock agendaClock;
+    @Autowired BookingRepository bookings;
+    @Autowired BookingRequestService requests;
+    @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder decoder;
+    TreatmentService treatment;
+    ProfessionalService offering;
+    Professional professional;
+    LocalDate date;
+    final String root = "/api/v1/catalog/public/services";
 
-    @Test void publicSlotsRespectTheProfessionalAndExistingBookings() throws Exception {
-        var date = LocalDate.of(2035, 6, 8);
-        entities.persist(new AgendaConfiguration(new AgendaDefinition(List.of(
+    @BeforeEach void setup() {
+        date = LocalDate.now(agendaClock).plusDays(10);
+        var user = User.createAdministrativeUser(UUID.randomUUID() + "@example.test", null, Role.COLLABORATOR);
+        entities.persist(user);
+        professional = new Professional(user, "Profesional CU01");
+        entities.persist(professional);
+        treatment = new TreatmentService("Servicio CU01", 60, new BigDecimal("1000"), new BigDecimal("200"));
+        treatment.updatePublicDetails("Descripción vigente", "Condiciones vigentes", 15);
+        treatment.publish();
+        entities.persist(treatment);
+        offering = new ProfessionalService(professional, treatment, AvailabilityMode.GENERAL);
+        entities.persist(offering);
+        entities.persist(new ProfessionalAvailability(professional, date.getDayOfWeek(),
+                LocalTime.of(9, 0), LocalTime.of(13, 0), date, date));
+        agenda.replace(agenda.get().version(), new AgendaDefinition(List.of(
                 new AgendaDefinition.WeeklySlot(date.getDayOfWeek().getValue(),
-                        LocalTime.of(9, 0), LocalTime.of(12, 0))), List.of(), 1)));
-        var service = new TreatmentService("Facial", 60,
-                new BigDecimal("1000.00"), new BigDecimal("200.00"));
-        service.publish();
-        entities.persist(service);
-        entities.persist(new TreatmentService("Borrador", 60,
-                new BigDecimal("100.00"), BigDecimal.ZERO));
+                        LocalTime.of(9, 0), LocalTime.of(13, 0))), List.of(), 1));
+        entities.flush();
+    }
 
-        var firstUser = User.createAdministrativeUser("first-catalog@example.test", null, Role.COLLABORATOR);
-        var secondUser = User.createAdministrativeUser("second-catalog@example.test", null, Role.COLLABORATOR);
-        entities.persist(firstUser);
-        entities.persist(secondUser);
-        var firstProfessional = new Professional(firstUser, "Ana");
-        var secondProfessional = new Professional(secondUser, "Leniza");
-        entities.persist(firstProfessional);
-        entities.persist(secondProfessional);
-        var first = new ProfessionalService(firstProfessional, service, AvailabilityMode.CENTER_HOURS);
-        var second = new ProfessionalService(secondProfessional, service, AvailabilityMode.CENTER_HOURS);
-        entities.persist(first);
-        entities.persist(second);
+    @Test void publicCatalogExcludesDraftAndInactiveAndReturnsCurrentDetails() throws Exception {
+        var draft = new TreatmentService("Borrador CU01", 30, BigDecimal.TEN, BigDecimal.ZERO);
+        entities.persist(draft);
+        var inactive = new TreatmentService("Inactivo CU01", 30, BigDecimal.TEN, BigDecimal.ZERO);
+        inactive.deactivate();
+        entities.persist(inactive);
+        entities.flush();
+        mvc.perform(get(root)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Servicio CU01')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.name == 'Borrador CU01')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.name == 'Inactivo CU01')]").isEmpty());
+        mvc.perform(get(root + "/" + treatment.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Descripción vigente"))
+                .andExpect(jsonPath("$.conditions").value("Condiciones vigentes"))
+                .andExpect(jsonPath("$.currentPrice").value(1000));
+        mvc.perform(get(root + "/" + draft.getId())).andExpect(status().isNotFound());
+        treatment.deactivate(); entities.flush();
+        mvc.perform(get(root + "/" + treatment.getId() + "/availability").param("date", date.toString()))
+                .andExpect(status().isNotFound());
+    }
 
-        var clientUser = User.registerCustomer("public-client@example.test", null);
-        entities.persist(clientUser);
-        var client = new Client(clientUser, "Cliente", "Prueba", RegistrationSource.WEB);
-        entities.persist(client);
-        entities.persist(Booking.requestWithVoucher(client, first, date.atTime(9, 0),
-                date.atTime(10, 0), service.getCurrentPrice()));
+    @Test void queryingDoesNotReserveAndOccupancyRespectsWaitInBothDirections() throws Exception {
+        long before = bookings.count();
+        mvc.perform(get(root + "/" + treatment.getId() + "/availability").param("date", date.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].startsAt").value(date + "T09:00:00"));
+        assertThat(bookings.count()).isEqualTo(before);
+        var user = User.registerCustomer(UUID.randomUUID() + "@example.test", null);
+        entities.persist(user);
+        var client = new Client(user, "Cliente", "CU01", RegistrationSource.WEB);
+        entities.persist(client); entities.flush();
+        requests.request(new BookingRequestService.Command(client.getId(), offering.getId(),
+                date.atTime(10, 0), PaymentMethod.CASH, UUID.randomUUID()));
+        var times = catalog.availability(treatment.getId(), date).stream()
+                .map(PublicCatalogService.Slot::startsAt).toList();
+        assertThat(times).doesNotContain(date.atTime(9, 0), date.atTime(10, 0), date.atTime(11, 0));
+        assertThat(times).contains(date.atTime(11, 15));
+        assertThat(agenda.isAvailable(offering.getId(), date.atTime(11, 0), date.atTime(12, 0))).isFalse();
+    }
+
+    @Test void respectsCentreBlocksAndRejectsInvalidPeriods() throws Exception {
+        agenda.replace(agenda.get().version(), new AgendaDefinition(List.of(
+                new AgendaDefinition.WeeklySlot(date.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(12, 0))),
+                List.of(new AgendaDefinition.Restriction(UUID.randomUUID(), date, date, null, null,
+                        AgendaDefinition.RestrictionType.BLOCK, Set.of())), 1));
+        assertThat(catalog.availability(treatment.getId(), date)).isEmpty();
+        mvc.perform(get(root + "/" + treatment.getId() + "/availability").param("date", date.minusYears(2).toString()))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get(root + "/" + treatment.getId() + "/availability").param("date", "invalid"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void centreHoursKeepProfessionalsIndependentAndExposeTheirOptions() throws Exception {
+        offering.changeAvailabilityMode(AvailabilityMode.CENTER_HOURS);
+        var otherUser = User.createAdministrativeUser(UUID.randomUUID() + "@example.test", null, Role.COLLABORATOR);
+        entities.persist(otherUser);
+        var otherProfessional = new Professional(otherUser, "Otro profesional");
+        entities.persist(otherProfessional);
+        var otherOffering = new ProfessionalService(otherProfessional, treatment, AvailabilityMode.CENTER_HOURS);
+        entities.persist(otherOffering);
         entities.flush();
 
-        var published = mvc.perform(get(URL)).andExpect(status().isOk()).andReturn();
-        var services = mapper.readTree(published.getResponse().getContentAsString());
-        assertThat(services.size()).isEqualTo(1);
-        assertThat(services.get(0).get("name").asText()).isEqualTo("Facial");
+        mvc.perform(get(root + "/" + treatment.getId() + "/professionals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.professionalServiceId == '" + offering.getId() + "')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.professionalServiceId == '" + otherOffering.getId() + "')]").isNotEmpty());
 
-        var professionals = mvc.perform(get(URL + "/" + service.getId() + "/professionals"))
-                .andExpect(status().isOk()).andReturn();
-        var options = mapper.readTree(professionals.getResponse().getContentAsString());
-        assertThat(options.size()).isEqualTo(2);
-        assertThat(options.toString()).contains(first.getId().toString(), second.getId().toString());
+        var customerUser = User.registerCustomer(UUID.randomUUID() + "@example.test", null);
+        entities.persist(customerUser);
+        var client = new Client(customerUser, "Cliente", "CU01", RegistrationSource.WEB);
+        entities.persist(client);
+        entities.flush();
+        requests.request(new BookingRequestService.Command(client.getId(), offering.getId(),
+                date.atTime(9, 0), PaymentMethod.CASH, UUID.randomUUID()));
 
-        var response = mvc.perform(get(URL + "/" + service.getId() + "/availability")
-                .param("date", date.toString())).andExpect(status().isOk()).andReturn();
-        var slots = mapper.readTree(response.getResponse().getContentAsString());
-        assertThat(slots.size()).isEqualTo(5);
-        var atNine = new java.util.ArrayList<String>();
-        for (var slot : slots) {
-            if ("2035-06-08T09:00:00".equals(slot.get("startsAt").asText()))
-                atNine.add(slot.get("professionalServiceId").asText());
-        }
-        assertThat(atNine).containsExactly(second.getId().toString());
+        var atNine = catalog.availability(treatment.getId(), date).stream()
+                .filter(slot -> slot.startsAt().equals(date.atTime(9, 0)))
+                .map(PublicCatalogService.Slot::professionalServiceId).toList();
+        assertThat(atNine).containsExactly(otherOffering.getId());
     }
 }

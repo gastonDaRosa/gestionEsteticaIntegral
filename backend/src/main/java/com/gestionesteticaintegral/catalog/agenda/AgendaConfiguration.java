@@ -1,8 +1,8 @@
 package com.gestionesteticaintegral.catalog.agenda;
 
 import jakarta.persistence.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** One versioned aggregate: weekly hours and exceptions are committed together. */
 @Entity

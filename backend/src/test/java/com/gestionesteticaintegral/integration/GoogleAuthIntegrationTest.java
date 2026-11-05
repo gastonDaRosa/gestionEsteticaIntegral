@@ -11,7 +11,7 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -27,7 +27,7 @@ import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 
 @SpringBootTest

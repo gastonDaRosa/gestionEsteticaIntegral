@@ -7,9 +7,9 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.node.IntNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.node.IntNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.StringNode;
 
 class FormDomainTest {
 
@@ -50,7 +50,7 @@ class FormDomainTest {
         FormSubmission first = new FormSubmission(client, version, null, user, created.plusSeconds(1));
         assertThrows(IllegalStateException.class, () -> first.submit(created.plusSeconds(2)));
         assertThrows(IllegalArgumentException.class,
-                () -> first.answer(age, TextNode.valueOf("treinta"), created.plusSeconds(2)));
+                () -> first.answer(age, StringNode.valueOf("treinta"), created.plusSeconds(2)));
         first.answer(age, IntNode.valueOf(30), created.plusSeconds(2));
         first.submit(created.plusSeconds(3));
         assertThrows(IllegalStateException.class,
@@ -85,7 +85,7 @@ class FormDomainTest {
         FormSubmission submission = new FormSubmission(
                 client, firstVersion, null, user, now.plusSeconds(2));
         assertThrows(IllegalArgumentException.class,
-                () -> submission.answer(newerField, TextNode.valueOf("Dato"),
+                () -> submission.answer(newerField, StringNode.valueOf("Dato"),
                         now.plusSeconds(3)));
     }
     @Test
@@ -104,7 +104,7 @@ class FormDomainTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new FormSubmission(client, version, null, user, now.plusSeconds(1)));
         assertThrows(IllegalArgumentException.class,
-                () -> field.validateValue(TextNode.valueOf("Tal vez")));
-        field.validateValue(TextNode.valueOf("Sí"));
+                () -> field.validateValue(StringNode.valueOf("Tal vez")));
+        field.validateValue(StringNode.valueOf("Sí"));
     }
 }

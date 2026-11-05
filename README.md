@@ -15,7 +15,7 @@ Configuración inicial de profesionales y servicios reservables: [alcance y API]
 
 ## 1. Arquitectura y Estructura del Monorepo (Enfoque Híbrido)
 
-El proyecto implementa un **backend monolítico modular** en **Java 25 + Spring Boot 3.5**, una aplicación web responsiva (**mobile-first**) en **React + Vite**, persistencia en **PostgreSQL 16** y orquestación de flujos multicanal (WhatsApp) mediante **n8n**.
+El proyecto implementa un **backend monolítico modular** en **Java 25 + Spring Boot 4.1**, una aplicación web responsiva (**mobile-first**) en **React + Vite**, persistencia en **PostgreSQL 16** y orquestación de flujos multicanal (WhatsApp) mediante **n8n**.
 
 Para combinar claridad en el modelo relacional con separación por áreas de negocio, el backend utiliza una **estructura híbrida**:
 - **`domain/` y `repository/` unificados**: todas las entidades JPA (`@Entity`) del Modelo Entidad-Relación y sus repositorios viven en un solo lugar, facilitando las relaciones entre conceptos sin dependencias circulares.
@@ -28,7 +28,7 @@ gestion-estetica-integral/
 │   ├── settings.json         # Formateo automático, ESLint y Java 25
 │   ├── launch.json           # Perfiles de depuración (Backend, Frontend y Full Stack)
 │   └── tasks.json            # Tareas rápidas de VS Code (Docker, Maven, Vite, Tests)
-├── backend/                  # API REST en Java 25 + Spring Boot 3.5 + Maven
+├── backend/                  # API REST en Java 25 + Spring Boot 4.1 + Maven
 │   ├── src/main/java/com/gestionesteticaintegral/
 │   │   ├── EsteticaApplication.java
 │   │   ├── domain/           # Capa de Dominio Unificada (Entidades JPA y Enums del MER)

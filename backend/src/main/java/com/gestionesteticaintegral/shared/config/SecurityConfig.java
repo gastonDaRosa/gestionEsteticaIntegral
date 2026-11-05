@@ -25,7 +25,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.security.JwtAuthenticationFilter;

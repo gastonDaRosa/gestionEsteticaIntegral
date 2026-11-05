@@ -1,0 +1,369 @@
+diff --git a/README.md b/README.md
+index 17c6da5..6db6759 100644
+--- a/README.md
++++ b/README.md
+@@ -15,7 +15,7 @@ Configuración inicial de profesionales y servicios reservables: [alcance y API]
+ 
+ ## 1. Arquitectura y Estructura del Monorepo (Enfoque Híbrido)
+ 
+-El proyecto implementa un **backend monolítico modular** en **Java 25 + Spring Boot 3.5**, una aplicación web responsiva (**mobile-first**) en **React + Vite**, persistencia en **PostgreSQL 16** y orquestación de flujos multicanal (WhatsApp) mediante **n8n**.
++El proyecto implementa un **backend monolítico modular** en **Java 25 + Spring Boot 4.1**, una aplicación web responsiva (**mobile-first**) en **React + Vite**, persistencia en **PostgreSQL 16** y orquestación de flujos multicanal (WhatsApp) mediante **n8n**.
+ 
+ Para combinar claridad en el modelo relacional con separación por áreas de negocio, el backend utiliza una **estructura híbrida**:
+ - **`domain/` y `repository/` unificados**: todas las entidades JPA (`@Entity`) del Modelo Entidad-Relación y sus repositorios viven en un solo lugar, facilitando las relaciones entre conceptos sin dependencias circulares.
+@@ -28,7 +28,7 @@ gestion-estetica-integral/
+ │   ├── settings.json         # Formateo automático, ESLint y Java 25
+ │   ├── launch.json           # Perfiles de depuración (Backend, Frontend y Full Stack)
+ │   └── tasks.json            # Tareas rápidas de VS Code (Docker, Maven, Vite, Tests)
+-├── backend/                  # API REST en Java 25 + Spring Boot 3.5 + Maven
++├── backend/                  # API REST en Java 25 + Spring Boot 4.1 + Maven
+ │   ├── src/main/java/com/gestionesteticaintegral/
+ │   │   ├── EsteticaApplication.java
+ │   │   ├── domain/           # Capa de Dominio Unificada (Entidades JPA y Enums del MER)
+diff --git a/backend/pom.xml b/backend/pom.xml
+index cade495..f138ed3 100644
+--- a/backend/pom.xml
++++ b/backend/pom.xml
+@@ -7,7 +7,7 @@
+     <parent>
+         <groupId>org.springframework.boot</groupId>
+         <artifactId>spring-boot-starter-parent</artifactId>
+-        <version>3.5.10</version>
++        <version>4.1.2</version>
+         <relativePath/>
+     </parent>
+ 
+@@ -32,7 +32,7 @@
+         <!-- API REST y Validación -->
+         <dependency>
+             <groupId>org.springframework.boot</groupId>
+-            <artifactId>spring-boot-starter-web</artifactId>
++            <artifactId>spring-boot-starter-webmvc</artifactId>
+         </dependency>
+         <dependency>
+             <groupId>org.springframework.boot</groupId>
+@@ -104,8 +104,18 @@
+             <scope>test</scope>
+         </dependency>
+         <dependency>
+-            <groupId>org.springframework.security</groupId>
+-            <artifactId>spring-security-test</artifactId>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-webmvc-test</artifactId>
++            <scope>test</scope>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
++            <scope>test</scope>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-security-test</artifactId>
+             <scope>test</scope>
+         </dependency>
+         <dependency>
+diff --git a/backend/src/main/java/com/gestionesteticaintegral/catalog/agenda/AgendaConfiguration.java b/backend/src/main/java/com/gestionesteticaintegral/catalog/agenda/AgendaConfiguration.java
+index aa048dd..8a1bc8b 100644
+--- a/backend/src/main/java/com/gestionesteticaintegral/catalog/agenda/AgendaConfiguration.java
++++ b/backend/src/main/java/com/gestionesteticaintegral/catalog/agenda/AgendaConfiguration.java
+@@ -1,8 +1,8 @@
+ package com.gestionesteticaintegral.catalog.agenda;
+ 
+ import jakarta.persistence.*;
+-import com.fasterxml.jackson.databind.ObjectMapper;
+-import com.fasterxml.jackson.databind.json.JsonMapper;
++import tools.jackson.databind.ObjectMapper;
++import tools.jackson.databind.json.JsonMapper;
+ 
+ /** One versioned aggregate: weekly hours and exceptions are committed together. */
+ @Entity
+diff --git a/backend/src/main/java/com/gestionesteticaintegral/domain/FormAnswer.java b/backend/src/main/java/com/gestionesteticaintegral/domain/FormAnswer.java
+index e140694..d10b4a3 100644
+--- a/backend/src/main/java/com/gestionesteticaintegral/domain/FormAnswer.java
++++ b/backend/src/main/java/com/gestionesteticaintegral/domain/FormAnswer.java
+@@ -7,7 +7,7 @@ import java.util.UUID;
+ import org.hibernate.annotations.JdbcTypeCode;
+ import org.hibernate.type.SqlTypes;
+ 
+-import com.fasterxml.jackson.databind.JsonNode;
++import tools.jackson.databind.JsonNode;
+ 
+ import jakarta.persistence.Column;
+ import jakarta.persistence.Entity;
+diff --git a/backend/src/main/java/com/gestionesteticaintegral/domain/FormField.java b/backend/src/main/java/com/gestionesteticaintegral/domain/FormField.java
+index 908a3df..4939bd3 100644
+--- a/backend/src/main/java/com/gestionesteticaintegral/domain/FormField.java
++++ b/backend/src/main/java/com/gestionesteticaintegral/domain/FormField.java
+@@ -10,7 +10,7 @@ import java.util.UUID;
+ import org.hibernate.annotations.JdbcTypeCode;
+ import org.hibernate.type.SqlTypes;
+ 
+-import com.fasterxml.jackson.databind.JsonNode;
++import tools.jackson.databind.JsonNode;
+ 
+ import jakarta.persistence.Column;
+ import jakarta.persistence.Entity;
+diff --git a/backend/src/main/java/com/gestionesteticaintegral/domain/FormSubmission.java b/backend/src/main/java/com/gestionesteticaintegral/domain/FormSubmission.java
+index 92363a3..9456cf3 100644
+--- a/backend/src/main/java/com/gestionesteticaintegral/domain/FormSubmission.java
++++ b/backend/src/main/java/com/gestionesteticaintegral/domain/FormSubmission.java
+@@ -7,7 +7,7 @@ import java.util.List;
+ import java.util.Objects;
+ import java.util.UUID;
+ 
+-import com.fasterxml.jackson.databind.JsonNode;
++import tools.jackson.databind.JsonNode;
+ 
+ import jakarta.persistence.CascadeType;
+ import jakarta.persistence.Column;
+diff --git a/backend/src/main/java/com/gestionesteticaintegral/shared/config/SecurityConfig.java b/backend/src/main/java/com/gestionesteticaintegral/shared/config/SecurityConfig.java
+index a55e860..1bc8210 100644
+--- a/backend/src/main/java/com/gestionesteticaintegral/shared/config/SecurityConfig.java
++++ b/backend/src/main/java/com/gestionesteticaintegral/shared/config/SecurityConfig.java
+@@ -25,7 +25,7 @@ import org.springframework.web.cors.CorsConfiguration;
+ import org.springframework.web.cors.CorsConfigurationSource;
+ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+ 
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import com.gestionesteticaintegral.identity.service.JwtService;
+ import com.gestionesteticaintegral.repository.UserRepository;
+ import com.gestionesteticaintegral.shared.security.JwtAuthenticationFilter;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/booking/BookingControllerTest.java b/backend/src/test/java/com/gestionesteticaintegral/booking/BookingControllerTest.java
+index 56ce077..b375180 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/booking/BookingControllerTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/booking/BookingControllerTest.java
+@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.mockito.ArgumentCaptor;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.context.annotation.Import;
+ import org.springframework.http.HttpHeaders;
+ import org.springframework.http.MediaType;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/booking/BookingRequestServiceIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/booking/BookingRequestServiceIntegrationTest.java
+index c0b2c18..c1f1bbf 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/booking/BookingRequestServiceIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/booking/BookingRequestServiceIntegrationTest.java
+@@ -20,7 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.io.TempDir;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.test.context.SpringBootTest;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.http.MediaType;
+ import org.springframework.test.web.servlet.MockMvc;
+ import org.springframework.dao.DataIntegrityViolationException;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminProfessionalIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminProfessionalIntegrationTest.java
+index c230045..3f485f5 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminProfessionalIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminProfessionalIntegrationTest.java
+@@ -18,7 +18,7 @@ import java.util.UUID;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.test.context.SpringBootTest;
+ import org.springframework.http.MediaType;
+ import org.springframework.security.oauth2.jwt.JwtDecoder;
+@@ -27,7 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.test.web.servlet.MockMvc;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
+ import com.gestionesteticaintegral.catalog.agenda.AgendaService;
+ import com.gestionesteticaintegral.domain.Client;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminServiceIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminServiceIntegrationTest.java
+index c15f133..5c425e5 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminServiceIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/catalog/AdminServiceIntegrationTest.java
+@@ -12,7 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
+ import org.junit.jupiter.params.provider.EnumSource;
+ import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.test.context.SpringBootTest;
+ import org.springframework.http.MediaType;
+ import org.springframework.security.oauth2.jwt.JwtDecoder;
+@@ -25,7 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+ import org.springframework.dao.DataIntegrityViolationException;
+ import static org.mockito.Mockito.doAnswer;
+ import static org.mockito.ArgumentMatchers.any;
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import com.gestionesteticaintegral.domain.*;
+ import com.gestionesteticaintegral.identity.service.JwtService;
+ import com.gestionesteticaintegral.repository.UserRepository;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/catalog/PublicCatalogIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/catalog/PublicCatalogIntegrationTest.java
+index 757844a..9999db5 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/catalog/PublicCatalogIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/catalog/PublicCatalogIntegrationTest.java
+@@ -9,7 +9,7 @@ import java.util.*;
+ import org.junit.jupiter.api.*;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.test.context.SpringBootTest;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.security.oauth2.jwt.JwtDecoder;
+ import org.springframework.test.context.ActiveProfiles;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/catalog/agenda/AdminAgendaIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/catalog/agenda/AdminAgendaIntegrationTest.java
+index 161764e..a305463 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/catalog/agenda/AdminAgendaIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/catalog/agenda/AdminAgendaIntegrationTest.java
+@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
+ import org.junit.jupiter.params.provider.EnumSource;
+ import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.test.context.SpringBootTest;
+ import org.springframework.dao.DataIntegrityViolationException;
+ import org.springframework.http.MediaType;
+@@ -22,7 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
+ import org.springframework.test.context.bean.override.mockito.*;
+ import org.springframework.test.web.servlet.MockMvc;
+ import org.springframework.transaction.annotation.*;
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import com.gestionesteticaintegral.domain.*;
+ import com.gestionesteticaintegral.identity.service.JwtService;
+ import com.gestionesteticaintegral.repository.*;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/domain/FormDomainTest.java b/backend/src/test/java/com/gestionesteticaintegral/domain/FormDomainTest.java
+index d694877..0c22bce 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/domain/FormDomainTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/domain/FormDomainTest.java
+@@ -7,9 +7,9 @@ import java.time.Instant;
+ 
+ import org.junit.jupiter.api.Test;
+ 
+-import com.fasterxml.jackson.databind.node.IntNode;
+-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+-import com.fasterxml.jackson.databind.node.TextNode;
++import tools.jackson.databind.node.IntNode;
++import tools.jackson.databind.node.JsonNodeFactory;
++import tools.jackson.databind.node.StringNode;
+ 
+ class FormDomainTest {
+ 
+@@ -50,7 +50,7 @@ class FormDomainTest {
+         FormSubmission first = new FormSubmission(client, version, null, user, created.plusSeconds(1));
+         assertThrows(IllegalStateException.class, () -> first.submit(created.plusSeconds(2)));
+         assertThrows(IllegalArgumentException.class,
+-                () -> first.answer(age, TextNode.valueOf("treinta"), created.plusSeconds(2)));
++                () -> first.answer(age, StringNode.valueOf("treinta"), created.plusSeconds(2)));
+         first.answer(age, IntNode.valueOf(30), created.plusSeconds(2));
+         first.submit(created.plusSeconds(3));
+         assertThrows(IllegalStateException.class,
+@@ -85,7 +85,7 @@ class FormDomainTest {
+         FormSubmission submission = new FormSubmission(
+                 client, firstVersion, null, user, now.plusSeconds(2));
+         assertThrows(IllegalArgumentException.class,
+-                () -> submission.answer(newerField, TextNode.valueOf("Dato"),
++                () -> submission.answer(newerField, StringNode.valueOf("Dato"),
+                         now.plusSeconds(3)));
+     }
+     @Test
+@@ -104,7 +104,7 @@ class FormDomainTest {
+         assertThrows(IllegalArgumentException.class,
+                 () -> new FormSubmission(client, version, null, user, now.plusSeconds(1)));
+         assertThrows(IllegalArgumentException.class,
+-                () -> field.validateValue(TextNode.valueOf("Tal vez")));
+-        field.validateValue(TextNode.valueOf("Sí"));
++                () -> field.validateValue(StringNode.valueOf("Tal vez")));
++        field.validateValue(StringNode.valueOf("Sí"));
+     }
+ }
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java
+index e34c781..6e07c53 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/AuthControllerTest.java
+@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
+ 
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.context.annotation.Import;
+ import org.springframework.http.HttpHeaders;
+ import org.springframework.http.MediaType;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/controller/ProfileControllerTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/ProfileControllerTest.java
+index 3cab272..e1dc7d4 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/identity/controller/ProfileControllerTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/controller/ProfileControllerTest.java
+@@ -13,7 +13,7 @@ import java.util.UUID;
+ 
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.context.annotation.Import;
+ import org.springframework.http.HttpHeaders;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/identity/service/AdminUsersIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/identity/service/AdminUsersIntegrationTest.java
+index ddb4369..959e52f 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/identity/service/AdminUsersIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/identity/service/AdminUsersIntegrationTest.java
+@@ -9,7 +9,7 @@ import org.junit.jupiter.api.*;
+ import org.mockito.ArgumentCaptor;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.test.context.SpringBootTest;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.test.context.ActiveProfiles;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.transaction.annotation.Transactional;
+@@ -18,7 +18,7 @@ import org.springframework.mail.javamail.JavaMailSender;
+ import org.springframework.security.oauth2.jwt.JwtDecoder;
+ import org.springframework.test.web.servlet.MockMvc;
+ import org.springframework.http.MediaType;
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import com.gestionesteticaintegral.domain.*;
+ import com.gestionesteticaintegral.identity.controller.AdminUsersController;
+ import com.gestionesteticaintegral.repository.*;
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/integration/ClientPersistenceIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/integration/ClientPersistenceIntegrationTest.java
+index c3492b5..c5e40c6 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/integration/ClientPersistenceIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/integration/ClientPersistenceIntegrationTest.java
+@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ 
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
++import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
++import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
++import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+ import org.springframework.dao.DataIntegrityViolationException;
+ import org.springframework.test.context.ActiveProfiles;
+ 
+diff --git a/backend/src/test/java/com/gestionesteticaintegral/integration/GoogleAuthIntegrationTest.java b/backend/src/test/java/com/gestionesteticaintegral/integration/GoogleAuthIntegrationTest.java
+index 78c1b93..4a19bc3 100644
+--- a/backend/src/test/java/com/gestionesteticaintegral/integration/GoogleAuthIntegrationTest.java
++++ b/backend/src/test/java/com/gestionesteticaintegral/integration/GoogleAuthIntegrationTest.java
+@@ -11,7 +11,7 @@ import java.time.Instant;
+ 
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.test.context.SpringBootTest;
+ import org.springframework.http.MediaType;
+ import org.springframework.security.oauth2.jwt.Jwt;
+@@ -27,7 +27,7 @@ import com.gestionesteticaintegral.identity.service.JwtService;
+ import com.gestionesteticaintegral.repository.AccessIdentityRepository;
+ import com.gestionesteticaintegral.repository.ClientRepository;
+ import com.gestionesteticaintegral.repository.UserRepository;
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.ObjectMapper;
+ import jakarta.persistence.EntityManager;
+ 
+ @SpringBootTest

@@ -69,7 +69,7 @@ Una solicitud inválida no altera la agenda. La API responde 401 sin sesión, 40
 
 ## Alcance pendiente
 
-El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client; el navegador solo envía oferta, inicio, medio de pago y la clave de idempotencia. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. La migración SQL de referencia para request_key y request_signature está en backend/src/main/documents/migrations/issue-15-booking-request.sql y debe incorporarse al esquema versionado cuando se complete #103.
+El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client; el navegador solo envía oferta, inicio, medio de pago y la clave de idempotencia. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. Las columnas request_key y request_signature forman parte del esquema versionado con Flyway (V1__esquema_inicial.sql, #103).
 ## Flujo web de #112
 
 CU01 deberá enlazar al horario elegido con la ruta

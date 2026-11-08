@@ -92,13 +92,9 @@ Un administrador puede quitar una asignación con `DELETE
 se desactiva sin borrar su historial; se rechaza con `409` si conserva
 reservas futuras vigentes. El mismo servicio puede asignarse nuevamente.
 
-Las bases PostgreSQL creadas antes de `CENTER_HOURS` conservan una restricción
-que solo admite los dos modos anteriores. Aplicar una vez
-[`2026-11-03-professional-service-availability-mode.sql`](2026-11-03-professional-service-availability-mode.sql)
-antes de cambiar el modo en esas bases. Al incorporar Flyway en #103, integrar
-esta corrección como migración versionada.
-La regla mensual añade una columna nullable; su SQL para bases existentes está
-en [`2026-11-03-monthly-service-availability.sql`](2026-11-03-monthly-service-availability.sql).
+La restricción que admite `CENTER_HOURS` y la columna nullable de la regla
+mensual forman parte de `V1__esquema_inicial.sql`, que Flyway aplica al arrancar
+el backend (`backend/src/main/resources/db/migration`).
 
 ## Alcance siguiente
 

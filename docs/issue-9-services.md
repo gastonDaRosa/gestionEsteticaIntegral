@@ -102,19 +102,11 @@ Las otras pantallas administrativas siguen siendo placeholders de otras issues.
 
 ### Actualizar la base de desarrollo
 
-Detener el backend. Desde PowerShell, en la raíz, aplicar el script sobre la base
-local de Docker, ajustando usuario/base si no se usan los valores predeterminados:
-
-```powershell
-Get-Content -Raw backend/src/main/documents/migrations/issue-9-service-status.sql | docker compose -f docker/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U estetica_admin -d estetica_db
-```
-
-El script es transaccional y repetible. No borra ni publica automáticamente los
-servicios anteriores: quedan DRAFT y deben revisarse y publicarse desde la UI.
-En una base nueva, Hibernate crea el campo con el mismo valor por defecto. La
-actualización de esquema de desarrollo (`ddl-auto: update`) también conoce ese
-default; el script explícito deja documentada la actualización para bases existentes.
-No se aplicó este script sobre la base del usuario durante la implementación.
+El esquema lo aplica Flyway al arrancar el backend (migración
+`V1__esquema_inicial.sql` en `backend/src/main/resources/db/migration`), que ya
+incluye el estado del servicio y su valor por defecto. Hibernate solo valida el
+esquema (`ddl-auto: validate`). Los servicios existentes no se publican
+automáticamente: quedan DRAFT y deben revisarse y publicarse desde la UI.
 
 ### Integración con #14 y #15
 

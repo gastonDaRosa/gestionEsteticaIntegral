@@ -1,10 +1,12 @@
 # Gestión Estética Integral (`gestion-estetica-integral`)
 
-Administración de servicios (CU19): [alcance, API y pruebas](docs/issue-9-services.md).
-Administración de usuarios y roles (CU06): [decisiones, configuración, API y pruebas](docs/issue-13-users.md).
-Pruebas manuales: [crear usuarios demo de distintos roles en desarrollo](docs/demo-users.md).
-Disponibilidad de agenda (CU20): [alcance, API, integración y pruebas](docs/issue-10-agenda.md).
-Configuración inicial de profesionales y servicios reservables: [alcance y API](docs/professional-service-availability.md).
+Documentación completa: [índice por tema](docs/README.md).
+
+Administración de servicios (CU19): [alcance, API y pruebas](docs/funcionalidades/issue-9-services.md).
+Administración de usuarios y roles (CU06): [decisiones, configuración, API y pruebas](docs/funcionalidades/issue-13-users.md).
+Pruebas manuales: [crear usuarios demo de distintos roles en desarrollo](docs/desarrollo/demo-users.md).
+Disponibilidad de agenda (CU20): [alcance, API, integración y pruebas](docs/funcionalidades/issue-10-agenda.md).
+Configuración inicial de profesionales y servicios reservables: [alcance y API](docs/funcionalidades/professional-service-availability.md).
 
 **Estética y Salud Leniza Acuña · Sistema de Gestión de Reservas, Pagos, Cuponeras y Fichas de Clientes**
 
@@ -21,8 +23,11 @@ Para combinar claridad en el modelo relacional con separación por áreas de neg
 - **`domain/` y `repository/` unificados**: todas las entidades JPA (`@Entity`) del Modelo Entidad-Relación y sus repositorios viven en un solo lugar, facilitando las relaciones entre conceptos sin dependencias circulares.
 - **Módulos funcionales (`identity`, `clients`, `catalog`, `bookings`, `payments`, `vouchers`, `notifications`, `reports`, `shared`)**: cada módulo agrupa los casos de uso (`controller/`, `service/` y `dto/`) correspondientes a su área del negocio.
 
+La agenda del centro y las reservas se implementan en `bookings/`; los comprobantes, su revisión y la configuración bancaria, en `payments/`. Cada módulo separa `controller/`, `service/` y `dto/`. La entidad `AgendaConfiguration` y su valor persistido `AgendaDefinition` pertenecen a `domain/`, sus repositorios a `repository/` y la configuración del reloj a `shared/config/`.
+
 ```text
 gestion-estetica-integral/
+├── docs/                     # Documentación centralizada (ver docs/README.md)
 ├── .vscode/                  # Configuración compartida de Visual Studio Code
 │   ├── extensions.json       # Las 6 extensiones esenciales para el equipo
 │   ├── settings.json         # Formateo automático, ESLint y Java 25

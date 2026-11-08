@@ -33,8 +33,8 @@ import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
-import com.gestionesteticaintegral.catalog.agenda.AgendaBookingRepository;
-import com.gestionesteticaintegral.catalog.agenda.AgendaRepository;
+import com.gestionesteticaintegral.repository.AgendaBookingRepository;
+import com.gestionesteticaintegral.repository.AgendaRepository;
 
 import lombok.RequiredArgsConstructor;
 

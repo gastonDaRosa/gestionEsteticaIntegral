@@ -11,5 +11,11 @@ public interface MercadoPagoOrdersClient {
 
     record CreatedOrder(String id, String checkoutUrl) { }
 
+    record OrderSnapshot(String id, String externalReference, String currency,
+            BigDecimal totalAmount, BigDecimal totalPaidAmount,
+            String status, String statusDetail) { }
+
     CreatedOrder create(CreateOrder command);
+
+    OrderSnapshot get(String orderId);
 }

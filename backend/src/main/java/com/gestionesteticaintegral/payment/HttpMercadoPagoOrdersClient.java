@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.payment;
 
 import java.time.Duration;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -79,5 +80,38 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
             throw new MercadoPagoCommunicationException(
                     "No fue posible iniciar el pago en Mercado Pago", exception);
         }
+    }
+
+    @Override
+    public OrderSnapshot get(String orderId) {
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
+                    "Mercado Pago no está configurado para consultar pagos");
+        }
+        if (orderId == null || !orderId.matches("[A-Za-z0-9_-]{1,150}"))
+            throw new IllegalArgumentException("Invalid Mercado Pago order ID");
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = http.get().uri("/v1/orders/{id}", orderId)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve().body(Map.class);
+            if (response == null) throw new MercadoPagoCommunicationException("Mercado Pago no devolvió la orden");
+            return new OrderSnapshot(text(response, "id"), text(response, "external_reference"),
+                    text(response, "currency"), amount(response, "total_amount"),
+                    amount(response, "total_paid_amount"), text(response, "status"),
+                    text(response, "status_detail"));
+        } catch (RestClientException | IllegalArgumentException exception) {
+            throw new MercadoPagoCommunicationException("No fue posible verificar la orden en Mercado Pago", exception);
+        }
+    }
+
+    private static String text(Map<String, Object> response, String key) {
+        Object value = response.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    private static BigDecimal amount(Map<String, Object> response, String key) {
+        String value = text(response, key);
+        return value == null ? null : new BigDecimal(value);
     }
 }

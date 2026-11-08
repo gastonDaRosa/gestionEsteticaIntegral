@@ -1,0 +1,41 @@
+package com.gestionesteticaintegral.payment;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import tools.jackson.databind.JsonNode;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/webhooks/mercado-pago")
+@RequiredArgsConstructor
+public class MercadoPagoWebhookController {
+    private final MercadoPagoWebhookSignature signatures;
+    private final MercadoPagoWebhookService webhooks;
+
+    @PostMapping("/orders")
+    public ResponseEntity<Void> receive(
+            @RequestHeader(value = "x-signature", required = false) String signature,
+            @RequestHeader(value = "x-request-id", required = false) String requestId,
+            @RequestParam(value = "data.id", required = false) String dataId,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestBody JsonNode body) {
+        if (!signatures.isConfigured()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        if (!signatures.valid(signature, requestId, dataId))
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (body == null || !"order".equals(type) || !"order".equals(body.path("type").asText())
+                || !dataId.equals(body.path("data").path("id").asText()))
+            return ResponseEntity.badRequest().build();
+        var outcome = webhooks.process(dataId);
+        return outcome == MercadoPagoWebhookService.Outcome.RETRY_LATER
+                ? ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+                : ResponseEntity.ok().build();
+    }
+}

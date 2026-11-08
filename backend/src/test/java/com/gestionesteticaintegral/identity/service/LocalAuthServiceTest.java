@@ -43,6 +43,8 @@ class LocalAuthServiceTest {
     private AuthenticationManager authenticationManager;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private LoginAttemptService loginAttemptService;
 
     @InjectMocks
     private LocalAuthService localAuthService;
@@ -88,6 +90,7 @@ class LocalAuthServiceTest {
         assertSame(expected, response);
         verify(authenticationManager).authenticate(
                 new UsernamePasswordAuthenticationToken("ana@gmail.com", "tulipan-rojo-2026"));
+        verify(loginAttemptService).reset("ana@gmail.com");
     }
 
     @Test
@@ -96,6 +99,18 @@ class LocalAuthServiceTest {
 
         assertThrows(BadCredentialsException.class, () -> localAuthService.login(loginRequest));
         verifyNoInteractions(authSessionService, userRepository);
+        verify(loginAttemptService).recordFailure("ana@gmail.com");
+        verify(loginAttemptService, never()).reset(any());
+    }
+
+    @Test
+    void blockedEmailIsRejectedWithoutCheckingPassword() {
+        when(loginAttemptService.isBlocked("ana@gmail.com")).thenReturn(true);
+
+        assertThrows(BadCredentialsException.class, () -> localAuthService.login(loginRequest));
+        verifyNoInteractions(authenticationManager, authSessionService, userRepository);
+        // Los intentos durante el bloqueo no lo extienden.
+        verify(loginAttemptService, never()).recordFailure(any());
     }
 
     @Test
@@ -104,5 +119,6 @@ class LocalAuthServiceTest {
 
         assertThrows(DisabledException.class, () -> localAuthService.login(loginRequest));
         verifyNoInteractions(authSessionService, userRepository);
+        verify(loginAttemptService, never()).recordFailure(any());
     }
 }

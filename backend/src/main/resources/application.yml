@@ -64,6 +64,10 @@ app:
     google-client-id: ${GOOGLE_CLIENT_ID}
     jwt-secret: ${JWT_SECRET:change_this_secret_in_production_minimum_256_bits_long_key_2026}
     jwt-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    # Issue #98: tras max-failures logins fallidos seguidos, el email queda bloqueado lock-duration.
+    login-attempts:
+      max-failures: ${LOGIN_MAX_FAILURES:5}
+      lock-duration: ${LOGIN_LOCK_DURATION:15m}
   business-rules:
     # Días calendario en America/Montevideo. 1: admite mañana, nunca hoy; 2: corte al iniciar el día anterior.
     minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}

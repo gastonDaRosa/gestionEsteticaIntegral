@@ -3,6 +3,7 @@ package com.gestionesteticaintegral.identity.service;
 import java.util.Locale;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class LocalAuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final LoginAttemptService loginAttemptService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -40,7 +42,17 @@ public class LocalAuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
+        if (loginAttemptService.isBlocked(email)) {
+            // Mismo 401 genérico que una contraseña incorrecta: no se revela el bloqueo.
+            throw new BadCredentialsException("Login temporarily blocked");
+        }
+        try {
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
+        } catch (BadCredentialsException e) {
+            loginAttemptService.recordFailure(email);
+            throw e;
+        }
+        loginAttemptService.reset(email);
 
         User user = userRepository.findByEmailAccess(email).orElseThrow(() -> new IllegalStateException("User not found"));
 

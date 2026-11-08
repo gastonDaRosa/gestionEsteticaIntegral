@@ -32,7 +32,8 @@ public class User {
     public enum Permission { MANAGE_SERVICES, MANAGE_AGENDA }
 
     @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
-    @jakarta.persistence.CollectionTable(name = "user_permissions", joinColumns = @jakarta.persistence.JoinColumn(name = "user_id"))
+    @jakarta.persistence.CollectionTable(name = "user_permissions", joinColumns = @jakarta.persistence.JoinColumn(name = "user_id"),
+            foreignKey = @jakarta.persistence.ForeignKey(name = "fk_user_permissions_user"))
     @Enumerated(EnumType.STRING)
     @Column(name = "permission", nullable = false)
     private java.util.Set<Permission> permissions = new java.util.HashSet<>();

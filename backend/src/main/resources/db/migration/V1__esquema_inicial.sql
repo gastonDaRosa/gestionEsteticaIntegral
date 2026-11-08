@@ -1003,11 +1003,11 @@ ALTER TABLE ONLY public.vouchers
 
 
 --
--- Name: access_identities fk833hwemhff1os4702hnthy01b; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: access_identities fk_access_identities_user; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.access_identities
-    ADD CONSTRAINT fk833hwemhff1os4702hnthy01b FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT fk_access_identities_user FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -1379,11 +1379,11 @@ ALTER TABLE ONLY public.vouchers
 
 
 --
--- Name: user_permissions fkkowxl8b2bngrxd1gafh13005u; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_permissions fk_user_permissions_user; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_permissions
-    ADD CONSTRAINT fkkowxl8b2bngrxd1gafh13005u FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT fk_user_permissions_user FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --

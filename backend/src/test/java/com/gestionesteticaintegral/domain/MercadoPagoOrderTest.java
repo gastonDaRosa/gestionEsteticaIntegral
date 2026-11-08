@@ -1,0 +1,52 @@
+package com.gestionesteticaintegral.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+class MercadoPagoOrderTest {
+    @Test
+    void retryKeepsOneCheckoutAndRejectsAnotherOrderForTheSameBooking() {
+        Booking booking = mock(Booking.class);
+        Payment payment = mock(Payment.class);
+        when(booking.getId()).thenReturn(UUID.randomUUID());
+        when(booking.getPaymentMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
+        when(payment.getBooking()).thenReturn(booking);
+        when(payment.getMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
+        when(payment.getPurpose()).thenReturn(PaymentPurpose.FULL);
+        when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
+
+        UUID key = UUID.randomUUID();
+        MercadoPagoOrder order = new MercadoPagoOrder(booking, payment, key, LocalDateTime.now());
+        order.recordCheckout("ORDTST-123", "https://www.mercadopago.com.uy/checkout/123");
+        order.recordCheckout("ORDTST-123", "https://www.mercadopago.com.uy/checkout/123");
+
+        assertThat(order.isReady()).isTrue();
+        assertThat(order.getIdempotencyKey()).isEqualTo(key);
+        assertThatThrownBy(() -> order.recordCheckout("ORDTST-456",
+                "https://www.mercadopago.com.uy/checkout/456"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void refusesAnOrderForAnotherPaymentMethod() {
+        Booking booking = mock(Booking.class);
+        Payment payment = mock(Payment.class);
+        when(booking.getId()).thenReturn(UUID.randomUUID());
+        when(booking.getPaymentMethod()).thenReturn(PaymentMethod.BANK_TRANSFER);
+        when(payment.getBooking()).thenReturn(booking);
+        when(payment.getMethod()).thenReturn(PaymentMethod.BANK_TRANSFER);
+        when(payment.getPurpose()).thenReturn(PaymentPurpose.FULL);
+        when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
+
+        assertThatThrownBy(() -> new MercadoPagoOrder(
+                booking, payment, UUID.randomUUID(), LocalDateTime.now()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

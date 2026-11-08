@@ -230,6 +230,13 @@ public class Booking {
             throw new IllegalStateException("This booking cannot expire yet");
         }
         status = BookingStatus.EXPIRED;
+        // Keep the original deadline for late-payment audit and incident follow-up.
+    }
+
+    public void rejectOnlinePayment() {
+        if (status != BookingStatus.PENDING_PAYMENT || paymentMethod != PaymentMethod.MERCADO_PAGO)
+            throw new IllegalStateException("Only a pending online booking can be rejected");
+        status = BookingStatus.PAYMENT_REJECTED;
         heldUntil = null;
     }
 
@@ -245,6 +252,7 @@ public class Booking {
         Objects.requireNonNull(when, "Cancellation time is required");
         if (status == BookingStatus.ATTENDED || status == BookingStatus.NO_SHOW
                 || status == BookingStatus.EXPIRED
+                || status == BookingStatus.PAYMENT_REJECTED
                 || status == BookingStatus.CANCELLED_BY_CLIENT
                 || status == BookingStatus.CANCELLED_BY_BUSINESS) {
             throw new IllegalStateException("A completed booking cannot be cancelled");

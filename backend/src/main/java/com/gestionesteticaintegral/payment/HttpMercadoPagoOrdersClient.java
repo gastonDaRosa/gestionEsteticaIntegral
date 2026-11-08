@@ -56,7 +56,7 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
                 "capture_mode", "automatic",
                 "total_amount", command.amount().setScale(2).toPlainString(),
                 "external_reference", command.bookingId().toString(),
-                "expiration_time", command.validity().toString(),
+                "expiration_time", Duration.ofSeconds(Math.max(1, command.validity().toSeconds())).toString(),
                 "items", List.of(Map.of(
                         "title", command.serviceName(),
                         "quantity", 1,

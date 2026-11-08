@@ -23,6 +23,10 @@ export function startMercadoPagoCheckout(bookingId) {
   });
 }
 
+export function getLatePaymentIncidents(signal) {
+  return apiRequest('/admin/payment-incidents', { signal });
+}
+
 export function getMyBookings(signal) {
   return apiRequest('/bookings/mine', { signal });
 }

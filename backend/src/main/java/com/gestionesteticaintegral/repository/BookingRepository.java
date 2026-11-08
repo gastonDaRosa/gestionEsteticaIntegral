@@ -46,4 +46,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :bookingId")
     Optional<Booking> lockById(UUID bookingId);
+
+    @Query("select b.id from Booking b where b.heldUntil <= :now "
+            + "and b.status in :statuses")
+    List<UUID> findExpiredHoldIds(java.time.LocalDateTime now, List<BookingStatus> statuses);
 }

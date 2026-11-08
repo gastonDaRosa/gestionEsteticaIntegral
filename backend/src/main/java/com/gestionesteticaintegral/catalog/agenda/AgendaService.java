@@ -96,8 +96,23 @@ public class AgendaService {
             throw new ConflictException("SLOT_UNAVAILABLE", "El profesional no está disponible en el horario seleccionado");
     }
 
+    /** Rechecks a paid booking after its hold expired. Existing schedules and conflicts still
+     * apply, but the normal advance notice must not discard a payment already collected. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean availableForLatePayment(UUID professionalServiceId, LocalDateTime start,
+            LocalDateTime end) {
+        var configuration = repository.lockConfiguration().orElse(null);
+        return configuration != null && start != null && start.isAfter(LocalDateTime.now(agendaClock))
+                && available(configuration.getDefinition(), professionalServiceId, start, end, false);
+    }
+
     private boolean available(AgendaDefinition definition, UUID professionalServiceId,
             LocalDateTime start, LocalDateTime end) {
+        return available(definition, professionalServiceId, start, end, true);
+    }
+
+    private boolean available(AgendaDefinition definition, UUID professionalServiceId,
+            LocalDateTime start, LocalDateTime end, boolean enforceAdvance) {
         if (professionalServiceId == null || start == null || end == null || !start.isBefore(end))
             return false;
         var offering = offerings.findById(professionalServiceId).orElse(null);
@@ -108,7 +123,7 @@ public class AgendaService {
             return false;
         var treatment = offering.getTreatmentService();
         if (!start.plusMinutes(treatment.getDurationMinutes()).equals(end)
-                || !AgendaRules.meetsAdvance(definition, start, agendaClock))
+                || (enforceAdvance && !AgendaRules.meetsAdvance(definition, start, agendaClock)))
             return false;
 
         boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.SPECIFIC_WINDOWS
@@ -136,8 +151,11 @@ public class AgendaService {
                         && rule.getStartTime().isBefore(end.toLocalTime())))
             return false;
         // Look back by the maximum configurable wait, then compare exact occupied intervals.
+        var now = LocalDateTime.now(agendaClock);
         return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE)
-                .stream().noneMatch(booking -> booking.getEndsAt().plusMinutes(
+                .stream().filter(booking -> booking.getHeldUntil() == null
+                        || now.isBefore(booking.getHeldUntil()))
+                .noneMatch(booking -> booking.getEndsAt().plusMinutes(
                         booking.getProfessionalService().getTreatmentService().getWaitingMinutes()).isAfter(start));
     }
 

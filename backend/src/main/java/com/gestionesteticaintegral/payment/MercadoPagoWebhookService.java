@@ -2,6 +2,7 @@ package com.gestionesteticaintegral.payment;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
@@ -9,8 +10,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.LatePaymentIncident;
+import com.gestionesteticaintegral.domain.Notification;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.catalog.agenda.AgendaService;
 import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.repository.NotificationRepository;
+import com.gestionesteticaintegral.repository.UserRepository;
+import org.springframework.data.domain.Pageable;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +32,10 @@ public class MercadoPagoWebhookService {
     private final MercadoPagoOrdersClient client;
     private final MercadoPagoOrderRepository orders;
     private final BookingRepository bookings;
+    private final AgendaService agenda;
+    private final LatePaymentIncidentRepository incidents;
+    private final NotificationRepository notifications;
+    private final UserRepository users;
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
 
@@ -46,7 +59,9 @@ public class MercadoPagoWebhookService {
                 || remote.totalAmount().compareTo(payment.getAmount()) != 0) {
             throw new IllegalStateException("Mercado Pago order does not match the local booking payment");
         }
-        if (payment.getStatus() == PaymentStatus.APPROVED && booking.getStatus() == BookingStatus.CONFIRMED)
+        if ((payment.getStatus() == PaymentStatus.APPROVED && booking.getStatus() == BookingStatus.CONFIRMED)
+                || payment.getStatus() == PaymentStatus.APPROVED_BUT_BLOCKED
+                || payment.getStatus() == PaymentStatus.REJECTED)
             return Outcome.IGNORED;
         if ("created".equals(remote.status()) || "processing".equals(remote.status())
                 || "action_required".equals(remote.status())) return Outcome.IGNORED;
@@ -55,15 +70,50 @@ public class MercadoPagoWebhookService {
                     || remote.totalPaidAmount().compareTo(payment.getAmount()) < 0)
                 throw new IllegalStateException("Mercado Pago order is not fully paid");
             var now = LocalDateTime.now(agendaClock);
-            if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
-                    || booking.getHeldUntil() == null || !now.isBefore(booking.getHeldUntil()))
-                return Outcome.RETRY_LATER; // Resolved by the late-payment increment.
+            if (booking.getStatus() == BookingStatus.PENDING_PAYMENT
+                    && booking.getHeldUntil() != null && now.isBefore(booking.getHeldUntil())) {
+                payment.approve(now, orderId);
+                booking.confirm();
+                return Outcome.APPLIED;
+            }
+            if (booking.getStatus() == BookingStatus.PENDING_PAYMENT
+                    && booking.getHeldUntil() != null && !now.isBefore(booking.getHeldUntil()))
+                booking.expire(now);
+            if (booking.getStatus() != BookingStatus.EXPIRED || booking.getHeldUntil() == null)
+                return Outcome.RETRY_LATER;
+
             payment.approve(now, orderId);
-            booking.confirm();
+            if (agenda.availableForLatePayment(booking.getProfessionalService().getId(),
+                    booking.getStartsAt(), booking.getEndsAt())) {
+                booking.confirmExpiredAfterAvailabilityCheck();
+                return Outcome.APPLIED;
+            }
+            String reason = "Pago aprobado después del vencimiento; horario no disponible";
+            payment.markApprovedButBlocked(reason);
+            if (!incidents.existsByPaymentId(payment.getId())) {
+                incidents.save(new LatePaymentIncident(payment, reason, now, booking.getHeldUntil()));
+                queueAdminNotice(booking.getId());
+            }
             return Outcome.APPLIED;
         }
-        if ("failed".equals(remote.status()) || "canceled".equals(remote.status()))
-            return Outcome.RETRY_LATER; // Rejection and slot release are handled next.
+        if ("failed".equals(remote.status()) || "canceled".equals(remote.status())) {
+            if (payment.getStatus() == PaymentStatus.PENDING) {
+                payment.reject("Mercado Pago informó " + remote.status());
+                if (booking.getStatus() == BookingStatus.PENDING_PAYMENT)
+                    booking.rejectOnlinePayment();
+                return Outcome.APPLIED;
+            }
+            return Outcome.IGNORED;
+        }
         return Outcome.IGNORED;
+    }
+
+    private void queueAdminNotice(UUID bookingId) {
+        var booking = bookings.findById(bookingId).orElseThrow();
+        for (var admin : users.findByRole(Role.ADMIN, Pageable.unpaged()).getContent()) {
+            if (admin.getPhone() != null && !admin.getPhone().isBlank())
+                notifications.save(Notification.forUser(admin, "LATE_APPROVED_PAYMENT",
+                        admin.getPhone(), booking, java.time.Instant.now(agendaClock)));
+        }
     }
 }

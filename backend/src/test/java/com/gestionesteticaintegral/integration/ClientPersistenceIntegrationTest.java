@@ -18,7 +18,7 @@ import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.support.fixtures.DomainFixtures;
 
-// Usa H2 del perfil test y revierte los datos al finalizar cada prueba.
+// Usa PostgreSQL vía Testcontainers y revierte los datos al finalizar cada prueba.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")

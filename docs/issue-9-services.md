@@ -124,10 +124,11 @@ Desde `backend`, con Maven 3.9+ y JDK 25 (`mvn -version`):
 mvn test
 ```
 
-Las pruebas activan el perfil `test`, usan H2 en memoria y revierten los datos al
-terminar cada escenario. `AdminServiceIntegrationTest` simula únicamente el
-decoder de Google; la API, JWT propio, filtros, permisos y repositorios son reales.
-No requiere PostgreSQL ni cuentas de Google. Casos cubiertos:
+Las pruebas activan el perfil `test`, importan `TestcontainersConfiguration` y
+levantan PostgreSQL 16 real con Testcontainers. Revierten los datos al terminar
+cada escenario. `AdminServiceIntegrationTest` simula únicamente el decoder de
+Google; la API, JWT propio, filtros, permisos y repositorios son reales. No
+requiere cuentas de Google. Casos cubiertos:
 
 - Alta, consulta y edición, recargando desde la base para comprobar persistencia.
 - Listado vacío, orden alfabético y nombres repetidos.

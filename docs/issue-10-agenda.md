@@ -104,15 +104,9 @@ y la liberación siguen siendo incrementos separados.
 ## Ejecución local y actualización de la base
 
 No se agregaron dependencias ni se requieren nuevas credenciales. Usar JDK 25,
-PostgreSQL y las variables de autenticación ya configuradas. En desarrollo,
-reiniciar el backend crea la nueva tabla mediante `ddl-auto: update`.
-Para actualización explícita, con PostgreSQL levantado y backend detenido:
-
-```powershell
-Get-Content -Raw backend/src/main/documents/migrations/issue-10-agenda.sql | docker compose -f docker/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U estetica_admin -d estetica_db
-```
-
-No se modifica automáticamente la base del usuario desde esta implementación.
+PostgreSQL y las variables de autenticación ya configuradas. La tabla
+`agenda_configuration` la crea Flyway al arrancar el backend, como parte de
+`V1__esquema_inicial.sql` (`backend/src/main/resources/db/migration`).
 La tabla arranca sin configuración: no se inventan horarios y no hay disponibilidad
 hasta que el administrador los guarde. No existe carga inicial de usuarios ADMIN.
 `MINIMUM_BOOKING_ADVANCE_DAYS` configura el valor inicial de la antelación antes del

@@ -23,7 +23,5 @@ La base no incorpora una tabla de configuración por profesional ni convierte
 sus horarios anteriores en horarios del centro automáticamente. Sin franjas
 configuradas no se ofrece disponibilidad.
 
-El script `migrations/issue-10-agenda.sql` es repetible, no borra datos y crea la
-tabla sin inventar horarios. En desarrollo, `ddl-auto: update` también crea la
-tabla al arrancar el backend. El archivo documenta una actualización explícita
-para los entornos que no usan esa opción.
+La tabla se crea vacía, sin inventar horarios, como parte de la migración
+Flyway `V1__esquema_inicial.sql` (`backend/src/main/resources/db/migration`).

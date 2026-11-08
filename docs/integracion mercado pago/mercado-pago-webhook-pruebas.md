@@ -1,0 +1,72 @@
+# Mercado Pago: preparación del webhook de pruebas
+
+Esta guía indica cómo probar la primera integración de reservas: Checkout Pro vía Orders API, React y Spring Boot, cobrando el precio completo. Las compras de cuponeras quedan fuera de alcance. El endpoint y las pruebas locales ya están implementados; **la entrega del webhook desde Mercado Pago aún requiere la configuración privada y una URL HTTPS pública**.
+
+## Antes de entrar al panel
+
+1. En la aplicación nueva (número `2564191559710641`) confirmar **Checkout Pro** y «API integrada: Orders».
+2. Guardar el **Access Token de Prueba de esa aplicación** en `MP_ACCESS_TOKEN` del `.env` local. No usar el token de la aplicación anterior. No copiar tokens a `.env.example`, Git, issues, capturas ni documentación.
+3. Iniciar el backend con la configuración **Backend: Spring Boot API** o **Full Stack** de `.vscode/launch.json`: esas configuraciones sí cargan `.env` mediante `envFile`. El comando Maven de `.vscode/tasks.json` no carga `.env` automáticamente; si se usa una terminal, exportar antes las variables en la sesión privada.
+4. Obtener una URL HTTPS pública de prueba. La opción más simple es dirigir **un túnel temporal al frontend local en el puerto 5173**: Vite ya reenvía `/api` al backend en `localhost:8080`. Comprobar desde esa URL pública que se abre React y que `/api/v1/webhooks/mercado-pago/orders` llega a Spring Boot. Como alternativa, usar URL pública para el frontend y otra para el backend.
+5. Configurar `MP_RETURN_BASE_URL=https://<host-publico-del-frontend>` y reiniciar Spring Boot antes de crear la order. Las URLs de retorno se construyen desde esa variable y se envían en `config.online`; deben llevar al frontend que usa el comprador, no al backend. El webhook se configura aparte en el panel y debe llevar al backend. No usar `localhost` en los retornos de la compra de prueba externa.
+
+### Obtener la URL HTTPS en Windows
+
+1. Instalar `cloudflared` desde las [descargas oficiales de Cloudflare](https://developers.cloudflare.com/tunnel/downloads/) para Windows. No hace falta una cuenta ni un dominio para un túnel temporal.
+2. Con PostgreSQL, Spring Boot y Vite en ejecución, abrir **otra terminal** y ejecutar `cloudflared tunnel --url http://localhost:5173`. Si se descargó el ejecutable sin instalarlo en `PATH`, usar su ruta completa, por ejemplo `& 'C:\ruta\cloudflared.exe' tunnel --url http://localhost:5173` en PowerShell.
+3. Copiar la URL `https://<subdominio>.trycloudflare.com` que imprime Cloudflare. Abrirla en el navegador y comprobar que carga la aplicación. Con la misma URL, probar una ruta `/api/v1/...` que ya funcione localmente; Vite debe reenviarla a Spring Boot. Si el túnel muestra un error de host no permitido, ajustar el servidor Vite antes de continuar.
+4. Poner **esa URL sin barra final** en `MP_RETURN_BASE_URL` del `.env`, reiniciar Spring Boot y registrar en Mercado Pago el webhook `https://<subdominio>.trycloudflare.com/api/v1/webhooks/mercado-pago/orders`.
+5. Mantener abiertas las tres aplicaciones y el proceso `cloudflared` durante la compra de prueba. Al cerrar `cloudflared`, la URL deja de funcionar. Si se inicia otro túnel, actualizar **ambos** `MP_RETURN_BASE_URL` y la URL del webhook en el panel, y crear una orden nueva.
+
+El túnel es público para quien conozca la URL, por lo que se usa solo durante la prueba. No activar `--allowed-mail`: Mercado Pago no puede completar un inicio de sesión interactivo al entregar el webhook. [Cloudflare documenta el comando y su carácter temporal](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## Configurar en Mercado Pago Developers
+
+1. Entrar a **Integraciones** y seleccionar la aplicación nueva.
+2. Abrir **Configuración de webhooks**.
+3. Seleccionar el entorno **Prueba**.
+4. Registrar exactamente `https://<host-publico-con-ruta-al-backend>/api/v1/webhooks/mercado-pago/orders`. Si se usa el túnel único al puerto 5173, `<host-publico-con-ruta-al-backend>` es el mismo host de `MP_RETURN_BASE_URL` y Vite reenvía `/api`. Si hay dos URLs, usar la del backend.
+5. Seleccionar el evento **Order (Mercado Pago)** y guardar.
+6. Copiar la **firma secreta** generada al `.env` local como `MP_WEBHOOK_SECRET`. Reemplazar cualquier valor anterior; nunca incluirla en el frontend o en archivos versionados.
+7. Reiniciar el backend después de cargar el secreto; el proceso solo lee la variable al arrancar. Si el panel permite simular una notificación, usar una orden de prueba real y revisar la entrega en **Inicio > Webhooks**. La respuesta correcta es `200`; `401` indica firma inválida, `400` evento no coincidente, y `503` configuración o vinculación aún no disponible.
+
+## Recorrido de prueba de extremo a extremo
+
+1. Levantar PostgreSQL, backend y frontend. Confirmar que Flyway aplicó `V2__mercado_pago_orders.sql` y `V3__booking_payment_rejected.sql`.
+2. Ingresar como cliente, elegir un servicio, profesional y horario libre, y seleccionar **Mercado Pago**. Debe crearse una sola reserva `PENDING_PAYMENT` y un pago `PENDING` por el precio completo.
+3. Pulsar **Pagar con Mercado Pago**. La aplicación obtiene una order mediante `POST /v1/orders` y redirige a su `checkout_url`. Repetir el inicio de pago sobre la misma reserva debe reutilizar el ID de order.
+4. Completar un pago de prueba con las [tarjetas de prueba oficiales](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), en una ventana de incógnito y sin una sesión real de comprador. Verificar los casos aprobado (`APRO`), rechazado (`OTHE`) y pendiente (`CONT`) según esa guía.
+5. Al volver al sitio, revisar que el retorno por sí solo **no confirma** la reserva. Comprobar en el panel de webhooks que llegó el evento `order`, y en «Mis turnos» y el detalle que el estado cambió únicamente después de que el backend consultó la order mediante `GET /v1/orders/{id}`.
+6. Reenviar la misma notificación y verificar que no se duplica el pago ni cambia dos veces el estado. Para un pago aprobado después de vencer el plazo, verificar los dos resultados: confirmar si el horario sigue libre; si está ocupado, mantener la reserva vencida, marcar el pago `APPROVED_BUT_BLOCKED` y mostrar una incidencia a Admin.
+
+Las pruebas automatizadas locales usan un servidor HTTP sintético y no sustituyen la compra de Prueba ni la entrega real del webhook. Al 8/11/2026 esa compra todavía no se ejecutó porque faltan la configuración privada y la URL HTTPS.
+
+## Qué verificaremos en la aplicación
+
+- El backend valida `x-signature` y `x-request-id` con la firma secreta y consulta la orden en Mercado Pago antes de actualizar el pago y la reserva.
+- Una notificación repetida no crea un segundo pago ni confirma dos veces la reserva.
+- El navegador puede volver a las páginas de éxito, pendiente o error, pero ese retorno no confirma por sí solo la reserva.
+- Si el pago se aprueba después del vencimiento de la retención, se confirma la reserva solo si el horario sigue libre; de otro modo se registra la incidencia y se avisa a administración.
+- El webhook responde con un código de recepción adecuado y se comprueba su resultado en el panel de Mercado Pago.
+
+## Datos que deberá tener a mano quien configure el panel
+
+| Dato | Dónde se obtiene o configura |
+| --- | --- |
+| Aplicación Checkout Pro + Orders | Detalles de la aplicación nueva |
+| Access Token de Prueba | Credenciales > Prueba; solo en el backend local |
+| URL pública HTTPS | Se prepara al implementar el endpoint o el túnel |
+| Evento Order (Mercado Pago) | Configuración de webhooks > Prueba |
+| Firma secreta del webhook | Se genera al guardar el webhook; `MP_WEBHOOK_SECRET` local |
+| URLs de retorno | Se envían al crear cada order en `config.online` |
+
+La Public Key de la captura no se necesita para el flujo inicial de Checkout Pro redirigido. No hace falta proporcionar credenciales de producción para estas pruebas.
+
+**Seguridad:** la captura compartida muestra la contraseña y el código de una cuenta de prueba. No usar esos datos en documentación o repositorio; regenerar la contraseña de esa cuenta si se va a utilizar. El Access Token de la aplicación anterior también quedó visible en una captura: usar únicamente el token nuevo y mantenerlo oculto.
+
+## Referencias oficiales
+
+- [Crear order y obtener checkout_url](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/create-order)
+- [Configurar URLs de retorno para Orders](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls)
+- [Configurar notificaciones de Checkout Pro vía Orders](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/notifications)
+- [Credenciales de prueba](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/resources/credentials)

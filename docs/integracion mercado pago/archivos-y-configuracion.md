@@ -1,0 +1,35 @@
+# Checkout Pro vía Orders: archivos y configuración
+
+Alcance de esta primera integración: pago del **precio completo de una reserva**, con la aplicación Mercado Pago Checkout Pro / Orders. No hay cobro de cuponeras ni uso de Public Key o SDK de tarjeta en React.
+
+## Configuración privada
+
+| Valor | Archivo o lugar | Uso |
+| --- | --- | --- |
+| `MP_ACCESS_TOKEN` | `.env` local en la raíz; llega al backend por `.vscode/launch.json` (`envFile`) | Access Token del entorno **Prueba** de la aplicación nueva. Solo servidor. |
+| `MP_WEBHOOK_SECRET` | `.env` local | Firma secreta que entrega la configuración de webhooks del entorno Prueba. Solo servidor. |
+| `MP_RETURN_BASE_URL` | `.env` local | URL HTTPS pública del **frontend** durante la prueba. Forma las rutas `/reservas/{id}/pago/retorno/{resultado}`. |
+| `MP_API_BASE_URL` | `.env` local o valor predeterminado de `application.yml` | Mantener `https://api.mercadopago.com`; solo cambiar para una prueba HTTP controlada. |
+| URL de webhook | Panel Mercado Pago > aplicación nueva > Configuración de webhooks > Prueba | `https://<host-publico>/api/v1/webhooks/mercado-pago/orders`, evento **Order (Mercado Pago)**; no es una variable del backend. |
+
+`.env.example` contiene únicamente nombres y valores de ejemplo. `.env` no se versiona. Si se inicia Spring Boot directamente desde PowerShell o la tarea Maven de VS Code, las variables del `.env` **no se cargan automáticamente**; exportarlas antes o usar la configuración de lanzamiento Java con `envFile`. No registrar tokens, secretos ni respuestas HTTP con credenciales en logs o capturas.
+
+## Archivos de implementación
+
+| Archivo o grupo | Qué hace y qué se configura |
+| --- | --- |
+| `backend/src/main/resources/application.yml`, `.env.example` | Declaran las cuatro variables `MP_*`. Los secretos reales se suministran fuera de Git. |
+| `backend/src/main/resources/db/migration/V2__mercado_pago_orders.sql` | Crea la vinculación única entre reserva, pago, clave idempotente y order remota. |
+| `backend/src/main/resources/db/migration/V3__booking_payment_rejected.sql` | Permite `PAYMENT_REJECTED` en la restricción de estado de reserva. |
+| `backend/src/main/java/com/gestionesteticaintegral/domain/MercadoPagoOrder.java`, `repository/MercadoPagoOrderRepository.java` | Persisten el intento de order y evitan duplicar la order local para una reserva. |
+| `backend/src/main/java/com/gestionesteticaintegral/payment/MercadoPagoOrdersClient.java`, `HttpMercadoPagoOrdersClient.java` | Contrato y cliente HTTP de `POST /v1/orders` y `GET /v1/orders/{id}`. El importe se toma del precio histórico en la reserva. |
+| `backend/src/main/java/com/gestionesteticaintegral/payment/MercadoPagoCheckoutService.java`, `MercadoPagoCheckoutController.java` | Crean o reutilizan la order y entregan `checkout_url` al cliente autenticado. |
+| `backend/src/main/java/com/gestionesteticaintegral/payment/MercadoPagoWebhookSignature.java`, `MercadoPagoWebhookController.java`, `MercadoPagoWebhookService.java` | Validan firma y evento, consultan la order remota y actualizan pago y reserva dentro de una transacción. El retorno del navegador no confirma el pago. |
+| `backend/src/main/java/com/gestionesteticaintegral/booking/BookingHoldExpiryService.java`, `catalog/agenda/AgendaService.java` | Vencen retenciones y revalidan el horario si un pago llega tarde. |
+| `backend/src/main/java/com/gestionesteticaintegral/payment/LatePaymentIncidentController.java`, `repository/LatePaymentIncidentRepository.java`, `repository/NotificationRepository.java` | Registran el pago aprobado sin horario y lo muestran al administrador; también dejan una notificación en la base. **El envío por WhatsApp aún requiere un despachador n8n y no forma parte de esta integración.** |
+| `backend/src/main/java/com/gestionesteticaintegral/booking/BookingQueryService.java`, `domain/Booking.java`, `domain/BookingStatus.java`, `repository/BookingRepository.java`, `repository/PaymentRepository.java` | Exponen estado de pago y reserva, vencimiento y motivos en detalle e historial. |
+| `frontend/src/pages/BookingPage.jsx`, `api/bookingsApi.js`, `api/mercadoPagoRedirect.js` | Inician la solicitud, piden la order y redirigen solo a un host HTTPS de Mercado Pago. |
+| `frontend/src/pages/MercadoPagoReturnPage.jsx`, `BookingDetailsPage.jsx`, `components/bookingStatusInfo.js` | Muestran el estado real leído desde el backend, aun si el navegador volvió por la ruta «aprobado». |
+| `frontend/src/pages/AdminBookingsPage.jsx`, `components/StaffPendingBookings.jsx` | Muestran pagos tardíos por resolver y el estado de pagos rechazados. |
+
+También se ajustaron `BookingRequestService.java`, `GlobalExceptionHandler.java` y `frontend/src/App.jsx` para admitir el medio, manejar errores y registrar la ruta de retorno. Los tests de `backend/src/test` y `frontend/src` cubren creación, firma, notificación, vencimiento, estados y retorno. La prueba con credenciales reales de **Prueba** se describe en [mercado-pago-webhook-pruebas.md](mercado-pago-webhook-pruebas.md).

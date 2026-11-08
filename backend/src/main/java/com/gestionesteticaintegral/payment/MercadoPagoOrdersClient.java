@@ -1,0 +1,15 @@
+package com.gestionesteticaintegral.payment;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.UUID;
+
+/** Boundary to Mercado Pago's Checkout Pro Orders API. */
+public interface MercadoPagoOrdersClient {
+    record CreateOrder(UUID bookingId, UUID idempotencyKey, String serviceName,
+            BigDecimal amount, Duration validity) { }
+
+    record CreatedOrder(String id, String checkoutUrl) { }
+
+    CreatedOrder create(CreateOrder command);
+}

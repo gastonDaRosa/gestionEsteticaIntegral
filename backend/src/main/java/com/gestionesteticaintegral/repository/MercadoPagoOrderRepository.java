@@ -19,4 +19,8 @@ public interface MercadoPagoOrderRepository extends JpaRepository<MercadoPagoOrd
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from MercadoPagoOrder o where o.externalOrderId = :externalOrderId")
     Optional<MercadoPagoOrder> lockByExternalOrderId(String externalOrderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from MercadoPagoOrder o where o.id = :id")
+    Optional<MercadoPagoOrder> lockById(UUID id);
 }

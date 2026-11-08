@@ -64,9 +64,6 @@ public class BookingRequestService {
                 || command.requestKey() == null) {
             throw new BusinessRuleException("INVALID_BOOKING_REQUEST", "Faltan datos para solicitar la reserva");
         }
-        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO)
-            throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE",
-                    "Mercado Pago todavía no está disponible para solicitar reservas");
         var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
                 ? transferSettings.configuredEntity() : null;
 
@@ -90,6 +87,11 @@ public class BookingRequestService {
         var offering = offerings.findById(command.professionalServiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Tratamiento y profesional no disponibles"));
         var treatment = offering.getTreatmentService();
+        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO
+                && treatment.getCurrentPrice().signum() <= 0) {
+            throw new BusinessRuleException("INVALID_ONLINE_AMOUNT",
+                    "El tratamiento debe tener un precio positivo para pagar con Mercado Pago");
+        }
         var endsAt = command.startsAt().plusMinutes(treatment.getDurationMinutes());
 
         // This pessimistic lock is held until the booking insert commits or rolls back.

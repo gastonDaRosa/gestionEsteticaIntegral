@@ -37,6 +37,11 @@ import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
 import com.gestionesteticaintegral.catalog.agenda.AgendaService;
 import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.PaymentRepository;
+import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
+import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
@@ -61,7 +66,11 @@ class BookingRequestServiceIntegrationTest {
     @Autowired TransferProofService transferProofs;
     @Autowired TransferReviewService transferReviews;
     @Autowired BookingQueryService bookingQueries;
+    @Autowired MercadoPagoCheckoutService mercadoPagoCheckouts;
+    @Autowired MercadoPagoOrderRepository mercadoPagoOrders;
+    @Autowired PaymentRepository payments;
     @Autowired StaffBookingService staffBookings;
+    @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
@@ -101,14 +110,56 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.count()).isEqualTo(before + 1);
     }
 
-    @Test void mercadoPagoDoesNotCreateABookingUntilItsIntegrationExists() {
+    @Test void mercadoPagoUsesAgreedFullPriceAndReusesTheSameRemoteOrder() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 18, 10, 0));
         long before = bookings.count();
-        assertThatThrownBy(() -> requests.request(command(fixture,
-                PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
-                .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("PAYMENT_METHOD_UNAVAILABLE"));
-        assertThat(bookings.count()).isEqualTo(before);
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        assertThat(created.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(bookings.count()).isEqualTo(before + 1);
+        UUID owner = transactions.execute(status ->
+                entities.find(Client.class, fixture.clientId()).getUser().getId());
+        when(mercadoPagoClient.create(any())).thenReturn(
+                new MercadoPagoOrdersClient.CreatedOrder(
+                        "ORDTST-" + created.bookingId(),
+                        "https://www.mercadopago.com.uy/checkout/test"));
+
+        var checkout = mercadoPagoCheckouts.start(owner, created.bookingId());
+        var retry = mercadoPagoCheckouts.start(owner, created.bookingId());
+
+        assertThat(retry).isEqualTo(checkout);
+        assertThat(checkout.amount()).isEqualByComparingTo(new BigDecimal("1000.00"));
+        assertThat(payments.existsByBookingId(created.bookingId())).isTrue();
+        assertThat(mercadoPagoOrders.findByBookingId(created.bookingId())).isPresent();
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.PENDING_PAYMENT);
+        verify(mercadoPagoClient, times(1)).create(argThat(order ->
+                order.amount().compareTo(new BigDecimal("1000.00")) == 0
+                        && order.bookingId().equals(created.bookingId())));
+    }
+
+    @Test void failedRemoteCreationCanRetryWithoutAnotherLocalPayment() {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 23, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        UUID owner = transactions.execute(status ->
+                entities.find(Client.class, fixture.clientId()).getUser().getId());
+        when(mercadoPagoClient.create(any()))
+                .thenThrow(new MercadoPagoCommunicationException("Falla temporal"))
+                .thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                        "ORDTST-" + created.bookingId(),
+                        "https://www.mercadopago.com.uy/checkout/retry"));
+
+        assertThatThrownBy(() -> mercadoPagoCheckouts.start(owner, created.bookingId()))
+                .isInstanceOf(MercadoPagoCommunicationException.class);
+        UUID firstKey = mercadoPagoOrders.findByBookingId(created.bookingId())
+                .orElseThrow().getIdempotencyKey();
+        var retry = mercadoPagoCheckouts.start(owner, created.bookingId());
+
+        assertThat(retry.orderId()).isEqualTo("ORDTST-" + created.bookingId());
+        assertThat(mercadoPagoOrders.findByBookingId(created.bookingId())
+                .orElseThrow().getIdempotencyKey()).isEqualTo(firstKey);
+        verify(mercadoPagoClient, times(2)).create(argThat(order ->
+                order.idempotencyKey().equals(firstKey)));
+        assertThat(payments.existsByBookingId(created.bookingId())).isTrue();
     }
 
     @Test void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {

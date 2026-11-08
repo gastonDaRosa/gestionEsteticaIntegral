@@ -13,7 +13,7 @@ const STATUS = {
 
 export function bookingStatusInfo(booking) {
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') {
-    return ['Pago en línea pendiente', 'Esta solicitud anterior sigue pendiente. Mercado Pago aún no está integrado; contactá a la estética.'];
+    return ['Pago en línea pendiente', 'La reserva se confirmará cuando Mercado Pago verifique el cobro.'];
   }
   return STATUS[booking?.status] || ['Estado de la reserva', 'Consultá con la estética por esta reserva.'];
 }

@@ -17,6 +17,12 @@ export function requestBooking(selection, paymentMethod, requestKey) {
   });
 }
 
+export function startMercadoPagoCheckout(bookingId) {
+  return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/mercado-pago/checkout', {
+    method: 'POST',
+  });
+}
+
 export function getMyBookings(signal) {
   return apiRequest('/bookings/mine', { signal });
 }

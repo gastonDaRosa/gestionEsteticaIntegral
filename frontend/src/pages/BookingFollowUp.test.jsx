@@ -10,6 +10,7 @@ vi.mock('../api/bookingsApi.js', () => ({
   getMyBooking: vi.fn(),
   getBankTransferSettings: vi.fn(),
   uploadTransferProof: vi.fn(),
+  startMercadoPagoCheckout: vi.fn(),
 }));
 
 const bookingId = '223e4567-e89b-42d3-a456-426614174000';

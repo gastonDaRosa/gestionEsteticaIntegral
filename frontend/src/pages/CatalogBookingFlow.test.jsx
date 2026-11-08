@@ -13,7 +13,9 @@ vi.mock('../api/catalogApi.js', () => ({
   getServiceAvailability: vi.fn(), getServiceProfessionals: vi.fn(),
   getPublicService: vi.fn(), getPublicServices: vi.fn(),
 }));
-vi.mock('../api/bookingsApi.js', () => ({ getBookingPreview: vi.fn(), requestBooking: vi.fn() }));
+vi.mock('../api/bookingsApi.js', () => ({
+  getBookingPreview: vi.fn(), requestBooking: vi.fn(), startMercadoPagoCheckout: vi.fn(),
+}));
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 
 const serviceId = '123e4567-e89b-42d3-a456-426614174000';

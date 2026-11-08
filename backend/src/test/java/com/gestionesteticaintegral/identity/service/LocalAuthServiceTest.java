@@ -22,6 +22,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
@@ -45,6 +47,8 @@ class LocalAuthServiceTest {
     private UserRepository userRepository;
     @Mock
     private LoginAttemptService loginAttemptService;
+    @Mock
+    private TransactionTemplate transactionTemplate;
 
     @InjectMocks
     private LocalAuthService localAuthService;
@@ -82,6 +86,9 @@ class LocalAuthServiceTest {
     void loginAuthenticatesNormalizedEmailAndStartsSession() {
         User user = User.registerCustomer("ana@gmail.com", "+59899123456");
         AuthResponse expected = new AuthResponse("token", "Bearer", 3600, false);
+        // Ejecuta el bloque que el servicio pasa a la transacción.
+        when(transactionTemplate.execute(any())).thenAnswer(
+                invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         when(userRepository.findByEmailAccess("ana@gmail.com")).thenReturn(Optional.of(user));
         when(authSessionService.start(user, false)).thenReturn(expected);
 

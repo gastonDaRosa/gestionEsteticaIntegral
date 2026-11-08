@@ -8,6 +8,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
@@ -26,6 +27,7 @@ public class LocalAuthService {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final LoginAttemptService loginAttemptService;
+    private final TransactionTemplate transactionTemplate;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -39,7 +41,11 @@ public class LocalAuthService {
         return authSessionService.start(user, true);
     }
 
-    @Transactional
+    /**
+     * Sin @Transactional a propósito: cada paso abre y cierra su transacción
+     * corta. Así un login fallido usa una sola conexión a la vez y no deja una
+     * abierta mientras se calcula BCrypt o se registra el fallo.
+     */
     public AuthResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (loginAttemptService.isBlocked(email)) {
@@ -52,10 +58,11 @@ public class LocalAuthService {
             loginAttemptService.recordFailure(email);
             throw e;
         }
-        loginAttemptService.reset(email);
-
-        User user = userRepository.findByEmailAccess(email).orElseThrow(() -> new IllegalStateException("User not found"));
-
-        return authSessionService.start(user, false);
+        return transactionTemplate.execute(status -> {
+            loginAttemptService.reset(email);
+            User user = userRepository.findByEmailAccess(email)
+                    .orElseThrow(() -> new IllegalStateException("User not found"));
+            return authSessionService.start(user, false);
+        });
     }
 }

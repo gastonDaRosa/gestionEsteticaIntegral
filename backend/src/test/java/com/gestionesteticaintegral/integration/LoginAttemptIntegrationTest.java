@@ -29,6 +29,8 @@ import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.LoginAttemptRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /** Issue #98: bloqueo temporal tras 5 logins fallidos seguidos. */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -46,6 +48,7 @@ class LoginAttemptIntegrationTest {
     @Autowired LoginAttemptRepository attempts;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MeterRegistry meterRegistry;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     @BeforeEach
@@ -91,6 +94,15 @@ class LoginAttemptIntegrationTest {
         failTimes(EMAIL, 4);
 
         login(EMAIL, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void lockIsCountedAsSecurityMetric() throws Exception {
+        double before = meterRegistry.counter("auth.login.lockouts").count();
+
+        failTimes(EMAIL, 5);
+
+        assertThat(meterRegistry.counter("auth.login.lockouts").count()).isEqualTo(before + 1);
     }
 
     @Test

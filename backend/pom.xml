@@ -106,7 +106,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Pruebas Automatizadas: JUnit 5 + Mockito + H2 en memoria para tests rápidos (Sección 2.10.3) -->
+        <!-- Pruebas Automatizadas: JUnit 5 + Mockito + Testcontainers con PostgreSQL real (Sección 2.10.3) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -128,8 +128,18 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -28,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-
     // 401: no se pudo identificar a la persona (token inválido, credenciales
     // incorrectas)
     @ExceptionHandler(UnauthorizedException.class)

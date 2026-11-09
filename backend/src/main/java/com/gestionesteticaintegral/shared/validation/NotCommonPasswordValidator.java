@@ -14,5 +14,4 @@ public class NotCommonPasswordValidator implements ConstraintValidator<NotCommon
         return value == null || !COMMON.contains(value.toLowerCase(Locale.ROOT));
     }
 
-
 }

@@ -1,5 +1,6 @@
 package com.gestionesteticaintegral.catalog;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -22,14 +23,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.ObjectMapper;
-import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
-import com.gestionesteticaintegral.catalog.agenda.AgendaService;
+import com.gestionesteticaintegral.domain.AgendaDefinition;
+import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.RegistrationSource;
 import com.gestionesteticaintegral.domain.Role;
@@ -44,6 +46,7 @@ import jakarta.persistence.EntityManager;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
 @Transactional
 class AdminProfessionalIntegrationTest {
     private static final String URL = "/api/v1/admin/professionals";

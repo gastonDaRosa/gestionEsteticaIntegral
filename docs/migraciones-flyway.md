@@ -126,7 +126,7 @@ ALTER TABLE users ADD CONSTRAINT users_role_check
 
 ## Tests y errores frecuentes
 
-Por ahora los tests siguen usando H2 en memoria con `create-drop`, y Flyway está apagado en el perfil `test` (`spring.flyway.enabled: false`). Esto significa que **los tests no prueban las migraciones**: un error de SQL en un `V<n>` aparece recién al levantar el backend. Por eso, antes de abrir un PR con una migración, levanten el backend al menos una vez. El paso siguiente es pasar los tests a Testcontainers (Postgres real en Docker) para que Flyway corra también en los tests y en CI.
+Los tests de integración corren contra un PostgreSQL 16 real que levanta Testcontainers en Docker, y Flyway le aplica todas las migraciones antes de cada corrida. Así, `./mvnw test` (y el CI en cada PR) detecta un error de SQL en un `V<n>` o una entidad sin su migración. Requisito: Docker en ejecución (Docker Desktop abierto en Windows). Ver `docs/testing.md`.
 
 | Error en el log | Causa | Solución |
 | --- | --- | --- |

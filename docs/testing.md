@@ -22,6 +22,12 @@ En Linux/macOS se puede usar `npm` en lugar de `npm.cmd`. En Windows,
 Si Maven usa otro Java, ajustar `JAVA_HOME` al JDK 25 instalado y añadir su
 directorio `bin` al comienzo de `PATH` en la terminal actual.
 
+Las pruebas de integración del backend necesitan Docker en ejecución: en Windows,
+Docker Desktop abierto (motor WSL2); en Linux, el servicio `docker` activo y el
+usuario en el grupo `docker`. Testcontainers levanta un PostgreSQL 16 descartable
+por cada corrida; la primera vez descarga la imagen `postgres:16-alpine`. Si
+Docker no está disponible, fallan con `Could not find a valid Docker environment`.
+
 ## Convenciones
 
 | Nivel                  | Ubicación y nombre                                                                                           | Ejecución desde su módulo                                             |
@@ -92,16 +98,15 @@ de errores; los tests de sesión simulan `authApi` y la interfaz de Google.
   `/api/v1/auth/google` aunque el controlador declare `/auth`.
 - Todas las pruebas que persisten usan transacciones con rollback automático.
   No agregar `@Commit` ni seeds globales que condicionen otros escenarios.
-- El perfil `test` usa H2 en memoria, `create-drop` y configuración JWT sintética
-  exclusiva de pruebas. Las pruebas de integración activan este perfil
-  explícitamente; no usan la conexión PostgreSQL de desarrollo.
+- Las pruebas de integración activan el perfil `test` (configuración JWT
+  sintética exclusiva de pruebas) e importan `TestcontainersConfiguration`, que
+  provee un PostgreSQL 16 real mediante Testcontainers. Flyway aplica las
+  migraciones y Hibernate valida el esquema, igual que en la aplicación; no usan
+  la base PostgreSQL de desarrollo. Toda prueba nueva con `@SpringBootTest` o
+  `@DataJpaTest` debe llevar `@Import(TestcontainersConfiguration.class)`.
 - `src/test/setup.js`, registrado en Vitest, centraliza la limpieza de React,
   localStorage y sessionStorage, restaura spies, globals y temporizadores.
 
-H2 está configurado en modo PostgreSQL, pero no garantiza equivalencia de SQL,
-tipos, bloqueos ni concurrencia con PostgreSQL 16. Validar esas particularidades
-con PostgreSQL/Testcontainers cuando las funcionalidades lo requieran.
-Testcontainers y GitHub Actions quedan fuera del cierre de esta issue.
 
 La prueba de registro no acredita persistencia del consentimiento: esa parte
 sigue pendiente en `RegistrationService` y corresponde a la funcionalidad.

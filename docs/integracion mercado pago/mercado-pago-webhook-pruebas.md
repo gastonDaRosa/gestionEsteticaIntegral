@@ -33,6 +33,7 @@ El túnel es público para quien conozca la URL, por lo que se usa solo durante 
 ## Recorrido de prueba de extremo a extremo
 
 1. Levantar PostgreSQL, backend y frontend. Confirmar que Flyway aplicó `V2__mercado_pago_orders.sql` y `V3__booking_payment_rejected.sql`.
+   Si la base local existente contiene tablas anteriores a Flyway pero no tiene `flyway_schema_history`, el backend no arrancará. Para esta prueba, crear **otra base vacía** en el mismo PostgreSQL y apuntar `POSTGRES_DB` a ella al iniciar Spring Boot; no aplicar `baseline` ni borrar la base habitual sin revisar su esquema y sus datos. En la verificación del 8/11/2026 se usó una base aislada y Flyway aplicó las tres migraciones correctamente.
 2. Ingresar como cliente, elegir un servicio, profesional y horario libre, y seleccionar **Mercado Pago**. Debe crearse una sola reserva `PENDING_PAYMENT` y un pago `PENDING` por el precio completo.
 3. Pulsar **Pagar con Mercado Pago**. La aplicación obtiene una order mediante `POST /v1/orders` y redirige a su `checkout_url`. Repetir el inicio de pago sobre la misma reserva debe reutilizar el ID de order.
 4. Completar un pago de prueba con las [tarjetas de prueba oficiales](https://www.mercadopago.com.uy/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), en una ventana de incógnito y sin una sesión real de comprador. Verificar los casos aprobado (`APRO`), rechazado (`OTHE`) y pendiente (`CONT`) según esa guía.

@@ -47,7 +47,7 @@ Decisiones:
 - **Sin límite por IP.** Un atacante puede probar pocas contraseñas sobre muchos emails. Se resuelve mejor con un limitador por IP (por ejemplo Bucket4j o el proxy inverso), en un issue aparte.
 - **Diferencia de tiempo de respuesta.** Durante el bloqueo no se calcula BCrypt, así que la respuesta es algo más rápida. Igualarla requiere verificar contra un hash ficticio; no se consideró necesario para el alcance actual.
 - **Escritura en la base por cada fallo.** Bajo un ataque grande, Postgres recibe una escritura por intento. Para mucho tráfico el contador iría en Redis con vencimiento automático (TTL); para la escala del proyecto alcanza con Postgres.
-- **Reintento ante clave duplicada.** En Postgres lo más limpio sería un `INSERT ... ON CONFLICT DO UPDATE`. No se usó porque las pruebas corren en H2, que no lo soporta; cuando se adopte Testcontainers se puede reemplazar.
+- **Reintento ante clave duplicada.** En Postgres lo más limpio sería un `INSERT ... ON CONFLICT DO UPDATE`. No se usó porque, al implementarlo, las pruebas corrían en H2, que no lo soporta. Ahora que corren con Testcontainers sobre Postgres se puede reemplazar.
 - **Crecimiento de la tabla.** Los emails inexistentes dejan filas. Si crece, se puede agregar una tarea programada que borre filas con `last_failure_at` antigua y sin bloqueo vigente.
 
 ## Pruebas

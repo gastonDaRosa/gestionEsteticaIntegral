@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
 import com.gestionesteticaintegral.domain.AccessIdentity;
 import com.gestionesteticaintegral.domain.AuthProvider;
 import com.gestionesteticaintegral.domain.User;
@@ -35,6 +37,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
 // Sin @Transactional: cada login usa su propia transacción, como en producción,
 // y los fallos se guardan en otra aparte. Los datos se borran en @AfterEach.
 class LoginAttemptIntegrationTest {

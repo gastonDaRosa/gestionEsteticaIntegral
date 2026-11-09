@@ -77,7 +77,7 @@ Eliminación de cuentas, roles personalizados, módulos de negocio futuros, recu
 
 - Pruebas de integración: permisos efectivos con tokens anteriores, creación, vinculación, activación, expiración, replay, cambio de correo, conservación de Google, validación, último administrador, concurrencia y rollback por fallo SMTP.
 - Pruebas frontend: protección de ruta, filtros, cancelación, alta con permisos, confirmación de deshabilitación, errores y activación.
-- RNF06: objetivo de percentil 95 <= 3 segundos con 20 usuarios concurrentes en entorno equivalente a producción, excluyendo esperas externas. Las pruebas H2 no certifican ese requisito ni sustituyen las pruebas PostgreSQL.
+- RNF06: objetivo de percentil 95 <= 3 segundos con 20 usuarios concurrentes en entorno equivalente a producción, excluyendo esperas externas. Las pruebas de integración con Testcontainers no certifican ese requisito ni sustituyen las pruebas de rendimiento sobre PostgreSQL.
 - Se incluye `scripts/performance/cu06-users.js` para ejecutar esa medición con k6, BASE_URL y un ADMIN_TOKEN de prueba. No ejecuta altas, modificaciones ni envíos de correo.
 
 ### Validación funcional informada

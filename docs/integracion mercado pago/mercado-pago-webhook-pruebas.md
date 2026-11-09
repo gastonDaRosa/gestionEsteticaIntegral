@@ -40,7 +40,7 @@ El túnel es público para quien conozca la URL, por lo que se usa solo durante 
 5. Al volver al sitio, revisar que el retorno por sí solo **no confirma** la reserva. Comprobar en el panel de webhooks que llegó el evento `order`, y en «Mis turnos» y el detalle que el estado cambió únicamente después de que el backend consultó la order mediante `GET /v1/orders/{id}`.
 6. Reenviar la misma notificación y verificar que no se duplica el pago ni cambia dos veces el estado. Para un pago aprobado después de vencer el plazo, verificar los dos resultados: confirmar si el horario sigue libre; si está ocupado, mantener la reserva vencida, marcar el pago `APPROVED_BUT_BLOCKED` y mostrar una incidencia a Admin.
 
-Las pruebas automatizadas locales usan un servidor HTTP sintético y no sustituyen la compra de Prueba ni la entrega real del webhook. Al 8/11/2026 esa compra todavía no se ejecutó porque faltan la configuración privada y la URL HTTPS.
+Las pruebas automatizadas locales usan un servidor HTTP sintético y no sustituyen la compra de Prueba ni la entrega real del webhook. El 8/11/2026 se creó una order real de Prueba por 100 UYU para una reserva en una base PostgreSQL aislada; dos solicitudes de checkout reutilizaron la misma order. Se comprobó que un túnel HTTPS temporal entrega una notificación sintética correctamente firmada (`200`) y que una order todavía no pagada mantiene la reserva y el pago pendientes. **Aún falta completar una compra de Prueba y verificar la notificación enviada por Mercado Pago**. La URL temporal deja de funcionar al cerrar el túnel.
 
 ## Qué verificaremos en la aplicación
 

@@ -28,7 +28,8 @@ El túnel es público para quien conozca la URL, por lo que se usa solo durante 
 4. Registrar exactamente `https://<host-publico-con-ruta-al-backend>/api/v1/webhooks/mercado-pago/orders`. Si se usa el túnel único al puerto 5173, `<host-publico-con-ruta-al-backend>` es el mismo host de `MP_RETURN_BASE_URL` y Vite reenvía `/api`. Si hay dos URLs, usar la del backend.
 5. Seleccionar el evento **Order (Mercado Pago)** y guardar.
 6. Copiar la **firma secreta** generada al `.env` local como `MP_WEBHOOK_SECRET`. Reemplazar cualquier valor anterior; nunca incluirla en el frontend o en archivos versionados.
-7. Reiniciar el backend después de cargar el secreto; el proceso solo lee la variable al arrancar. Si el panel permite simular una notificación, usar una orden de prueba real y revisar la entrega en **Inicio > Webhooks**. La respuesta correcta es `200`; `401` indica firma inválida, `400` evento no coincidente, y `503` configuración o vinculación aún no disponible.
+7. Reiniciar el backend después de cargar el secreto; el proceso solo lee la variable al arrancar.
+8. En **Configuración de webhooks > Prueba**, pulsar **Simular notificación**. Seleccionar la URL guardada, el evento **Order (Mercado Pago)** e ingresar en **Data ID** el ID de una order de Prueba creada por esta aplicación. Pulsar **Enviar prueba** y consultar la respuesta HTTP. También se puede ver el envío en **Inicio > Webhooks > Prueba**. La respuesta esperada es `200`; `401` indica que debe revisarse la firma, `400` el evento y `503` la configuración o la vinculación. Una simulación `200` de una order todavía no pagada solo confirma la entrega: la reserva debe permanecer pendiente. La compra con tarjeta de prueba se verifica por separado.
 
 ## Recorrido de prueba de extremo a extremo
 

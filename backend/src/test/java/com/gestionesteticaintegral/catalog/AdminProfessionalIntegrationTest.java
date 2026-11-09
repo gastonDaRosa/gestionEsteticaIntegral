@@ -30,8 +30,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.ObjectMapper;
-import com.gestionesteticaintegral.catalog.agenda.AgendaDefinition;
-import com.gestionesteticaintegral.catalog.agenda.AgendaService;
+import com.gestionesteticaintegral.domain.AgendaDefinition;
+import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.RegistrationSource;
 import com.gestionesteticaintegral.domain.Role;

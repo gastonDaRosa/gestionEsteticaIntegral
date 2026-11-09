@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.gestionesteticaintegral.catalog.agenda.AgendaService;
+import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.catalog.dto.ServiceResponse;
 import com.gestionesteticaintegral.domain.ServiceStatus;
 import com.gestionesteticaintegral.domain.TreatmentService;

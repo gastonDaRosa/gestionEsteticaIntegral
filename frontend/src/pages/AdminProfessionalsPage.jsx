@@ -11,7 +11,7 @@ import {
 } from '../api/professionalsApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
-import ProfessionalOfferingCard from './ProfessionalOfferingCard.jsx';
+import ProfessionalOfferingCard from '../components/ProfessionalOfferingCard.jsx';
 import { currentLocalDate } from '../localDateTime.js';
 import '../styles/admin-professionals.css';
 

@@ -1,22 +1,34 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.AgendaSnapshot;
-
-import com.gestionesteticaintegral.domain.AgendaConfiguration;
-import com.gestionesteticaintegral.domain.AgendaDefinition;
-import com.gestionesteticaintegral.repository.AgendaBookingRepository;
-import com.gestionesteticaintegral.repository.AgendaRepository;
-
-import java.time.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.*;
-import com.gestionesteticaintegral.shared.exception.*;
+
+import com.gestionesteticaintegral.bookings.dto.AgendaSnapshot;
+import com.gestionesteticaintegral.domain.AgendaConfiguration;
+import com.gestionesteticaintegral.domain.AgendaDefinition;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.UserStatus;
+import com.gestionesteticaintegral.repository.AgendaBookingRepository;
+import com.gestionesteticaintegral.repository.AgendaRepository;
+import com.gestionesteticaintegral.repository.ProfessionalAvailabilityRepository;
+import com.gestionesteticaintegral.repository.ProfessionalBlockRepository;
+import com.gestionesteticaintegral.repository.ProfessionalServiceRepository;
+import com.gestionesteticaintegral.repository.RecurringServiceAvailabilityRepository;
+import com.gestionesteticaintegral.repository.ServiceAvailabilityRepository;
+import com.gestionesteticaintegral.repository.TreatmentServiceRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -32,13 +44,15 @@ public class AgendaService {
     private final RecurringServiceAvailabilityRepository recurringSpecialSchedules;
     private final ProfessionalBlockRepository blocks;
     private final Clock agendaClock;
-    @Value("${app.business-rules.minimum-booking-advance-days:1}") private int defaultAdvanceDays;
+    @Value("${app.business-rules.minimum-booking-advance-days:1}")
+    private int defaultAdvanceDays;
 
     static final List<BookingStatus> ACTIVE = List.of(BookingStatus.PENDING_PAYMENT,
             BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL,
             BookingStatus.CONFIRMED, BookingStatus.PENDING_ATTENDANCE_CONFIRMATION);
 
-    private record Window(LocalDateTime start, LocalDateTime end) { }
+    private record Window(LocalDateTime start, LocalDateTime end) {
+    }
 
     public AgendaSnapshot get() {
         return repository.findById(1L).map(this::snapshot)
@@ -51,13 +65,16 @@ public class AgendaService {
         if ((current == null ? -1 : current.getVersion()) != expectedVersion)
             throw new ConflictException("AGENDA_CHANGED", "La agenda cambió. Recargá los datos antes de guardar");
         AgendaRules.validate(definition);
-        var allowed = definition.restrictions().stream().flatMap(r -> r.serviceIds().stream()).collect(java.util.stream.Collectors.toSet());
+        var allowed = definition.restrictions().stream().flatMap(r -> r.serviceIds().stream())
+                .collect(java.util.stream.Collectors.toSet());
         var published = services.findAllById(allowed);
         if (published.size() != allowed.size() || published.stream().anyMatch(service -> !service.isPublished()))
-            throw new BusinessRuleException("UNAVAILABLE_SERVICES", "La restricción solo admite servicios publicados existentes");
+            throw new BusinessRuleException("UNAVAILABLE_SERVICES",
+                    "La restricción solo admite servicios publicados existentes");
 
         var now = LocalDateTime.now(agendaClock);
-        // Only future/current reservations matter. Lead time never invalidates an existing reservation.
+        // Only future/current reservations matter. Lead time never invalidates an
+        // existing reservation.
         for (var booking : bookings.overlapping(now, LocalDateTime.of(9999, 12, 31, 23, 59), ACTIVE)) {
             var offering = booking.getProfessionalService();
             var serviceId = offering.getTreatmentService().getId();
@@ -71,15 +88,19 @@ public class AgendaService {
                         "La configuración afecta reservas vigentes. Modificá el período o cancelá; no se alteraron las reservas");
         }
         boolean firstSave = current == null;
-        if (firstSave) current = new AgendaConfiguration(definition);
-        else current.replace(definition);
+        if (firstSave)
+            current = new AgendaConfiguration(definition);
+        else
+            current.replace(definition);
         try {
             return snapshot(repository.saveAndFlush(current));
         } catch (org.springframework.dao.DataIntegrityViolationException exception) {
-            // Concurrent first saves have no row to lock yet. Only a duplicate PK is an edit conflict.
+            // Concurrent first saves have no row to lock yet. Only a duplicate PK is an
+            // edit conflict.
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
                 if (firstSave && cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState()))
-                    throw new ConflictException("AGENDA_CHANGED", "La agenda cambió. Recargá los datos antes de guardar");
+                    throw new ConflictException("AGENDA_CHANGED",
+                            "La agenda cambió. Recargá los datos antes de guardar");
             }
             throw exception;
         }
@@ -92,14 +113,20 @@ public class AgendaService {
                 && available(snapshot.definition(), professionalServiceId, start, end);
     }
 
-    /** CU02: call inside the booking insertion transaction. The centre configuration lock
-     * serializes reservation writers with each other and with agenda edits. */
+    /**
+     * CU02: call inside the booking insertion transaction. The centre configuration
+     * lock
+     * serializes reservation writers with each other and with agenda edits.
+     */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireAvailableForBooking(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
-        var definition = repository.lockConfiguration().orElseThrow(() ->
-                new BusinessRuleException("AGENDA_NOT_CONFIGURED", "La agenda aún no está configurada")).getDefinition();
+        var definition = repository.lockConfiguration()
+                .orElseThrow(
+                        () -> new BusinessRuleException("AGENDA_NOT_CONFIGURED", "La agenda aún no está configurada"))
+                .getDefinition();
         if (!available(definition, professionalServiceId, start, end))
-            throw new ConflictException("SLOT_UNAVAILABLE", "El profesional no está disponible en el horario seleccionado");
+            throw new ConflictException("SLOT_UNAVAILABLE",
+                    "El profesional no está disponible en el horario seleccionado");
     }
 
     private boolean available(AgendaDefinition definition, UUID professionalServiceId,
@@ -141,8 +168,11 @@ public class AgendaService {
                         && start.toLocalTime().isBefore(rule.getEndTime())
                         && rule.getStartTime().isBefore(end.toLocalTime())))
             return false;
-        // Look back by the maximum configurable wait, then compare exact occupied intervals.
-        return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE)
+        // Look back by the maximum configurable wait, then compare exact occupied
+        // intervals.
+        return bookings
+                .overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE,
+                        LocalDateTime.now(agendaClock))
                 .stream().noneMatch(booking -> booking.getEndsAt().plusMinutes(
                         booking.getProfessionalService().getTreatmentService().getWaitingMinutes()).isAfter(start));
     }
@@ -152,9 +182,12 @@ public class AgendaService {
         List<Window> windows = professionalWindows(definition, offering, start, end);
         LocalDateTime covered = start;
         for (var window : windows.stream().sorted(Comparator.comparing(Window::start)).toList()) {
-            if (window.start().isAfter(covered)) break;
-            if (window.end().isAfter(covered)) covered = window.end();
-            if (!covered.isBefore(end)) return true;
+            if (window.start().isAfter(covered))
+                break;
+            if (window.end().isAfter(covered))
+                covered = window.end();
+            if (!covered.isBefore(end))
+                return true;
         }
         return false;
     }
@@ -162,14 +195,16 @@ public class AgendaService {
     /** Slots every 15 minutes from each configured professional window's start. */
     public List<LocalDateTime> availableStarts(ProfessionalService offering, LocalDate date) {
         var snapshot = get();
-        if (snapshot.version() < 0) return List.of();
+        if (snapshot.version() < 0)
+            return List.of();
         var candidates = new java.util.TreeSet<LocalDateTime>();
         var startOfDay = date.atStartOfDay();
         var endOfDay = date.plusDays(1).atStartOfDay();
         for (var window : professionalWindows(snapshot.definition(), offering, startOfDay, endOfDay)) {
             var start = window.start().isBefore(startOfDay) ? startOfDay : window.start();
             var limit = window.end().isBefore(endOfDay) ? window.end() : endOfDay;
-            for (; start.isBefore(limit); start = start.plusMinutes(15)) candidates.add(start);
+            for (; start.isBefore(limit); start = start.plusMinutes(15))
+                candidates.add(start);
         }
         return candidates.stream().filter(start -> available(snapshot.definition(), offering.getId(),
                 start, start.plusMinutes(offering.getTreatmentService().getDurationMinutes()))).toList();

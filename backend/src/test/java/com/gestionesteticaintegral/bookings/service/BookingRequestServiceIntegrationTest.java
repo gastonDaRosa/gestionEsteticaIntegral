@@ -1,57 +1,73 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
-import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
-import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
-import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
-
-import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
-import com.gestionesteticaintegral.payments.service.TransferProofService;
-import com.gestionesteticaintegral.payments.service.TransferReviewService;
-
-import com.gestionesteticaintegral.TestcontainersConfiguration;
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.Booking;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.Client;
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.Professional;
+import com.gestionesteticaintegral.domain.ProfessionalAvailability;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.RegistrationSource;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
+import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
+import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payments.service.TransferProofService;
+import com.gestionesteticaintegral.payments.service.TransferReviewService;
+import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import jakarta.persistence.EntityManager;
@@ -62,30 +78,47 @@ import jakarta.persistence.EntityManager;
 @Import(TestcontainersConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
-    @Autowired BookingRequestService requests;
-    @Autowired MockMvc mvc;
-    @Autowired JwtService jwt;
-    @MockitoSpyBean BookingRepository bookings;
-    @Autowired AgendaService agenda;
-    @Autowired EntityManager entities;
-    @Autowired TransactionTemplate transactions;
-    @Autowired Clock agendaClock;
-    @Autowired BankTransferSettingsService transferSettings;
-    @Autowired TransferProofService transferProofs;
-    @Autowired TransferReviewService transferReviews;
-    @Autowired BookingQueryService bookingQueries;
-    @Autowired StaffBookingService staffBookings;
-    @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
+    @Autowired
+    BookingRequestService requests;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JwtService jwt;
+    @MockitoSpyBean
+    BookingRepository bookings;
+    @Autowired
+    AgendaService agenda;
+    @Autowired
+    EntityManager entities;
+    @Autowired
+    TransactionTemplate transactions;
+    @Autowired
+    Clock agendaClock;
+    @Autowired
+    BankTransferSettingsService transferSettings;
+    @Autowired
+    TransferProofService transferProofs;
+    @Autowired
+    TransferReviewService transferReviews;
+    @Autowired
+    BookingQueryService bookingQueries;
+    @Autowired
+    StaffBookingService staffBookings;
+    @MockitoBean(name = "googleIdTokenDecoder")
+    JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
-            UUID treatmentId, LocalDateTime startsAt) { }
+            UUID treatmentId, LocalDateTime startsAt) {
+    }
 
-    @BeforeEach void configureBankTransfer() {
+    @BeforeEach
+    void configureBankTransfer() {
         transferSettings.update(new BankTransferSettingsDetails(true,
                 "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
     }
 
-    @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
+    @Test
+    void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 15, 10, 0));
         long before = bookings.count();
         var token = transactions.execute(status -> {
@@ -98,23 +131,24 @@ class BookingRequestServiceIntegrationTest {
                  "paymentMethod":"BANK_TRANSFER"}
                 """.formatted(fixture.offeringId(), fixture.startsAt());
         var first = mvc.perform(post("/api/v1/bookings")
-                        .header("Authorization", "Bearer " + token)
-                        .header("Idempotency-Key", key)
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
                 .andReturn();
         var second = mvc.perform(post("/api/v1/bookings")
-                        .header("Authorization", "Bearer " + token)
-                        .header("Idempotency-Key", key)
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn();
         assertThat(second.getResponse().getContentAsString())
                 .isEqualTo(first.getResponse().getContentAsString());
         assertThat(bookings.count()).isEqualTo(before + 1);
     }
 
-    @Test void mercadoPagoDoesNotCreateABookingUntilItsIntegrationExists() {
+    @Test
+    void mercadoPagoDoesNotCreateABookingUntilItsIntegrationExists() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 18, 10, 0));
         long before = bookings.count();
         assertThatThrownBy(() -> requests.request(command(fixture,
@@ -124,7 +158,8 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.count()).isEqualTo(before);
     }
 
-    @Test void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {
+    @Test
+    void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 20, 10, 0));
         var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
         var otherClient = newClient();
@@ -135,11 +170,12 @@ class BookingRequestServiceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].bookingId").value(created.bookingId().toString()));
         mvc.perform(get("/api/v1/bookings/" + created.bookingId())
-                        .header("Authorization", "Bearer " + tokens.get(1)))
+                .header("Authorization", "Bearer " + tokens.get(1)))
                 .andExpect(status().isNotFound());
     }
 
-    @Test void clientCanListOwnBookingAndProofWaitsForAdministrativeValidation(@TempDir java.nio.file.Path directory) {
+    @Test
+    void clientCanListOwnBookingAndProofWaitsForAdministrativeValidation(@TempDir java.nio.file.Path directory) {
         var fixture = fixture(LocalDateTime.of(2035, 6, 19, 10, 0));
         var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
@@ -158,7 +194,7 @@ class BookingRequestServiceIntegrationTest {
 
         ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
         var png = new MockMultipartFile("file", "receipt.png", "image/png",
-                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+                new byte[] { (byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10 });
         assertThatThrownBy(() -> transferProofs.upload(otherOwner, created.bookingId(), png))
                 .isInstanceOf(ResourceNotFoundException.class);
         var receipt = transferProofs.upload(owner, created.bookingId(), png);
@@ -185,11 +221,13 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
                 .isEqualTo(BookingStatus.CONFIRMED);
     }
-    @Test void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
+
+    @Test
+    void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 16, 10, 0));
         var url = "/api/v1/bookings/preview";
         mvc.perform(get(url).param("professionalServiceId", fixture.offeringId().toString())
-                        .param("startsAt", fixture.startsAt().toString()))
+                .param("startsAt", fixture.startsAt().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.serviceName").value("Tratamiento de prueba"))
                 .andExpect(jsonPath("$.professionalName").value("Profesional de prueba"))
@@ -197,12 +235,13 @@ class BookingRequestServiceIntegrationTest {
                 .andExpect(jsonPath("$.deposit").value(200.0));
         requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
         mvc.perform(get(url).param("professionalServiceId", fixture.offeringId().toString())
-                        .param("startsAt", fixture.startsAt().toString()))
+                .param("startsAt", fixture.startsAt().toString()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
     }
 
-    @Test void professionalOnlySeesAndApprovesOwnPendingCashWhileAdminCanFilterEveryone() throws Exception {
+    @Test
+    void professionalOnlySeesAndApprovesOwnPendingCashWhileAdminCanFilterEveryone() throws Exception {
         var first = fixture(LocalDateTime.of(2035, 6, 21, 10, 0));
         var secondOffering = anotherProfessionalFor(first);
         var firstBooking = requests.request(command(first, PaymentMethod.CASH, UUID.randomUUID()));
@@ -224,29 +263,29 @@ class BookingRequestServiceIntegrationTest {
         var adminToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, ids.get(2))));
 
         mvc.perform(get("/api/v1/staff/bookings/pending")
-                        .header("Authorization", "Bearer " + firstToken))
+                .header("Authorization", "Bearer " + firstToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].bookingId").value(firstBooking.bookingId().toString()))
                 .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/v1/staff/bookings/pending")
-                        .header("Authorization", "Bearer " + firstToken)
-                        .param("professionalId", ids.get(3).toString()))
+                .header("Authorization", "Bearer " + firstToken)
+                .param("professionalId", ids.get(3).toString()))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
-                        .header("Authorization", "Bearer " + firstToken))
+                .header("Authorization", "Bearer " + firstToken))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/staff/bookings/pending")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .param("professionalId", first.professionalId().toString()))
+                .header("Authorization", "Bearer " + adminToken)
+                .param("professionalId", first.professionalId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(post("/api/v1/staff/bookings/" + secondBooking.bookingId() + "/approve-cash")
-                        .header("Authorization", "Bearer " + adminToken))
+                .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
         assertThat(bookings.findById(secondBooking.bookingId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.CONFIRMED);
         mvc.perform(post("/api/v1/staff/bookings/" + firstBooking.bookingId() + "/approve-cash")
-                        .header("Authorization", "Bearer " + firstToken))
+                .header("Authorization", "Bearer " + firstToken))
                 .andExpect(status().isNoContent());
         assertThat(bookings.findById(firstBooking.bookingId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.CONFIRMED);
@@ -256,17 +295,19 @@ class BookingRequestServiceIntegrationTest {
                 .andExpect(jsonPath("$[0].status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/v1/staff/bookings").header("Authorization", "Bearer " + adminToken)
-                        .param("professionalId", ids.get(3).toString()))
+                .param("professionalId", ids.get(3).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].bookingId").value(secondBooking.bookingId().toString()))
                 .andExpect(jsonPath("$.length()").value(1));
         var allHistory = mvc.perform(get("/api/v1/staff/bookings")
-                        .header("Authorization", "Bearer " + adminToken))
+                .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(allHistory).contains(firstBooking.bookingId().toString(),
                 secondBooking.bookingId().toString());
     }
-    @Test void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
+
+    @Test
+    void createsPendingBookingsWithConfiguredHoldsAndHistoricalAmounts() {
         var online = fixture(LocalDateTime.of(2035, 6, 8, 10, 0));
         var now = LocalDateTime.now(agendaClock);
         var result = requests.request(command(online, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
@@ -300,7 +341,8 @@ class BookingRequestServiceIntegrationTest {
                 now.plusHours(24).plusMinutes(1));
     }
 
-    @Test void retryReturnsOriginalBookingAndReusingKeyWithDifferentInputConflicts() {
+    @Test
+    void retryReturnsOriginalBookingAndReusingKeyWithDifferentInputConflicts() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 11, 10, 0));
         long before = bookings.count();
         var key = UUID.randomUUID();
@@ -315,7 +357,8 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.count()).isEqualTo(before + 1);
     }
 
-    @Test void sameProfessionalConflictsWhileAnotherProfessionalCanBookInParallel() {
+    @Test
+    void sameProfessionalConflictsWhileAnotherProfessionalCanBookInParallel() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 12, 10, 0));
         var otherClient = newClient();
         var otherOffering = anotherProfessionalFor(fixture);
@@ -332,7 +375,8 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.count()).isEqualTo(before + 2);
     }
 
-    @Test void failedInsertRollsBackBookingAndItsHold() {
+    @Test
+    void failedInsertRollsBackBookingAndItsHold() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 14, 10, 0));
         long before = bookings.count();
         try {
@@ -349,7 +393,9 @@ class BookingRequestServiceIntegrationTest {
         }
         assertThat(bookings.count()).isEqualTo(before);
     }
-    @Test void simultaneousRequestsForOneProfessionalProduceOneBooking() throws Exception {
+
+    @Test
+    void simultaneousRequestsForOneProfessionalProduceOneBooking() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 13, 10, 0));
         var clientIds = List.of(fixture.clientId(), newClient());
         long before = bookings.count();
@@ -375,13 +421,34 @@ class BookingRequestServiceIntegrationTest {
             }
             assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
             gate.countDown();
-            for (var future : pending) results.add(future.get(15, TimeUnit.SECONDS));
+            for (var future : pending)
+                results.add(future.get(15, TimeUnit.SECONDS));
         }
         assertThat(results.stream().filter(value -> value instanceof BookingRequestResult).count())
                 .isEqualTo(1);
         assertThat(results.stream().filter(value -> value instanceof ConflictException).count())
                 .isEqualTo(1);
         assertThat(bookings.count()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void expiredHoldReleasesTheSlotForAnotherClient() {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 22, 10, 0));
+        var otherClient = newClient();
+        long before = bookings.count();
+        var first = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        transactions.executeWithoutResult(status -> entities
+                .createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
+                .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1))
+                .setParameter("id", first.bookingId())
+                .executeUpdate());
+
+        var second = requests.request(new BookingRequestCommand(otherClient,
+                fixture.offeringId(), fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID()));
+        assertThat(second.bookingId()).isNotNull();
+        assertThat(second.bookingId()).isNotEqualTo(first.bookingId());
+        assertThat(bookings.count()).isEqualTo(before + 2);
     }
 
     private BookingRequestCommand command(Fixture fixture, PaymentMethod method, UUID key) {
@@ -394,7 +461,8 @@ class BookingRequestServiceIntegrationTest {
             if (agenda.get().version() < 0) {
                 var hours = java.util.stream.IntStream.rangeClosed(1, 7)
                         .mapToObj(day -> new AgendaDefinition.WeeklySlot(day,
-                                LocalTime.of(9, 0), LocalTime.of(18, 0))).toList();
+                                LocalTime.of(9, 0), LocalTime.of(18, 0)))
+                        .toList();
                 agenda.replace(-1, new AgendaDefinition(hours, List.of(), 1));
             }
             var client = createClient();

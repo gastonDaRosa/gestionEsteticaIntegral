@@ -34,7 +34,8 @@ export default function Header({ area = 'public' }) {
         ['/mi-cuenta', 'Inicio'],
         ['/tratamientos', 'Tratamientos'],
         ['/packs', 'Packs'],
-        [isStaff ? '/admin/turnos' : '/mis-turnos', 'Mis turnos'],
+        // En el sitio público "Mis turnos" son las reservas propias, también para el personal.
+        ['/mis-turnos', 'Mis turnos'],
         ['/mis-cuponeras', 'Cuponeras'],
       ]
     : [...publicLinks, ['/ingresar', 'Ingresar']];

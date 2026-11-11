@@ -130,7 +130,7 @@ function Users() {
   }
   const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   return (
-    <section className="container users-page">
+    <section className="admin-page users-page">
       <h1>Usuarios y roles</h1>
       <p>Deshabilitar el acceso conserva los datos y antecedentes del cliente.</p>
       <label>
@@ -406,7 +406,7 @@ export default function AdminUsersPage() {
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
   if (role !== 'ADMIN')
     return (
-      <section className="container">
+      <section className="admin-page">
         <h1>Acceso restringido</h1>
         <p>No tenés permisos para administrar usuarios.</p>
       </section>

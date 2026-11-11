@@ -4,6 +4,7 @@ import { getBankTransferSettings, getMyBooking, uploadTransferProof } from '../a
 import BookingStatus from '../components/BookingStatus.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
+import { formatDateTime } from '../utils/dateFormat.js';
 
 function money(value) {
   return new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' }).format(Number(value));
@@ -66,12 +67,12 @@ export default function BookingDetailsPage() {
       <BookingStatus booking={booking} />
       <div className="booking-summary"><h2>{booking.serviceName}</h2><dl>
         <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
-        <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', { dateStyle: 'full', timeStyle: 'short' })}</dd></div>
+        <div><dt>Fecha y hora</dt><dd>{formatDateTime(booking.startsAt, 'full')}</dd></div>
         <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
         <div><dt>Medio de pago</dt><dd>{{ BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago' }[booking.paymentMethod] || 'Cuponera'}</dd></div>
         <div><dt>Precio acordado</dt><dd>{money(booking.agreedPrice)}</dd></div>
         <div><dt>Seña acordada</dt><dd>{money(booking.agreedDeposit)}</dd></div>
-        {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{new Date(booking.heldUntil).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</dd></div>}
+        {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{formatDateTime(booking.heldUntil, 'short')}</dd></div>}
       </dl></div>
       {booking.paymentMethod === 'BANK_TRANSFER' && booking.status === 'PENDING_PAYMENT' && <div className="booking-summary">
         <h2>Datos para transferir</h2>

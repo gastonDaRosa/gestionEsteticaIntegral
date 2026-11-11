@@ -48,7 +48,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
   }
 
   return (
-    <Dialog title={title} onClose={onCancel} busy={saving} size="lg"
+    <Dialog title={title} onClose={onCancel} busy={saving} size="lg" variant="fullscreen"
       description="Los cambios se aplican al catálogo y no modifican las reservas existentes.">
       <form className="service-form" onSubmit={submit} aria-label={title}>
         <fieldset disabled={saving}>
@@ -92,7 +92,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
             {error}
           </p>
         )}
-        <div className="admin-dialog__footer">
+        <div className="admin-dialog__footer admin-dialog__footer--split">
           <Button variant="secondary" onClick={onCancel} disabled={saving}>
             Cancelar
           </Button>
@@ -110,6 +110,7 @@ function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose })
   const publish = action === 'publish';
   return (
     <Dialog title={publish ? 'Publicar servicio' : 'Desactivar servicio'} onClose={onClose} busy={saving}
+      mobileClose={false} description={service.name}
       footer={<>
         <Button variant="secondary" disabled={saving} onClick={onClose} data-autofocus>
           Cancelar

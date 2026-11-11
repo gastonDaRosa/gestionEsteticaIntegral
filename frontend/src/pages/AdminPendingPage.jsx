@@ -22,12 +22,14 @@ import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import FilterChips from '../components/admin/FilterChips.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
+import Icon from '../components/admin/Icon.jsx';
 
+const OTHER_REASON = 'Otro';
 const REJECT_REASONS = [
   'No llegó la transferencia',
   'El monto no coincide',
   'No se lee el comprobante',
-  'Otro motivo',
+  OTHER_REASON,
 ];
 
 const isTransfer = (item) => item.status === 'PENDING_TRANSFER_VALIDATION';
@@ -37,30 +39,24 @@ function bySoonestDeadline(a, b) {
   return deadline(a) - deadline(b);
 }
 
-function BookingSummary({ item, showProfessional }) {
-  return (
-    <dl className="admin-summary">
-      <div><dt>Servicio</dt><dd>{item.serviceName}</dd></div>
-      <div><dt>Fecha</dt><dd>{capitalize(formatLongDate(item.startsAt))}, {formatTime(item.startsAt)}</dd></div>
-      {showProfessional && <div><dt>Profesional</dt><dd>{item.professionalName}</dd></div>}
-      <div><dt>Pago</dt><dd>{isTransfer(item) ? 'Transferencia' : 'Efectivo en el local'}</dd></div>
-    </dl>
-  );
-}
+const firstName = (name) => name.split(' ')[0];
+const when = (item) => `${item.serviceName} · ${formatLongDate(item.startsAt)} · ${formatTime(item.startsAt)}`;
 
 function ApproveDialog({ item, busy, error, showProfessional, onConfirm, onClose }) {
   return (
-    <Dialog title={`¿Aprobar el turno de ${item.clientName}?`} onClose={onClose} busy={busy}
+    <Dialog title={`¿Aprobar el turno de ${item.clientName}?`} description={when(item)} onClose={onClose} busy={busy}
+      mobileClose={false}
       footer={<>
         <Button variant="secondary" onClick={onClose} disabled={busy}>Volver</Button>
         <Button onClick={onConfirm} disabled={busy}>{busy ? 'Aprobando…' : 'Aprobar turno'}</Button>
       </>}>
-      <BookingSummary item={item} showProfessional={showProfessional} />
-      <p className="admin-warning">
+      <div className="admin-callout">
+        <span className="admin-callout__icon" aria-hidden="true"><Icon name="card" size={20} /></span>
         {isTransfer(item)
-          ? 'Antes de aprobar, verificá que el dinero haya ingresado en la cuenta bancaria.'
-          : 'El turno queda confirmado y el pago se hace en el local.'}
-      </p>
+          ? <p><strong>Pago por transferencia.</strong> Fijate que el dinero ya esté en la cuenta.</p>
+          : <p><strong>Pago en efectivo en el local.</strong> El turno queda confirmado al aprobarlo.</p>}
+      </div>
+      {showProfessional && <p className="admin-warning">Con {item.professionalName}.</p>}
       {error && <p role="alert" className="admin-alert">{error}</p>}
     </Dialog>
   );
@@ -70,7 +66,7 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   const [reason, setReason] = useState(REJECT_REASONS[0]);
   const [detail, setDetail] = useState('');
   const [validation, setValidation] = useState('');
-  const isOther = reason === 'Otro motivo';
+  const isOther = reason === OTHER_REASON;
 
   function submit(event) {
     event.preventDefault();
@@ -83,8 +79,8 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   }
 
   return (
-    <Dialog title={`Rechazar el turno de ${item.clientName}`} onClose={onClose} busy={busy}
-      description={`${item.serviceName} · ${capitalize(formatLongDate(item.startsAt))}, ${formatTime(item.startsAt)}`}>
+    <Dialog title={`Rechazar el turno de ${item.clientName}`} onClose={onClose} busy={busy} mobileClose={false}
+      description={when(item)}>
       <form className="admin-dialog__body" onSubmit={submit} aria-label="Rechazar comprobante">
         <fieldset className="choice-chips">
           <legend>Motivo</legend>
@@ -97,8 +93,9 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
           ))}
         </fieldset>
         <label className="admin-field">
-          {isOther ? 'Motivo del rechazo' : 'Detalle para la clienta (opcional)'}
+          {isOther ? 'Motivo del rechazo' : <>Mensaje para {firstName(item.clientName)} <small>Opcional</small></>}
           <textarea rows={2} maxLength={400} value={detail}
+            placeholder={isOther ? '' : 'Podés volver a reservar cuando tengas el comprobante.'}
             aria-invalid={Boolean(validation)} aria-describedby={validation ? 'reject-error' : undefined}
             onChange={(event) => { setDetail(event.target.value); setValidation(''); }} />
         </label>
@@ -107,7 +104,7 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
           El turno se cancela y el horario queda libre. <strong>No se puede deshacer.</strong>
         </p>
         {error && <p role="alert" className="admin-alert">{error}</p>}
-        <div className="admin-dialog__footer">
+        <div className="admin-dialog__footer admin-dialog__footer--split">
           <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus>Volver</Button>
           <Button type="submit" variant="danger" disabled={busy}>
             {busy ? 'Rechazando…' : 'Rechazar turno'}

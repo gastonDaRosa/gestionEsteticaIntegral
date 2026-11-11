@@ -31,7 +31,7 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
     onApply(draft);
   }
   return (
-    <Dialog title={value.startDate ? 'Modificar restricción' : 'Nueva restricción'} onClose={onCancel}
+    <Dialog title={value.startDate ? 'Modificar restricción' : 'Nueva restricción'} onClose={onCancel} mobileClose={false}
       description="Los cambios se guardan al confirmar la configuración de la agenda.">
       <form className="agenda-editor" onSubmit={submit} aria-label="Configurar restricción">
         <div className="agenda-fields">
@@ -67,7 +67,7 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
             </label>)}
         </fieldset>}
         {error && <p role="alert" className="admin-alert">{error}</p>}
-        <div className="admin-dialog__footer">
+        <div className="admin-dialog__footer admin-dialog__footer--split">
           <Button variant="secondary" onClick={onCancel}>Cancelar restricción</Button>
           <Button type="submit">Agregar a los cambios</Button>
         </div>
@@ -76,23 +76,84 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
   );
 }
 
-function CopyDayDialog({ dayIndex, onApply, onClose }) {
+const shortDays = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
+const time = (value) => value.slice(0, 5).replace(/^0/, '');
+
+function daySummary(slots) {
+  return slots.length ? slots.map((slot) => `${time(slot.startTime)} a ${time(slot.endTime)}`).join(' · ') : 'Cerrado';
+}
+
+/**
+ * Hoja "editar día" de los diseños: interruptor Abierto, franjas y días a los que copiar.
+ * Trabaja sobre una copia; "Listo" la devuelve y cerrar la descarta.
+ */
+function DayEditor({ dayIndex, slots, onApply, onClose }) {
+  const day = days[dayIndex];
+  const [draft, setDraft] = useState(() => slots.map((slot) => ({
+    startTime: slot.startTime.slice(0, 5), endTime: slot.endTime.slice(0, 5),
+  })));
   const [targets, setTargets] = useState([]);
+  const [error, setError] = useState('');
+  const open = draft.length > 0;
+  const edit = (index, field, value) => {
+    setError('');
+    setDraft((current) => current.map((slot, position) => position === index ? { ...slot, [field]: value } : slot));
+  };
+  function addSlot() {
+    const last = draft.at(-1);
+    setDraft((current) => [...current, last
+      ? { startTime: last.endTime, endTime: last.endTime < '18:00' ? '18:00' : last.endTime }
+      : { startTime: '09:00', endTime: '18:00' }]);
+  }
+  function submit(event) {
+    event.preventDefault();
+    if (draft.some((slot) => slot.startTime >= slot.endTime)) {
+      setError('El inicio de cada franja debe ser anterior al fin.');
+      return;
+    }
+    onApply(draft, targets);
+  }
   return (
-    <Dialog title={`Copiar horario del ${days[dayIndex].toLowerCase()}`} onClose={onClose}
-      description="Los días elegidos pasan a tener las mismas franjas. Su horario actual se reemplaza."
-      footer={<>
-        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-        <Button disabled={!targets.length} onClick={() => onApply(targets)}>Copiar horario</Button>
-      </>}>
-      <fieldset className="choice-chips">
-        <legend>Copiar a</legend>
-        {days.map((day, index) => index !== dayIndex && <label key={day} className="choice-chip">
-          <input type="checkbox" checked={targets.includes(index)} onChange={(event) => setTargets((current) =>
-            event.target.checked ? [...current, index] : current.filter((item) => item !== index))} />
-          {day}
-        </label>)}
-      </fieldset>
+    <Dialog title={day} onClose={onClose} mobileClose={false}>
+      <form className="day-editor" onSubmit={submit} aria-label={`Horario del ${day.toLowerCase()}`}>
+        <label className="day-editor__switch">
+          <input type="checkbox" role="switch" checked={open} aria-label={`${day} abierto`}
+            onChange={(event) => { setError(''); setDraft(event.target.checked ? [{ startTime: '09:00', endTime: '18:00' }] : []); }} />
+          Abierto
+        </label>
+        {open ? <fieldset>
+          <legend>Horario de atención</legend>
+          {draft.map((slot, index) => (
+            <div className="day-editor__slot" key={index}>
+              <input type="time" required value={slot.startTime} aria-label={`Inicio ${day} ${index + 1}`}
+                onChange={(event) => edit(index, 'startTime', event.target.value)} />
+              <span>a</span>
+              <input type="time" required value={slot.endTime} aria-label={`Fin ${day} ${index + 1}`}
+                onChange={(event) => edit(index, 'endTime', event.target.value)} />
+              <button type="button" className="icon-button" aria-label={`Quitar franja ${day} ${index + 1}`}
+                onClick={() => setDraft((current) => current.filter((_, position) => position !== index))}>
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="day-editor__add" onClick={addSlot}>+ Agregar otra franja</button>
+        </fieldset> : <p className="day-editor__closed">Este día no se toman reservas.</p>}
+        <fieldset>
+          <legend>Usar el mismo horario el</legend>
+          <div className="day-circles">
+            {days.map((other, index) => index !== dayIndex && <label key={other}>
+              <input type="checkbox" aria-label={other} checked={targets.includes(index)}
+                onChange={(event) => setTargets((current) =>
+                  event.target.checked ? [...current, index] : current.filter((item) => item !== index))} />
+              <span aria-hidden="true">{shortDays[index]}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        {error && <p role="alert" className="admin-alert">{error}</p>}
+        <div className="admin-dialog__footer admin-dialog__footer--stack">
+          <Button type="submit">Listo</Button>
+        </div>
+      </form>
     </Dialog>
   );
 }
@@ -111,7 +172,7 @@ function AgendaContent() {
   const [saving, setSaving] = useState(false);
   const [denied, setDenied] = useState(false);
   const [stale, setStale] = useState(false);
-  const [copying, setCopying] = useState(null);
+  const [editingDay, setEditingDay] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -130,19 +191,17 @@ function AgendaContent() {
   }, [attempt, endSession]);
 
   function changeDraft(next) { setDraft(next); setNotice(''); setError(''); }
-  function changeSlot(index, field, value) {
-    changeDraft({ ...draft, weeklySlots: draft.weeklySlots.map((slot, position) =>
-      position === index ? { ...slot, [field]: value } : slot) });
-  }
-  function copyDay(source, targets) {
-    const weekdays = targets.map((index) => index + 1);
-    const template = draft.weeklySlots.filter((slot) => slot.weekday === source + 1);
+
+  function applyDay(dayIndex, slots, targets) {
+    const weekdays = [dayIndex, ...targets].map((index) => index + 1);
     changeDraft({ ...draft, weeklySlots: [
       ...draft.weeklySlots.filter((slot) => !weekdays.includes(slot.weekday)),
-      ...weekdays.flatMap((weekday) => template.map((slot) => ({ ...slot, weekday }))),
+      ...weekdays.flatMap((weekday) => slots.map((slot) => ({ weekday, ...slot }))),
     ] });
-    setCopying(null);
-    setNotice(`Horario copiado a ${targets.map((index) => days[index]).join(', ')}. Falta guardar.`);
+    setEditingDay(null);
+    if (targets.length) {
+      setNotice(`Horario del ${days[dayIndex].toLowerCase()} copiado a ${targets.map((index) => days[index].toLowerCase()).join(', ')}. Falta guardar.`);
+    }
   }
   function requestSave(event) {
     event.preventDefault();
@@ -180,39 +239,21 @@ function AgendaContent() {
       }}>Recargar agenda</Button>}
       {!loading && draft && <>
         <form onSubmit={requestSave} aria-label="Horario habitual">
-          <fieldset className="admin-section" disabled={saving || confirming || Boolean(editing) || copying !== null || stale}>
+          <fieldset className="admin-section" disabled={saving || confirming || Boolean(editing) || editingDay !== null || stale}>
             <legend className="admin-section__legend">Horario habitual semanal</legend>
             <p className="admin-muted">Un día sin franjas queda cerrado. Las restricciones no amplían el horario habitual.</p>
             <ul className="hours-week">
-            {days.map((day, dayIndex) => {
-              const open = draft.weeklySlots.some((slot) => slot.weekday === dayIndex + 1);
-              return <li className={`hours-day${open ? '' : ' hours-day--closed'}`} key={day}>
-                <div className="hours-day__header">
-                  <h3>{day}</h3>
-                  {open
-                    ? <button type="button" className="hours-copy" onClick={() => setCopying(dayIndex)}>
-                      <Icon name="copy" size={16} />Copiar a otros días</button>
-                    : <span className="admin-muted">Sin atención</span>}
-                </div>
-                {draft.weeklySlots.map((slot, index) => slot.weekday === dayIndex + 1 && <div className="hours-slot" key={index}>
-                  <label className="admin-field">Inicio<span className="sr-only"> {day} {index + 1}</span>
-                    <input type="time" required value={slot.startTime.slice(0, 5)}
-                      onChange={(event) => changeSlot(index, 'startTime', event.target.value)} /></label>
-                  <label className="admin-field">Fin<span className="sr-only"> {day} {index + 1}</span>
-                    <input type="time" required value={slot.endTime.slice(0, 5)}
-                      onChange={(event) => changeSlot(index, 'endTime', event.target.value)} /></label>
-                  <button type="button" className="icon-button" aria-label={`Quitar franja ${day} ${index + 1}`}
-                    onClick={() => changeDraft({ ...draft,
-                      weeklySlots: draft.weeklySlots.filter((_, position) => position !== index) })}>
-                    <Icon name="close" size={18} />
+              {days.map((day, dayIndex) => {
+                const slots = draft.weeklySlots.filter((slot) => slot.weekday === dayIndex + 1);
+                return <li key={day}>
+                  <button type="button" className={`hours-day${slots.length ? '' : ' hours-day--closed'}`}
+                    aria-label={`Editar ${day}: ${daySummary(slots)}`} onClick={() => setEditingDay(dayIndex)}>
+                    <strong>{day}</strong>
+                    <span className="hours-day__summary">{daySummary(slots)}</span>
+                    <Icon name="chevronRight" size={18} />
                   </button>
-                </div>)}
-                <Button variant="ghost" aria-label={`Agregar horario de atención ${day}`} onClick={() => changeDraft({ ...draft,
-                  weeklySlots: [...draft.weeklySlots, { weekday: dayIndex + 1, startTime: '09:00', endTime: '18:00' }] })}>
-                  <Icon name="plus" size={16} />{open ? 'Agregar franja' : 'Abrir este día'}
-                </Button>
-              </li>;
-            })}
+                </li>;
+              })}
             </ul>
             <label className="admin-field agenda-advance">Antelación mínima (días calendario)<input type="number" required min="1" max="365" step="1"
               value={draft.minimumAdvanceDays} onChange={(event) => changeDraft({ ...draft,
@@ -249,8 +290,10 @@ function AgendaContent() {
             </div>
           </fieldset>
         </form>
-        {copying !== null && <CopyDayDialog dayIndex={copying} onClose={() => setCopying(null)}
-          onApply={(targets) => copyDay(copying, targets)} />}
+        {editingDay !== null && <DayEditor dayIndex={editingDay}
+          slots={draft.weeklySlots.filter((slot) => slot.weekday === editingDay + 1)}
+          onClose={() => setEditingDay(null)}
+          onApply={(slots, targets) => applyDay(editingDay, slots, targets)} />}
         {editing && <RestrictionForm key={editing.id} value={editing} services={services}
           onCancel={() => setEditing(null)} onApply={(restriction) => {
             const exists = draft.restrictions.some((item) => item.id === restriction.id);
@@ -259,7 +302,7 @@ function AgendaContent() {
               : [...draft.restrictions, restriction] });
             setEditing(null);
           }} />}
-        {confirming && <Dialog title="Confirmar configuración" busy={saving} onClose={() => setConfirming(false)}
+        {confirming && <Dialog title="Confirmar configuración" busy={saving} onClose={() => setConfirming(false)} mobileClose={false}
           footer={<>
             <Button variant="secondary" disabled={saving} onClick={() => setConfirming(false)}>Volver a editar</Button>
             <Button disabled={saving} onClick={confirmSave}>{saving ? 'Guardando…' : 'Confirmar y guardar'}</Button>

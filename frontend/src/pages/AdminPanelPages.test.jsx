@@ -65,7 +65,7 @@ it('Pendientes exige un motivo propio al rechazar con "Otro motivo"', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Rechazar turno de Bea Gómez' }));
   const form = screen.getByRole('form', { name: 'Rechazar comprobante' });
   expect(document.activeElement).toHaveTextContent('Volver');
-  fireEvent.click(within(form).getByLabelText('Otro motivo'));
+  fireEvent.click(within(form).getByLabelText('Otro'));
   fireEvent.submit(form);
   expect(await within(form).findByText('Escribí el motivo del rechazo.')).toBeTruthy();
   expect(rejectTransfer).not.toHaveBeenCalled();

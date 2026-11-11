@@ -25,6 +25,12 @@ function page() {
   </Routes></MemoryRouter>);
 }
 async function loaded() { await screen.findByText('No hay restricciones configuradas.'); }
+// Abre la hoja del lunes y lo marca abierto (09:00 a 18:00 por defecto).
+function openMonday({ apply = true } = {}) {
+  fireEvent.click(screen.getByRole('button', { name: /^Editar Lunes/ }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Lunes abierto' }));
+  if (apply) fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+}
 it('removes an existing restriction only after saving and can undo removal', async () => {
   const restriction = { id: 'block-1', type: 'BLOCK', startDate: '2035-06-08', endDate: '2035-06-10', startTime: null, endTime: null, serviceIds: [] };
   const snapshot = { version: 3, definition: { ...empty.definition, restrictions: [restriction] } };
@@ -58,9 +64,11 @@ it('protects the route without querying the API for visitors and customers', () 
 it('loads closed days and saves weekly hours only after confirmation', async () => {
   saveAgenda.mockImplementation(async (value) => ({ ...value, version: 0 }));
   page(); await loaded();
-  expect(screen.getAllByText('Sin atención')).toHaveLength(7);
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
+  expect(screen.getAllByText('Cerrado')).toHaveLength(7);
+  openMonday({ apply: false });
   fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '17:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+  expect(screen.getByText('9:00 a 17:00')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   expect(saveAgenda).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
@@ -71,9 +79,10 @@ it('loads closed days and saves weekly hours only after confirmation', async () 
 });
 it('discards unconfirmed changes without calling the API', async () => {
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
+  openMonday();
+  expect(screen.getAllByText('Cerrado')).toHaveLength(6);
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar cambios' }));
-  expect(screen.queryByLabelText('Inicio Lunes 1')).toBeNull();
+  expect(screen.getAllByText('Cerrado')).toHaveLength(7);
   expect(saveAgenda).not.toHaveBeenCalled();
 });
 it('creates a daily service restriction and offers only published services', async () => {
@@ -94,22 +103,40 @@ it('creates a daily service restriction and offers only published services', asy
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar restricción' }));
   expect(screen.getByText(/09:00 a 18:00 cada día/)).toBeTruthy();
 });
-it('rejects invalid hours before requesting confirmation', async () => {
+it('rejects invalid hours inside the day sheet', async () => {
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
+  openMonday({ apply: false });
   fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '08:00' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
   expect(screen.getByRole('alert').textContent).toContain('anterior al fin');
+  expect(screen.getByRole('dialog', { name: 'Lunes' })).toBeTruthy();
   expect(saveAgenda).not.toHaveBeenCalled();
+});
+
+it('copies a day to other days and discards the sheet when closed', async () => {
+  page(); await loaded();
+  openMonday({ apply: false });
+  fireEvent.click(screen.getByRole('button', { name: '+ Agregar otra franja' }));
+  fireEvent.change(screen.getByLabelText('Fin Lunes 1'), { target: { value: '13:00' } });
+  fireEvent.change(screen.getByLabelText('Inicio Lunes 2'), { target: { value: '14:00' } });
+  fireEvent.change(screen.getByLabelText('Fin Lunes 2'), { target: { value: '19:00' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Martes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+  expect(screen.getAllByText('9:00 a 13:00 · 14:00 a 19:00')).toHaveLength(2);
+  expect(screen.getByText(/copiado a martes/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Editar Martes/ }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Martes abierto' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.getAllByText('9:00 a 13:00 · 14:00 a 19:00')).toHaveLength(2);
 });
 it('keeps edits when the backend reports booking conflicts', async () => {
   saveAgenda.mockRejectedValue({ status: 409, code: 'EXISTING_BOOKINGS', message: 'La configuración afecta reservas vigentes' });
   page(); await loaded();
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario de atención Lunes' }));
+  openMonday();
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('reservas vigentes');
-  expect(screen.getByLabelText('Inicio Lunes 1')).toBeTruthy();
+  expect(screen.getByText('9:00 a 18:00')).toBeTruthy();
 });
 it('requires reloading after a stale edit and disables further saves', async () => {
   saveAgenda.mockRejectedValue({ status: 409, code: 'AGENDA_CHANGED', message: 'La agenda cambió' });

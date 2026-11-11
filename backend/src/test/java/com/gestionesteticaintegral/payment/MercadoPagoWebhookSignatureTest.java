@@ -33,6 +33,19 @@ class MercadoPagoWebhookSignatureTest {
     }
 
     @Test
+    void verifiesSecondTimestampUsedByRealTestNotifications() throws Exception {
+        assertTrue(verifier.valid(sign(NOW.getEpochSecond()), REQUEST_ID, ORDER_ID));
+        assertFalse(verifier.valid(sign(NOW.minusSeconds(301).getEpochSecond()), REQUEST_ID, ORDER_ID));
+    }
+
+    @Test
+    void verifiesLowercaseIdSignatureObservedInOrdersWebhook() throws Exception {
+        String signature = signForOrder(NOW.getEpochSecond(), ORDER_ID.toLowerCase(java.util.Locale.ROOT));
+        assertTrue(verifier.valid(signature, REQUEST_ID, ORDER_ID));
+        assertFalse(verifier.valid(signature, REQUEST_ID, "ORDTST124"));
+    }
+
+    @Test
     void rejectsOldSignatureAndUnconfiguredSecret() throws Exception {
         assertFalse(verifier.valid(sign(NOW.minusSeconds(301).toEpochMilli()), REQUEST_ID, ORDER_ID));
         assertFalse(new MercadoPagoWebhookSignature("", Clock.fixed(NOW, ZoneOffset.UTC))
@@ -40,7 +53,11 @@ class MercadoPagoWebhookSignatureTest {
     }
 
     private static String sign(long timestamp) throws Exception {
-        String manifest = "id:" + ORDER_ID + ";request-id:" + REQUEST_ID + ";ts:" + timestamp + ";";
+        return signForOrder(timestamp, ORDER_ID);
+    }
+
+    private static String signForOrder(long timestamp, String orderId) throws Exception {
+        String manifest = "id:" + orderId + ";request-id:" + REQUEST_ID + ";ts:" + timestamp + ";";
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return "ts=" + timestamp + ",v1=" + HexFormat.of().formatHex(

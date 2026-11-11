@@ -6,16 +6,20 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Locale;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Verifies the signed Orders webhook using the canonical Mercado Pago manifest. */
 @Component
 public class MercadoPagoWebhookSignature {
+    private static final Logger LOG = LoggerFactory.getLogger(MercadoPagoWebhookSignature.class);
     private static final Duration MAX_AGE = Duration.ofMinutes(5);
     private final String secret;
     private final Clock clock;
@@ -31,7 +35,12 @@ public class MercadoPagoWebhookSignature {
 
     public boolean valid(String signature, String requestId, String dataId) {
         if (!isConfigured() || signature == null || requestId == null || requestId.isBlank()
-                || dataId == null || dataId.isBlank()) return false;
+                || dataId == null || dataId.isBlank()) {
+            LOG.debug("Mercado Pago webhook signature rejected: configured={}, signature_present={}, request_id_present={}, data_id_present={}",
+                    isConfigured(), signature != null, requestId != null && !requestId.isBlank(),
+                    dataId != null && !dataId.isBlank());
+            return false;
+        }
         String timestamp = null;
         String suppliedHash = null;
         for (String part : signature.split(",")) {
@@ -39,19 +48,47 @@ public class MercadoPagoWebhookSignature {
             if (trimmed.startsWith("ts=")) timestamp = trimmed.substring(3);
             else if (trimmed.startsWith("v1=")) suppliedHash = trimmed.substring(3);
         }
-        if (timestamp == null || suppliedHash == null || !timestamp.matches("[0-9]{10,16}")
-                || !suppliedHash.matches("[a-fA-F0-9]{64}")) return false;
-        try {
-            Instant signedAt = Instant.ofEpochMilli(Long.parseLong(timestamp));
-            if (Duration.between(signedAt, Instant.now(clock)).abs().compareTo(MAX_AGE) > 0)
-                return false;
-            String manifest = "id:" + dataId + ";request-id:" + requestId + ";ts:" + timestamp + ";";
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] expected = mac.doFinal(manifest.getBytes(StandardCharsets.UTF_8));
-            return MessageDigest.isEqual(expected, HexFormat.of().parseHex(suppliedHash));
-        } catch (Exception ignored) {
+        if (timestamp == null || suppliedHash == null || !timestamp.matches("(?:[0-9]{10}|[0-9]{13})")
+                || !suppliedHash.matches("[a-fA-F0-9]{64}")) {
+            LOG.debug("Mercado Pago webhook signature rejected: malformed header");
             return false;
         }
+        try {
+            long signedTimestamp = Long.parseLong(timestamp);
+            Instant signedAt = timestamp.length() == 10
+                    ? Instant.ofEpochSecond(signedTimestamp)
+                    : Instant.ofEpochMilli(signedTimestamp);
+            Duration age = Duration.between(signedAt, Instant.now(clock));
+            if (age.abs().compareTo(MAX_AGE) > 0) {
+                LOG.debug("Mercado Pago webhook signature rejected: timestamp outside tolerance by {} seconds", age.getSeconds());
+                return false;
+            }
+            byte[] supplied = HexFormat.of().parseHex(suppliedHash);
+            boolean matches = MessageDigest.isEqual(hmac(manifest(dataId, requestId, timestamp)), supplied);
+            if (!matches) {
+                String lowerId = dataId.toLowerCase(Locale.ROOT);
+                boolean lowerCaseMatches = !lowerId.equals(dataId)
+                        && MessageDigest.isEqual(hmac(manifest(lowerId, requestId, timestamp)), supplied);
+                if (lowerCaseMatches) {
+                    LOG.debug("Mercado Pago webhook signature verified with lowercase order ID");
+                    return true;
+                }
+                LOG.debug("Mercado Pago webhook signature rejected: HMAC mismatch");
+            }
+            return matches;
+        } catch (Exception ignored) {
+            LOG.debug("Mercado Pago webhook signature rejected: invalid timestamp or cryptographic input");
+            return false;
+        }
+    }
+
+    private String manifest(String dataId, String requestId, String timestamp) {
+        return "id:" + dataId + ";request-id:" + requestId + ";ts:" + timestamp + ";";
+    }
+
+    private byte[] hmac(String manifest) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return mac.doFinal(manifest.getBytes(StandardCharsets.UTF_8));
     }
 }

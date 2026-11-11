@@ -8,6 +8,7 @@ import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
 import { useAuth } from '../auth/AuthContext.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
+import { formatDateTime } from '../utils/dateFormat.js';
 
 export default function MyBookingsPage() {
   const { role } = useAuth();
@@ -36,7 +37,7 @@ export default function MyBookingsPage() {
       {bookings.map((booking) => <article className="booking-list-item" key={booking.bookingId}>
         <div>
           <h2>{booking.serviceName}</h2>
-          <p>{booking.professionalName} · {new Date(booking.startsAt).toLocaleString('es-UY', { dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' })}</p>
+          <p>{booking.professionalName} · {formatDateTime(booking.startsAt)}</p>
           <p>{bookingStatusInfo(booking)[0]}</p>
         </div>
         <Link to={'/mis-turnos/' + booking.bookingId}>Ver detalle</Link>

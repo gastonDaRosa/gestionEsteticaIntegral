@@ -1067,3 +1067,27 @@
 }
 .admin-shell .agenda-page .admin-section__header { flex-wrap: wrap; }
 .admin-shell .agenda-page .admin-section__header .button { white-space: nowrap; }
+
+/* Confirmación "¿Descartar los cambios?" al cerrar un modal con cambios sin guardar. */
+.admin-dialog__discard {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(28, 20, 48, 0.45);
+}
+.admin-dialog__discard-box {
+  display: grid;
+  gap: 1rem;
+  width: min(22rem, 100%);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--color-surface);
+  box-shadow: 0 16px 40px rgba(28, 20, 48, 0.3);
+}
+.admin-dialog__discard-box p { margin: 0; line-height: 1.45; }
+.admin-dialog__discard-box strong { display: block; margin-bottom: 0.25rem; font-size: 1.05rem; }
+.admin-dialog__discard .admin-dialog__footer { margin: 0; padding: 0; border: 0; position: static; }
+.admin-dialog__discard .admin-dialog__footer > .button { flex: 1; min-width: 0; }

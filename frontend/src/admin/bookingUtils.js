@@ -1,4 +1,5 @@
 import { bookingStatusInfo } from '../components/bookingStatusInfo.js';
+import { formatTime } from '../utils/dateFormat.js';
 
 // Utilidades compartidas por Hoy, Pendientes y Agenda. Las fechas llegan como
 // LocalDateTime sin zona ("2035-06-08T10:00:00") y se interpretan en hora local.
@@ -53,13 +54,13 @@ export function sortByStart(items) {
   return [...items].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 }
 
-const time = new Intl.DateTimeFormat('es-UY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const longDate = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDate = new Intl.DateTimeFormat('es-UY', { weekday: 'short', day: 'numeric', month: 'numeric' });
 
-export const formatTime = (value) => time.format(new Date(value));
 export const formatLongDate = (value) => longDate.format(new Date(value));
 export const formatShortDate = (value) => shortDate.format(new Date(value));
+
+export { formatTime };
 
 export function formatRange(item) {
   return item.endsAt ? `${formatTime(item.startsAt)} a ${formatTime(item.endsAt)}` : formatTime(item.startsAt);

@@ -18,6 +18,7 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState('');
   const allDay = draft.startTime === null;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(value);
   const change = (field, next) => setDraft((current) => ({ ...current, [field]: next }));
   function submit(event) {
     event.preventDefault();
@@ -32,7 +33,7 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
     onApply(draft);
   }
   return (
-    <Dialog title={value.startDate ? 'Modificar restricción' : 'Nueva restricción'} onClose={onCancel} mobileClose={false}
+    <Dialog title={value.startDate ? 'Modificar restricción' : 'Nueva restricción'} onClose={onCancel} mobileClose={false} dirty={dirty}
       description="Los cambios se guardan al confirmar la configuración de la agenda.">
       <form className="agenda-editor" onSubmit={submit} aria-label="Configurar restricción">
         <div className="agenda-fields">
@@ -69,7 +70,7 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
         </fieldset>}
         {error && <p role="alert" className="admin-alert">{error}</p>}
         <div className="admin-dialog__footer admin-dialog__footer--split">
-          <Button variant="secondary" onClick={onCancel}>Cancelar restricción</Button>
+          <Button variant="secondary" data-dialog-dismiss>Cancelar restricción</Button>
           <Button type="submit">Agregar a los cambios</Button>
         </div>
       </form>
@@ -90,12 +91,14 @@ function daySummary(slots) {
  */
 function DayEditor({ dayIndex, slots, onApply, onClose }) {
   const day = days[dayIndex];
-  const [draft, setDraft] = useState(() => slots.map((slot) => ({
+  const [initial] = useState(() => slots.map((slot) => ({
     startTime: slot.startTime.slice(0, 5), endTime: slot.endTime.slice(0, 5),
   })));
+  const [draft, setDraft] = useState(initial);
   const [targets, setTargets] = useState([]);
   const [error, setError] = useState('');
   const open = draft.length > 0;
+  const dirty = targets.length > 0 || JSON.stringify(draft) !== JSON.stringify(initial);
   const edit = (index, field, value) => {
     setError('');
     setDraft((current) => current.map((slot, position) => position === index ? { ...slot, [field]: value } : slot));
@@ -115,7 +118,7 @@ function DayEditor({ dayIndex, slots, onApply, onClose }) {
     onApply(draft, targets);
   }
   return (
-    <Dialog title={day} onClose={onClose} mobileClose={false}>
+    <Dialog title={day} onClose={onClose} mobileClose={false} dirty={dirty}>
       <form className="day-editor" onSubmit={submit} aria-label={`Horario del ${day.toLowerCase()}`}>
         <label className="day-editor__switch">
           <input type="checkbox" role="switch" checked={open} aria-label={`${day} abierto`}

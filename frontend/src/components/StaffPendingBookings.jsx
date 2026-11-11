@@ -5,6 +5,7 @@ import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
 import { statusTone } from '../admin/bookingUtils.js';
 import Toast from './admin/Toast.jsx';
+import { formatDateTime } from '../utils/dateFormat.js';
 
 const FILTERS = [
   ['ACTION_REQUIRED', 'Pendientes de aprobación'],
@@ -84,11 +85,9 @@ export default function StaffPendingBookings({
     {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
       <div>
         <h3>{item.clientName} · {item.serviceName}</h3>
-        <p>{item.professionalName} · {new Date(item.startsAt).toLocaleString('es-UY', {
-          dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23',
-        })}</p>
+        <p>{item.professionalName} · {formatDateTime(item.startsAt)}</p>
         <StatusBadge tone={statusTone(item.status)}>{bookingStatusInfo(item)[0]}</StatusBadge>
-        {item.heldUntil && <p>Plazo: {new Date(item.heldUntil).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}</p>}
+        {item.heldUntil && <p>Plazo: {formatDateTime(item.heldUntil, 'short')}</p>}
       </div>
       <div className="booking-pending-actions">
         {item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers

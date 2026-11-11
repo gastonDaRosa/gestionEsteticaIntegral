@@ -81,7 +81,7 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
 
   return (
     <Dialog title={`Rechazar el turno de ${item.clientName}`} onClose={onClose} busy={busy} mobileClose={false}
-      description={when(item)}>
+      dirty={detail.trim() !== ''} description={when(item)}>
       <form className="admin-dialog__body" onSubmit={submit} aria-label="Rechazar comprobante">
         <fieldset className="choice-chips">
           <legend>Motivo</legend>
@@ -106,7 +106,7 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
         </p>
         {error && <p role="alert" className="admin-alert">{error}</p>}
         <div className="admin-dialog__footer admin-dialog__footer--split">
-          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus>Volver</Button>
+          <Button variant="secondary" data-dialog-dismiss disabled={busy} data-autofocus>Volver</Button>
           <Button type="submit" variant="danger" disabled={busy}>
             {busy ? 'Rechazando…' : 'Rechazar turno'}
           </Button>

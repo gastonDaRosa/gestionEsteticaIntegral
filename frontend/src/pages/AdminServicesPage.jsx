@@ -32,6 +32,8 @@ const statusTones = { DRAFT: 'warning', PUBLISHED: 'success', INACTIVE: 'neutral
 function ServiceForm({ service, defaults, onSave, onCancel, saving, error, fieldErrors }) {
   const values = service ?? defaults;
   const title = service ? 'Editar servicio' : 'Nuevo servicio';
+  // Los campos no son controlados: basta con saber si el usuario tocó alguno.
+  const [dirty, setDirty] = useState(false);
 
   function submit(event) {
     event.preventDefault();
@@ -49,9 +51,9 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
   }
 
   return (
-    <Dialog title={title} onClose={onCancel} busy={saving} size="lg" variant="fullscreen"
+    <Dialog title={title} onClose={onCancel} busy={saving} size="lg" variant="fullscreen" dirty={dirty}
       description="Los cambios se aplican al catálogo y no modifican las reservas existentes.">
-      <form className="service-form" onSubmit={submit} aria-label={title}>
+      <form className="service-form" onSubmit={submit} aria-label={title} onChange={() => setDirty(true)}>
         <fieldset disabled={saving}>
           <legend className="sr-only">Datos del servicio</legend>
           {[
@@ -94,7 +96,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
           </p>
         )}
         <div className="admin-dialog__footer admin-dialog__footer--split">
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>
+          <Button variant="secondary" data-dialog-dismiss disabled={saving}>
             Cancelar
           </Button>
           <Button type="submit" disabled={saving}>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 
 /**
@@ -12,6 +12,9 @@ import Icon from './Icon.jsx';
  * - variant "fullscreen" ocupa toda la pantalla, con la X a la izquierda y los botones fijos abajo.
  * - footerLayout "split" pone los botones lado a lado (el principal más ancho);
  *   "stack" los apila con la acción principal arriba.
+ *
+ * Si dirty es true (hay cambios sin guardar), cerrar con la X, Escape, el fondo o un botón
+ * con data-dialog-dismiss pide confirmar antes de descartar lo escrito.
  */
 export default function Dialog({
   title,
@@ -25,10 +28,14 @@ export default function Dialog({
   variant = 'sheet',
   mobileClose = true,
   footerLayout = 'stack',
+  dirty = false,
 }) {
   const dialog = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
+  const discardTitleId = useId();
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const keepEditingButton = useRef(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -43,8 +50,19 @@ export default function Dialog({
     };
   }, []);
 
+  useEffect(() => {
+    if (confirmingDiscard) keepEditingButton.current?.focus();
+  }, [confirmingDiscard]);
+
   function requestClose() {
-    if (!busy) onClose();
+    if (busy) return;
+    if (dirty) setConfirmingDiscard(true);
+    else onClose();
+  }
+
+  function keepEditing() {
+    setConfirmingDiscard(false);
+    dialog.current?.querySelector('[data-autofocus]')?.focus();
   }
 
   const classes = [
@@ -64,10 +82,11 @@ export default function Dialog({
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
-        requestClose();
+        if (confirmingDiscard) keepEditing();
+        else requestClose();
       }}
       onClick={(event) => {
-        if (event.target === dialog.current) requestClose();
+        if (event.target === dialog.current || event.target.closest?.('[data-dialog-dismiss]')) requestClose();
       }}
     >
       <div className="admin-dialog__surface">
@@ -84,6 +103,18 @@ export default function Dialog({
         </div>
         <div className="admin-dialog__body">{children}</div>
         {footer && <div className={`admin-dialog__footer admin-dialog__footer--${footerLayout}`}>{footer}</div>}
+        {confirmingDiscard && (
+          <div className="admin-dialog__discard" role="alertdialog" aria-modal="true" aria-labelledby={discardTitleId}>
+            <div className="admin-dialog__discard-box">
+              <p id={discardTitleId}><strong>¿Descartar los cambios?</strong> Lo que modificaste no se va a guardar.</p>
+              <div className="admin-dialog__footer admin-dialog__footer--split">
+                <button type="button" ref={keepEditingButton} className="button button--secondary"
+                  onClick={keepEditing}>Seguir editando</button>
+                <button type="button" className="button button--danger" onClick={onClose}>Descartar</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </dialog>
   );

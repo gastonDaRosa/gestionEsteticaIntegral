@@ -1,20 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getProfile } from '../api/profileApi.js';
 import { SESSION_EXPIRED_EVENT } from '../api/httpClient.js';
+import { roleFromToken } from './tokenRole.js';
 
 const TOKEN_KEY = 'authToken';
 const EXPIRES_KEY = 'authTokenExpiresAt';
 const PROFILE_KEY = 'authProfile';
 
-// Solo orienta la interfaz; la API valida firma, cuenta y permisos vigentes.
-function roleFromToken(token) {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(payload)).role || null;
-  } catch {
-    return null;
-  }
-}
 
 function readProfile() {
   try {

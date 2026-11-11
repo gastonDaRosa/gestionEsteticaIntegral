@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { bookingReturnPath } from './auth/bookingReturnPath.js';
+import { bookingReturnPath, postLoginPath } from './auth/bookingReturnPath.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import AccountSectionPage from './pages/AccountSectionPage.jsx';
@@ -30,7 +30,7 @@ import ActivateAccountPage from './pages/ActivateAccountPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 
 export default function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const location = useLocation();
   return (
     <Routes>
@@ -114,7 +114,7 @@ export default function App() {
         <Route path="orientacion" element={<OrientationPage />} />
         <Route
           path="ingresar"
-          element={isAuthenticated ? <Navigate to={bookingReturnPath(location.search)} replace /> : <LoginPage />}
+          element={isAuthenticated ? <Navigate to={postLoginPath(location.search, role)} replace /> : <LoginPage />}
         />
         <Route
           path="registrarse"

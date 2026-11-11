@@ -21,30 +21,24 @@ import BookingPage from './pages/BookingPage.jsx';
 import MercadoPagoComingSoonPage from './pages/MercadoPagoComingSoonPage.jsx';
 import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
-import AdminBankTransferPage from './pages/AdminBankTransferPage.jsx';
+import AdminHomePage from './pages/AdminHomePage.jsx';
+import AdminPendingPage from './pages/AdminPendingPage.jsx';
+import AdminPaymentsPage from './pages/AdminPaymentsPage.jsx';
 import AdminBookingsPage from './pages/AdminBookingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import ActivateAccountPage from './pages/ActivateAccountPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 
 export default function App() {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated } = useAuth();
   const location = useLocation();
   return (
     <Routes>
       <Route path="admin/ingresar" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminLayout />}>
-        <Route
-          index
-          element={
-            <SectionPage
-              title={role === 'COLLABORATOR' ? 'Área profesional' : 'Administración'}
-              description={role === 'COLLABORATOR'
-                ? 'Consultá tus turnos y coordiná tus horarios.'
-                : 'Gestión de servicios, disponibilidad y usuarios.'}
-            />
-          }
-        />
+        <Route index element={<AdminHomePage />} />
+        <Route path="pendientes" element={<AdminPendingPage />} />
+        <Route path="pagos" element={<AdminPaymentsPage />} />
         <Route
           path="servicios"
           element={
@@ -52,7 +46,7 @@ export default function App() {
           }
         />
         <Route path="profesionales" element={<AdminProfessionalsPage />} />
-        <Route path="transferencias" element={<AdminBankTransferPage />} />
+        <Route path="transferencias" element={<Navigate to="/admin/pendientes" replace />} />
         <Route path="turnos" element={<AdminBookingsPage />} />
         <Route
           path="agenda"

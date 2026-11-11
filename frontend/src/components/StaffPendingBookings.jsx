@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { approveCashBooking, approveTransfer, downloadTransferProof,
   getStaffBookings } from '../api/bookingsApi.js';
 import { bookingStatusInfo } from './bookingStatusInfo.js';
+import StatusBadge from './admin/StatusBadge.jsx';
+import { statusTone } from '../admin/bookingUtils.js';
 
 const FILTERS = [
   ['ACTION_REQUIRED', 'Pendientes de aprobación'],
@@ -26,9 +28,11 @@ function matchesFilter(item, filter, canReviewTransfers) {
   return item.status === filter;
 }
 
-export default function StaffPendingBookings({ professionalId = null, canReviewTransfers = false }) {
+export default function StaffPendingBookings({
+  professionalId = null, canReviewTransfers = false, initialFilter = 'ACTION_REQUIRED',
+}) {
   const [bookings, setBookings] = useState(null);
-  const [filter, setFilter] = useState('ACTION_REQUIRED');
+  const [filter, setFilter] = useState(initialFilter);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [reviewing, setReviewing] = useState(null);
@@ -72,8 +76,8 @@ export default function StaffPendingBookings({ professionalId = null, canReviewT
         {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
-    {error && <p role="alert" className="booking-alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {error && <p role="alert" className="booking-alert admin-alert">{error}</p>}
+    {message && <p role="status" className="admin-notice">{message}</p>}
     {bookings === null && !error && <p>Cargando turnos…</p>}
     {visible?.length === 0 && <p>No hay turnos para este filtro.</p>}
     {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
@@ -82,7 +86,7 @@ export default function StaffPendingBookings({ professionalId = null, canReviewT
         <p>{item.professionalName} · {new Date(item.startsAt).toLocaleString('es-UY', {
           dateStyle: 'long', timeStyle: 'short',
         })}</p>
-        <p>{bookingStatusInfo(item)[0]}</p>
+        <StatusBadge tone={statusTone(item.status)}>{bookingStatusInfo(item)[0]}</StatusBadge>
         {item.heldUntil && <p>Plazo: {new Date(item.heldUntil).toLocaleString('es-UY')}</p>}
       </div>
       <div className="booking-pending-actions">

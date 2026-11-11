@@ -71,19 +71,33 @@ export function rejectTransfer(proofId, reason) {
   });
 }
 
-export async function downloadTransferProof(proofId) {
+/** Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. */
+export async function fetchTransferProof(proofId) {
   const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
   const token = localStorage.getItem('authToken');
   const response = await fetch(baseUrl + '/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!response.ok) throw new Error('No pudimos descargar el comprobante.');
-  const blob = await response.blob();
+  if (!response.ok) throw new Error('No pudimos abrir el comprobante.');
+  return response.blob();
+}
+
+export function proofFileName(proofId, type) {
+  return 'comprobante-' + proofId + (type === 'application/pdf' ? '.pdf'
+    : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg');
+}
+
+export async function downloadTransferProof(proofId) {
+  let blob;
+  try {
+    blob = await fetchTransferProof(proofId);
+  } catch {
+    throw new Error('No pudimos descargar el comprobante.');
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'comprobante-' + proofId + (blob.type === 'application/pdf' ? '.pdf'
-    : blob.type === 'image/png' ? '.png' : blob.type === 'image/webp' ? '.webp' : '.jpg');
+  link.download = proofFileName(proofId, blob.type);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

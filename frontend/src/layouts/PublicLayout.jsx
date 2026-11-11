@@ -3,6 +3,7 @@ import usePageNavigation from '../hooks/usePageNavigation.js';
 import Header from '../components/navigation/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import GoogleOneTap from '../components/auth/GoogleOneTap.jsx';
+import ErrorBoundary from '../components/ui/ErrorBoundary.jsx';
 
 export default function PublicLayout() {
   const main = usePageNavigation();
@@ -15,7 +16,9 @@ export default function PublicLayout() {
       <GoogleOneTap />
       <Header />
       <main id="main-content" ref={main} tabIndex={-1}>
-        <Outlet />
+        <ErrorBoundary inline>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <Footer />
     </div>

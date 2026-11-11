@@ -7,6 +7,7 @@ import usePendingCount from '../admin/usePendingCount.js';
 import Icon from '../components/admin/Icon.jsx';
 import logo from '../assets/logo.png';
 import '../styles/admin-panel.css';
+import ErrorBoundary from '../components/ui/ErrorBoundary.jsx';
 
 function PendingBadge({ count }) {
   if (!count) return null;
@@ -112,7 +113,9 @@ function StaffShell() {
         </aside>
 
         <main id="main-content" className="admin-main" ref={main} tabIndex={-1}>
-          <Outlet context={{ refreshPending }} />
+          <ErrorBoundary inline>
+            <Outlet context={{ refreshPending }} />
+          </ErrorBoundary>
         </main>
       </div>
 

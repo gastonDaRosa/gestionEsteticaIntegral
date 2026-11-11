@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getProfile } from '../api/profileApi.js';
+import { SESSION_EXPIRED_EVENT } from '../api/httpClient.js';
 
 const TOKEN_KEY = 'authToken';
 const EXPIRES_KEY = 'authTokenExpiresAt';
@@ -92,6 +93,13 @@ export function AuthProvider({ children }) {
     setToken(null);
     setProfile(null);
   }, []);
+
+  // Cualquier pedido que reciba 401 con el token actual avisa por este evento,
+  // así la sesión se cierra en un solo lugar y no depende de cada pantalla.
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, endSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, endSession);
+  }, [endSession]);
 
   // Con sesión, trae el perfil real del backend. Si el token ya no sirve
   // (vencido, cuenta bloqueada), la API responde 401 y se cierra la sesión.

@@ -1,4 +1,4 @@
-import { apiRequest } from './httpClient.js';
+import { apiFetch, apiRequest } from './httpClient.js';
 
 export function getBookingPreview(professionalServiceId, startsAt, signal) {
   const query = new URLSearchParams({ professionalServiceId, startsAt });
@@ -72,13 +72,11 @@ export function rejectTransfer(proofId, reason) {
 }
 
 /** Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. */
+// Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
 export async function fetchTransferProof(proofId) {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-  const token = localStorage.getItem('authToken');
-  const response = await fetch(baseUrl + '/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
-    headers: { Authorization: `Bearer ${token}` },
+  const response = await apiFetch('/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
+    timeoutMs: 60000,
   });
-  if (!response.ok) throw new Error('No pudimos abrir el comprobante.');
   return response.blob();
 }
 
@@ -88,12 +86,7 @@ export function proofFileName(proofId, type) {
 }
 
 export async function downloadTransferProof(proofId) {
-  let blob;
-  try {
-    blob = await fetchTransferProof(proofId);
-  } catch {
-    throw new Error('No pudimos descargar el comprobante.');
-  }
+  const blob = await fetchTransferProof(proofId);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

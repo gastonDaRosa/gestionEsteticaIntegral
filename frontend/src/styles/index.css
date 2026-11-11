@@ -513,3 +513,7 @@ h2 {
   .account-brand-copy { display: none; }
   .brand-logo { width: 56px; }
 }
+
+/* Pantalla de error general (ErrorBoundary) */
+.error-fallback { display: grid; gap: 0.75rem; max-width: 36rem; }
+.error-fallback__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }

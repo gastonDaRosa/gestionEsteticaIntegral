@@ -6,12 +6,9 @@ import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
-import { useAuth } from '../auth/AuthContext.jsx';
-import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { formatDateTime } from '../utils/dateFormat.js';
 
 export default function MyBookingsPage() {
-  const { role } = useAuth();
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -24,10 +21,6 @@ export default function MyBookingsPage() {
 
   return <section className="container page-section booking-page">
     <PageHeading title="Mis turnos" description="Consultá el estado y los datos de tus reservas." />
-    {role === 'COLLABORATOR' && <section aria-labelledby="staff-pending-title">
-      <h2 id="staff-pending-title">Turnos a mi cargo pendientes de aprobación</h2>
-      <StaffPendingBookings />
-    </section>}
     {error && <div className="booking-alert" role="alert">{error}</div>}
     {!error && bookings === null && <p role="status">Cargando tus turnos…</p>}
     {bookings?.length === 0 && <EmptyState title="Aún no tenés reservas">
@@ -43,8 +36,6 @@ export default function MyBookingsPage() {
         <Link to={'/mis-turnos/' + booking.bookingId}>Ver detalle</Link>
       </article>)}
     </div>}
-    <div className="hero-actions"><Button to="/tratamientos">Nueva reserva</Button>
-      {role === 'ADMIN' && <Button to="/admin/turnos" variant="secondary">Panel de turnos</Button>}
-      <Button to="/mi-cuenta" variant="secondary">Volver a mi cuenta</Button></div>
+    <div className="hero-actions"><Button to="/tratamientos">Nueva reserva</Button></div>
   </section>;
 }

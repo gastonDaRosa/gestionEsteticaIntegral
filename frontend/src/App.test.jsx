@@ -69,6 +69,13 @@ describe('Navegación pública', () => {
     expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
   });
 
+  it('en el sitio público "Mis turnos" lleva a las reservas propias aunque sea personal', () => {
+    renderApp('/mi-cuenta', 'ADMIN');
+    const navigation = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href')).toBe('/mis-turnos');
+    expect(screen.getByRole('link', { name: /Ver mis turnos/ }).getAttribute('href')).toBe('/mis-turnos');
+  });
+
   it('muestra los accesos profesionales en el panel', () => {
     renderApp('/admin', 'COLLABORATOR');
     expect(screen.getByText('Panel profesional')).toBeTruthy();

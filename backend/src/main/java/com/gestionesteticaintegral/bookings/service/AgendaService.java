@@ -142,7 +142,8 @@ public class AgendaService {
                         && rule.getStartTime().isBefore(end.toLocalTime())))
             return false;
         // Look back by the maximum configurable wait, then compare exact occupied intervals.
-        return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE)
+        return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE,
+                LocalDateTime.now(agendaClock))
                 .stream().noneMatch(booking -> booking.getEndsAt().plusMinutes(
                         booking.getProfessionalService().getTreatmentService().getWaitingMinutes()).isAfter(start));
     }

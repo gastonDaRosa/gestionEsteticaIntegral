@@ -1,14 +1,18 @@
 package com.gestionesteticaintegral.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
-import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Query;
+
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
+
+import jakarta.persistence.LockModeType;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("select b from Booking b where b.client.id = :clientId and b.requestKey = :requestKey")
@@ -46,4 +50,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :bookingId")
     Optional<Booking> lockById(UUID bookingId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.status in :statuses and b.heldUntil <= :now")
+    List<Booking> lockExpiredHolds(LocalDateTime now, List<BookingStatus> statuses);
 }

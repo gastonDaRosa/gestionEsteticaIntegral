@@ -78,6 +78,8 @@ app:
     transfer-validation-hold-hours: 24
     # RF09 / RF27: Plazo máximo de retención para pago en efectivo al asistir (24 horas)
     cash-approval-hold-hours: 24
+    # Intervalo de tiempo entre revisiones de hold expirados
+    hold-expiration-interval: PT1M
     # RF18 / CU14 / CU15: Antelación mínima para cancelar o reprogramar (24 horas)
     min-cancellation-notice-hours: 24
     # RF18 / CU15: Máximo de reprogramaciones autónomas por reserva (1 cambio)

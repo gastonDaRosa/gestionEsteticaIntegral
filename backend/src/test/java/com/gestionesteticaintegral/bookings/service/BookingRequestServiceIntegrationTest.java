@@ -63,6 +63,7 @@ import jakarta.persistence.EntityManager;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
     @Autowired BookingRequestService requests;
+    @Autowired BookingHoldExpirationService holdExpiration;
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @MockitoSpyBean BookingRepository bookings;
@@ -382,6 +383,50 @@ class BookingRequestServiceIntegrationTest {
         assertThat(results.stream().filter(value -> value instanceof ConflictException).count())
                 .isEqualTo(1);
         assertThat(bookings.count()).isEqualTo(before + 1);
+    }
+
+    @Test void expiredHoldReleasesTheSlotForAnotherClient() {
+        var fixture = fixture(LocalDateTime.of(2035, 6, 22, 10, 0));
+        var otherClient = newClient();
+        long before = bookings.count();
+        var first = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        transactions.executeWithoutResult(status -> entities
+                .createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
+                .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1))
+                .setParameter("id", first.bookingId())
+                .executeUpdate());
+
+        var second = requests.request(new BookingRequestCommand(otherClient,
+                fixture.offeringId(), fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID()));
+        assertThat(second.bookingId()).isNotNull();
+        assertThat(second.bookingId()).isNotEqualTo(first.bookingId());
+        assertThat(bookings.count()).isEqualTo(before + 2);
+    }
+
+    @Test void expireDueHoldsMarksOnlyOverdueBookingsAsExpired() {
+        // A: retención vencida
+        var overdueFixture = fixture(LocalDateTime.of(2035, 6, 23, 10, 0));
+        var overdue = requests.request(command(overdueFixture, PaymentMethod.CASH, UUID.randomUUID()));
+        transactions.executeWithoutResult(status -> entities
+                .createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
+                .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1))
+                .setParameter("id", overdue.bookingId())
+                .executeUpdate());
+
+        // C: retención vigente
+        var activeFixture = fixture(LocalDateTime.of(2035, 6, 24, 10, 0));
+        var active = requests.request(command(activeFixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        holdExpiration.expireDueHolds();
+
+        var expiredBooking = bookings.findById(overdue.bookingId()).orElseThrow();
+        assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(expiredBooking.getHeldUntil()).isNull();
+
+        var activeBooking = bookings.findById(active.bookingId()).orElseThrow();
+        assertThat(activeBooking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+        assertThat(activeBooking.getHeldUntil()).isNotNull();
     }
 
     private BookingRequestCommand command(Fixture fixture, PaymentMethod method, UUID key) {

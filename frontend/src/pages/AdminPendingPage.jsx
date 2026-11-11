@@ -23,6 +23,7 @@ import Dialog from '../components/admin/Dialog.jsx';
 import FilterChips from '../components/admin/FilterChips.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 import Icon from '../components/admin/Icon.jsx';
+import Toast from '../components/admin/Toast.jsx';
 
 const OTHER_REASON = 'Otro';
 const REJECT_REASONS = [
@@ -215,7 +216,6 @@ export default function AdminPendingPage() {
       <PageHeading title="Pendientes" description={isAdmin
         ? 'Turnos que esperan tu aprobación. Si vence el plazo, el horario se libera solo.'
         : 'Turnos en efectivo que esperan tu aprobación.'} />
-      {notice && <p role="status" className="admin-notice">{notice}</p>}
       {loadError && <div role="alert" className="admin-alert">
         <p>{loadError}</p>
         <Button variant="secondary" onClick={() => load()}>Reintentar</Button>
@@ -273,6 +273,7 @@ export default function AdminPendingPage() {
           () => rejectTransfer(dialog.item.proofId, reason),
           'Comprobante rechazado. El turno se canceló y el horario quedó libre.',
         )} />}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
       {dialog?.type === 'proof' && <ProofDialog item={dialog.item} onClose={() => setDialog(null)} />}
     </section>
   );

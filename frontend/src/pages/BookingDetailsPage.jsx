@@ -66,12 +66,12 @@ export default function BookingDetailsPage() {
       <BookingStatus booking={booking} />
       <div className="booking-summary"><h2>{booking.serviceName}</h2><dl>
         <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
-        <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', { dateStyle: 'full', timeStyle: 'short' })}</dd></div>
+        <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23' })}</dd></div>
         <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
         <div><dt>Medio de pago</dt><dd>{{ BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago' }[booking.paymentMethod] || 'Cuponera'}</dd></div>
         <div><dt>Precio acordado</dt><dd>{money(booking.agreedPrice)}</dd></div>
         <div><dt>Seña acordada</dt><dd>{money(booking.agreedDeposit)}</dd></div>
-        {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{new Date(booking.heldUntil).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</dd></div>}
+        {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{new Date(booking.heldUntil).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}</dd></div>}
       </dl></div>
       {booking.paymentMethod === 'BANK_TRANSFER' && booking.status === 'PENDING_PAYMENT' && <div className="booking-summary">
         <h2>Datos para transferir</h2>

@@ -8,6 +8,7 @@ import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import Icon from '../components/admin/Icon.jsx';
 import '../styles/admin-agenda.css';
+import Toast from '../components/admin/Toast.jsx';
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const emptyRestriction = () => ({ id: crypto.randomUUID(), startDate: '', endDate: '',
@@ -233,7 +234,7 @@ function AgendaContent() {
       <PageHeading title="Horarios del centro" description="Horario habitual y restricciones de la agenda del centro. Horas de Uruguay." />
       {loading && <p role="status">Cargando agenda…</p>}
       {error && <p role="alert" className="agenda-error admin-alert">{error}</p>}
-      {notice && <p role="status" className="admin-notice">{notice}</p>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
       {!loading && (!snapshot || stale) && <Button onClick={() => {
         setEditing(null); setConfirming(false); setAttempt((value) => value + 1);
       }}>Recargar agenda</Button>}
@@ -255,12 +256,25 @@ function AgendaContent() {
                 </li>;
               })}
             </ul>
-            <label className="admin-field agenda-advance">Antelación mínima (días calendario)<input type="number" required min="1" max="365" step="1"
-              value={draft.minimumAdvanceDays} onChange={(event) => changeDraft({ ...draft,
-                minimumAdvanceDays: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
-            <p className="admin-muted">Con 1 día se permite reservar hasta las 23:59 del día anterior; nunca para el mismo día.</p>
+            <div className="agenda-advance">
+              <span className="agenda-advance__copy">
+                <label htmlFor="minimum-advance">Reservar con anticipación</label>
+                <span id="minimum-advance-help">Con 1 día se puede reservar hasta las 23:59 del día anterior; nunca para el mismo día.</span>
+              </span>
+              <div className="stepper">
+                <button type="button" aria-label="Restar un día" disabled={Number(draft.minimumAdvanceDays) <= 1}
+                  onClick={() => changeDraft({ ...draft, minimumAdvanceDays: Math.max(1, Number(draft.minimumAdvanceDays) - 1) })}>−</button>
+                <input id="minimum-advance" type="number" required min="1" max="365" step="1" inputMode="numeric"
+                  aria-describedby="minimum-advance-help" value={draft.minimumAdvanceDays}
+                  onChange={(event) => changeDraft({ ...draft,
+                    minimumAdvanceDays: event.target.value === '' ? '' : Number(event.target.value) })} />
+                <span aria-hidden="true">{Number(draft.minimumAdvanceDays) === 1 ? 'día' : 'días'}</span>
+                <button type="button" aria-label="Sumar un día" disabled={Number(draft.minimumAdvanceDays) >= 365}
+                  onClick={() => changeDraft({ ...draft, minimumAdvanceDays: Math.min(365, Number(draft.minimumAdvanceDays) + 1) })}>+</button>
+              </div>
+            </div>
             <div className="admin-section__header">
-              <h2>Restricciones</h2>
+              <h2>Días bloqueados y excepciones</h2>
               <Button variant="secondary" onClick={() => { setEditing(emptyRestriction()); setError(''); }}>Nueva restricción</Button>
             </div>
             {!draft.restrictions.length && <p className="admin-empty">No hay restricciones configuradas.</p>}
@@ -281,8 +295,8 @@ function AgendaContent() {
                 </div>
               </li>)}
             </ul>
-            <div className="save-bar">
-              <span className="save-bar__status" aria-live="polite">{dirty ? 'Tenés cambios sin guardar' : 'Sin cambios pendientes'}</span>
+            <div className={`save-bar${dirty ? ' save-bar--floating' : ''}`}>
+              <span className="save-bar__status" aria-live="polite">{dirty ? 'Tenés cambios sin guardar' : 'Todo guardado'}</span>
               <Button variant="secondary" disabled={!dirty} onClick={() => {
                 setDraft(snapshot.definition); setError(''); setNotice('Cambios descartados.');
               }}>Cancelar cambios</Button>

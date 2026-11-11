@@ -907,7 +907,6 @@
 .hours-day__summary { flex: 1; min-width: 0; font-size: 0.875rem; color: var(--color-text); }
 .hours-day--closed .hours-day__summary { color: var(--color-muted); }
 .hours-day svg { flex-shrink: 0; color: var(--color-muted); }
-.agenda-advance { max-width: 20rem; }
 .agenda-page .agenda-list { gap: 0.5rem; }
 .agenda-page .agenda-list p { margin: 0.25rem 0; }
 .agenda-editor { display: grid; gap: 0.85rem; }
@@ -920,9 +919,6 @@
 .services-admin .service-form .service-field:has(textarea) { grid-column: 1 / -1; }
 .services-admin .service-toolbar .button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .save-bar {
-  position: sticky;
-  bottom: 5.5rem;
-  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -935,7 +931,19 @@
 }
 .save-bar__status { flex: 1 1 10rem; margin: 0; color: var(--color-muted); font-size: 0.875rem; }
 .save-bar p { flex: 1 1 10rem; margin: 0; color: var(--color-muted); font-size: 0.875rem; }
-@media (min-width: 1000px) { .save-bar { bottom: 1rem; } }
+.save-bar--floating {
+  position: sticky;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  z-index: 10;
+  border-color: var(--color-primary);
+  box-shadow: 0 -4px 16px rgba(41, 38, 62, 0.12);
+}
+.save-bar .button { min-height: 44px; }
+@media (max-width: 639px) {
+  .save-bar__status { flex-basis: 100%; }
+  .save-bar .button { flex: 1 1 0; white-space: nowrap; }
+}
+@media (min-width: 1000px) { .save-bar--floating { bottom: 1rem; } }
 
 .sr-only {
   position: absolute;
@@ -947,3 +955,115 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- Ajustes de diseño (2026-11-11) ---------- */
+/* Logo de la barra superior: texto claro sobre el violeta (contraste AA). */
+.admin-topbar .admin-brand { color: #ffffff; font-weight: 400; }
+.admin-topbar .admin-brand__copy strong { color: #ffffff; }
+.admin-topbar .admin-brand__copy small { color: var(--color-panel-contrast); }
+
+/* Horarios: secciones planas como el resto del panel, sin los recuadros lila del diseño anterior. */
+.admin-shell .agenda-page fieldset.admin-section { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.admin-shell .agenda-page .admin-section__legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.admin-shell .agenda-page h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; }
+.agenda-advance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.agenda-advance__copy { display: grid; gap: 0.15rem; flex: 1 1 14rem; }
+.admin-shell .agenda-page .agenda-advance__copy label { margin: 0; font-size: 0.9375rem; font-weight: 700; }
+.agenda-advance__copy span { font-size: 0.8125rem; color: var(--color-muted); }
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: 700 1.25rem/1 inherit;
+  cursor: pointer;
+}
+.stepper button:disabled { color: var(--color-border); cursor: not-allowed; }
+.stepper button:focus-visible { outline: 3px solid var(--color-primary); outline-offset: -3px; border-radius: var(--radius-control); }
+.stepper input {
+  width: 3rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  -moz-appearance: textfield;
+}
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+.stepper > span { padding: 0 0.5rem 0 0.25rem; font-size: 0.875rem; font-weight: 700; }
+
+/* Pendientes: botones en una fila, sin cortar "Ver comprobante". */
+.pending-card .admin-actions--fill { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pending-card .admin-actions--fill > .button { flex: 1 1 auto; min-width: max-content; white-space: nowrap; }
+
+/* Avisos breves de confirmación. */
+.admin-toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  z-index: 60;
+  width: min(28rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (min-width: 1000px) { .admin-toast-region { bottom: 1.5rem; } }
+.admin-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.5rem 0.625rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--color-panel);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  box-shadow: 0 12px 32px rgba(28, 20, 48, 0.28);
+  pointer-events: auto;
+  animation: toast-in 180ms ease-out;
+}
+.admin-toast > svg { flex-shrink: 0; color: #c8f2d4; }
+.admin-toast > span { flex: 1; }
+.admin-toast .icon-button { width: 36px; height: 36px; background: transparent; color: #ffffff; }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .admin-toast { animation: none; } }
+
+/* Los estilos viejos de admin-agenda.css no deben pintar el aviso ni el selector de días. */
+.admin-shell .agenda-page > .admin-toast-region { padding: 0; border: 0; background: none; }
+.admin-shell .agenda-page .stepper input {
+  width: 2.5rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.admin-shell .agenda-page .admin-section__header { flex-wrap: wrap; }
+.admin-shell .agenda-page .admin-section__header .button { white-space: nowrap; }

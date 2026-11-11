@@ -15,6 +15,7 @@ import FilterChips from '../components/admin/FilterChips.jsx';
 import Icon from '../components/admin/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 import '../styles/admin-services.css';
+import Toast from '../components/admin/Toast.jsx';
 
 const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 const statusLabels = { DRAFT: 'Borrador', PUBLISHED: 'Publicado', INACTIVE: 'Inactivo' };
@@ -294,11 +295,6 @@ function ServicesContent() {
               Nuevo servicio
             </Button>
           </div>
-          {notice && (
-            <p className="service-feedback admin-notice" role="status">
-              {notice}
-            </p>
-          )}
           {services.length === 0 ? (
             <p className="service-feedback admin-empty">
               Todavía no hay servicios. Creá el primero para comenzar.
@@ -371,6 +367,7 @@ function ServicesContent() {
               ))}
             </ul>
           )}
+          <Toast message={notice} onDismiss={() => setNotice('')} />
           {confirmation && (
             <StatusChangeDialog
               confirmation={confirmation}

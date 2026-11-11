@@ -53,7 +53,7 @@ export function sortByStart(items) {
   return [...items].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 }
 
-const time = new Intl.DateTimeFormat('es-UY', { hour: '2-digit', minute: '2-digit' });
+const time = new Intl.DateTimeFormat('es-UY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const longDate = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDate = new Intl.DateTimeFormat('es-UY', { weekday: 'short', day: 'numeric', month: 'numeric' });
 

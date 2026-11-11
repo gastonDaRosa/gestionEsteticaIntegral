@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { getBankTransferSettings, saveBankTransferSettings } from '../api/bookingsApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
+import Toast from '../components/admin/Toast.jsx';
 
 const FIELDS = [
   ['bankName', 'Banco', 120],
@@ -65,8 +66,8 @@ function PaymentsContent() {
           <Button type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar datos bancarios'}</Button>
         </div>
       </form>}
-      {message && <p role={message.ok ? 'status' : 'alert'}
-        className={message.ok ? 'admin-notice' : 'admin-alert'}>{message.text}</p>}
+      {message && !message.ok && <p role="alert" className="admin-alert">{message.text}</p>}
+      <Toast message={message?.ok ? message.text : ''} onDismiss={() => setMessage(null)} />
       <p className="admin-muted">
         Los comprobantes que suben los clientes se revisan en <Link to="/admin/pendientes">Pendientes</Link>.
       </p>

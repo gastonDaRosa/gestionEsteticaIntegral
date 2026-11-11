@@ -159,3 +159,19 @@ it('retries a loading error and ends the session on unauthorized responses', asy
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
   await waitFor(() => expect(endSession).toHaveBeenCalled());
 });
+
+it('changes the minimum advance with the stepper without going below one day', async () => {
+  saveAgenda.mockImplementation(async (value) => ({ ...value, version: 0 }));
+  page(); await loaded();
+  expect(screen.getByRole('button', { name: 'Restar un día' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sumar un día' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sumar un día' }));
+  expect(screen.getByLabelText('Reservar con anticipación')).toHaveValue(3);
+  expect(screen.getByText('Tenés cambios sin guardar')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await screen.findByText('Configuración guardada correctamente.');
+  expect(saveAgenda).toHaveBeenCalledWith(expect.objectContaining({
+    definition: expect.objectContaining({ minimumAdvanceDays: 3 }),
+  }));
+});

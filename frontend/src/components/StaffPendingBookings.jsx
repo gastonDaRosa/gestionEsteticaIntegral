@@ -4,6 +4,7 @@ import { approveCashBooking, approveTransfer, downloadTransferProof,
 import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
 import { statusTone } from '../admin/bookingUtils.js';
+import Toast from './admin/Toast.jsx';
 
 const FILTERS = [
   ['ACTION_REQUIRED', 'Pendientes de aprobación'],
@@ -77,17 +78,17 @@ export default function StaffPendingBookings({
       </select>
     </label>
     {error && <p role="alert" className="booking-alert admin-alert">{error}</p>}
-    {message && <p role="status" className="admin-notice">{message}</p>}
+    <Toast message={message} onDismiss={() => setMessage('')} />
     {bookings === null && !error && <p>Cargando turnos…</p>}
     {visible?.length === 0 && <p>No hay turnos para este filtro.</p>}
     {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
       <div>
         <h3>{item.clientName} · {item.serviceName}</h3>
         <p>{item.professionalName} · {new Date(item.startsAt).toLocaleString('es-UY', {
-          dateStyle: 'long', timeStyle: 'short',
+          dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23',
         })}</p>
         <StatusBadge tone={statusTone(item.status)}>{bookingStatusInfo(item)[0]}</StatusBadge>
-        {item.heldUntil && <p>Plazo: {new Date(item.heldUntil).toLocaleString('es-UY')}</p>}
+        {item.heldUntil && <p>Plazo: {new Date(item.heldUntil).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}</p>}
       </div>
       <div className="booking-pending-actions">
         {item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers

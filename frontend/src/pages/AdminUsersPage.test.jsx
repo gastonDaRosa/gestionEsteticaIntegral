@@ -57,13 +57,16 @@ it('denies customers and visitors before loading accounts', () => {
 it('filters accounts and cancels an edit without saving', async () => {
   show();
   await screen.findByText('Ana');
-  fireEvent.change(screen.getByLabelText('Filtrar por rol'), { target: { value: 'COLLABORATOR' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Colaboradores' }));
   await waitFor(() =>
     expect(api.listUsers).toHaveBeenLastCalledWith('COLLABORATOR', 0, expect.any(AbortSignal))
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Ana' }));
+  expect(screen.getByRole('dialog', { name: 'Editar usuario' })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Cambio cancelado' } });
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(api.saveUser).not.toHaveBeenCalled();
 });
 it('creates a collaborator with explicit permissions and no password', async () => {
@@ -89,12 +92,12 @@ it('requires confirmation before disabling an account', async () => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   show();
-  fireEvent.click(await screen.findByRole('button', { name: 'Deshabilitar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Deshabilitar Ana' }));
   expect(screen.getByRole('dialog', { name: 'Deshabilitar acceso' })).toBeTruthy();
   expect(api.setUserEnabled).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Deshabilitar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Deshabilitar Ana' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar deshabilitación' }));
   await waitFor(() => expect(api.setUserEnabled).toHaveBeenCalledWith(account.id, false));
 });
@@ -104,7 +107,7 @@ it('shows API validation errors without losing the form', async () => {
     body: { errors: { email: 'Correo duplicado' } },
   });
   show();
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Ana' }));
   fireEvent.submit(screen.getByRole('form', { name: 'Editar usuario' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Correo duplicado');
   expect(screen.getByRole('form', { name: 'Editar usuario' })).toBeTruthy();
@@ -129,4 +132,26 @@ it('activates once using the fragment token and removes it from the address', as
   );
   expect(await screen.findByRole('link', { name: 'Iniciar sesión' })).toBeTruthy();
   window.history.replaceState(null, '', '/');
+});
+it('sends a verified email change from the edit dialog', async () => {
+  api.requestEmailChange.mockResolvedValue(null);
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Ana' }));
+  fireEvent.change(screen.getByLabelText(/Nuevo correo/), { target: { value: 'nuevo@example.test' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar verificación' }));
+  await waitFor(() => expect(api.requestEmailChange).toHaveBeenCalledWith('user13', 'nuevo@example.test'));
+  expect(await screen.findByText(/Enviamos el enlace de verificación a nuevo@example.test/)).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Editar usuario' })).toBeTruthy();
+});
+it('does not offer disabling your own active account and lets pending invitations be resent', async () => {
+  api.listUsers.mockResolvedValue({ content: [
+    { ...account, id: 'admin13', name: 'Leniza', role: 'ADMIN' },
+    { ...account, id: 'pending', name: 'Sofía', status: 'DISABLED', hasAccess: false },
+  ], last: true });
+  api.inviteUser.mockResolvedValue(null);
+  show();
+  expect(await screen.findByText('Pendiente de activación')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Deshabilitar Leniza' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reenviar activación a Sofía' }));
+  await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith('pending'));
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
@@ -9,13 +9,25 @@ import {
   requestEmailChange,
   findClients,
 } from '../api/usersApi.js';
-import '../styles/admin-users.css';
+import PageHeading from '../components/ui/PageHeading.jsx';
+import Button from '../components/ui/Button.jsx';
+import Dialog from '../components/admin/Dialog.jsx';
+import FilterChips from '../components/admin/FilterChips.jsx';
+import Icon from '../components/admin/Icon.jsx';
+import StatusBadge from '../components/admin/StatusBadge.jsx';
+import Toast from '../components/admin/Toast.jsx';
 
 const roles = { CUSTOMER: 'Cliente', ADMIN: 'Administrador', COLLABORATOR: 'Colaborador' };
 const permissions = {
   MANAGE_SERVICES: 'Administrar servicios',
   MANAGE_AGENDA: 'Configurar disponibilidad',
 };
+const ROLE_FILTERS = [
+  { value: '', label: 'Todos' },
+  { value: 'CUSTOMER', label: 'Clientes' },
+  { value: 'COLLABORATOR', label: 'Colaboradores' },
+  { value: 'ADMIN', label: 'Administradores' },
+];
 const empty = {
   name: '',
   email: '',
@@ -26,31 +38,178 @@ const empty = {
   verification: '',
 };
 
-function StatusConfirmation({ user, busy, error, onCancel, onConfirm }) {
-  const dialog = useRef(null);
-  const enabled = user.status !== 'ACTIVE';
+function errorText(failure) {
+  return [failure.message, ...Object.values(failure.body?.errors || {})].join('. ');
+}
+
+function accessInfo(user) {
+  if (user.status === 'ACTIVE') return ['Habilitado', 'success'];
+  return user.hasAccess ? ['Deshabilitado', 'neutral'] : ['Pendiente de activación', 'warning'];
+}
+
+/** Alta y edición en un modal: los datos de la cuenta y, al editar, el cambio verificado de correo. */
+function UserForm({ user, isSelf, busy, error, onSave, onEmailChange, onCancel }) {
+  const [draft, setDraft] = useState(() => user ? { ...user, phone: user.phone || '', verification: '' } : { ...empty });
+  const [clientSearch, setClientSearch] = useState('');
+  const [candidates, setCandidates] = useState([]);
+  const [searchError, setSearchError] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [emailSent, setEmailSent] = useState('');
+  const editing = Boolean(user);
+  const title = editing ? 'Editar usuario' : 'Nuevo usuario';
+  const selectingClient = !editing && draft.role === 'CUSTOMER';
+  const dirty = newEmail.trim() !== '' || JSON.stringify(draft)
+    !== JSON.stringify(user ? { ...user, phone: user.phone || '', verification: '' } : empty);
+
   useEffect(() => {
-    const element = dialog.current;
-    const previousFocus = document.activeElement;
-    element.showModal();
-    return () => { element.close(); previousFocus?.focus(); };
-  }, []);
-  return <dialog ref={dialog} className="user-status-dialog" aria-labelledby="user-status-title"
-    aria-describedby="user-status-description" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>
-    <span className="user-status-dialog__badge">Acceso de usuario</span>
-    <h2 id="user-status-title">{enabled ? 'Habilitar' : 'Deshabilitar'} acceso</h2>
-    <p className="user-status-dialog__name">{user.name || user.email}</p>
-    <p id="user-status-description">{enabled
-      ? 'Esta cuenta podrá volver a ingresar al sistema con sus permisos actuales.'
-      : 'Esta cuenta no podrá ingresar ni seguir utilizando su sesión. Sus datos e historial se conservarán.'}</p>
-    {error && <p role="alert">{error}</p>}
-    <div className="user-status-dialog__actions">
-      <button type="button" className="button button--secondary" autoFocus disabled={busy} onClick={onCancel}>Cancelar</button>
-      <button type="button" className="button button--primary" disabled={busy} onClick={onConfirm}>
-        {busy ? 'Guardando…' : enabled ? 'Confirmar habilitación' : 'Confirmar deshabilitación'}
-      </button>
-    </div>
-  </dialog>;
+    if (!selectingClient) return undefined;
+    const controller = new AbortController();
+    findClients(clientSearch, controller.signal)
+      .then((data) => setCandidates(data.content))
+      .catch((failure) => {
+        if (!controller.signal.aborted) setSearchError(failure.message);
+      });
+    return () => controller.abort();
+  }, [clientSearch, selectingClient]);
+
+  const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+
+  function submit(event) {
+    event.preventDefault();
+    onSave({ ...draft, phone: draft.phone || null, clientId: editing ? null : draft.clientId || null });
+  }
+
+  async function sendEmailChange() {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
+      setEmailError('Escribí un correo válido.');
+      return;
+    }
+    setEmailError('');
+    setEmailSent('');
+    const email = newEmail.trim();
+    if (await onEmailChange(email)) {
+      setNewEmail('');
+      setEmailSent(`Enviamos el enlace de verificación a ${email}.`);
+    }
+  }
+
+  return (
+    <Dialog title={title} onClose={onCancel} busy={busy} size="lg" variant="fullscreen" dirty={dirty}
+      description={editing ? user.email : 'La persona recibe un enlace por correo para activar su cuenta.'}>
+      <form className="user-form" onSubmit={submit} aria-label={title}>
+        <fieldset disabled={busy}>
+          <legend className="sr-only">Datos de la cuenta</legend>
+          <label className="admin-field">Nombre
+            <input required maxLength={100} value={draft.name || ''} data-autofocus
+              onChange={(event) => change('name', event.target.value)} />
+          </label>
+          {editing ? (
+            <div className="user-email">
+              <p className="admin-field">Correo de acceso <span className="user-email__current">{draft.email}</span></p>
+              <label className="admin-field">Nuevo correo <small>Opcional</small>
+                <input type="email" maxLength={254} value={newEmail} aria-invalid={Boolean(emailError)}
+                  onChange={(event) => { setNewEmail(event.target.value); setEmailError(''); }} />
+              </label>
+              {emailError && <p role="alert" className="admin-alert">{emailError}</p>}
+              {emailSent && <p role="status" className="admin-callout">{emailSent}</p>}
+              <p className="admin-muted">
+                Le enviamos un enlace a la nueva dirección; el correo actual sigue vigente hasta que lo confirme.
+                La identidad de Google se conserva.
+              </p>
+              <Button variant="secondary" disabled={busy || !newEmail.trim()} onClick={sendEmailChange}>
+                Enviar verificación
+              </Button>
+            </div>
+          ) : (
+            <label className="admin-field">Correo de acceso
+              <input type="email" required maxLength={254} value={draft.email}
+                onChange={(event) => change('email', event.target.value)} />
+            </label>
+          )}
+          <label className="admin-field">Teléfono <small>Opcional</small>
+            <input type="tel" pattern="\+?[0-9]{8,15}" value={draft.phone || ''} placeholder="099123456"
+              onChange={(event) => change('phone', event.target.value)} />
+          </label>
+          <label className="admin-field">Rol
+            <select value={draft.role} disabled={isSelf}
+              onChange={(event) => setDraft((current) => ({
+                ...current, role: event.target.value, permissions: [], clientId: '', verification: '',
+              }))}>
+              {Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {isSelf && <small>No podés cambiar tu propio rol.</small>}
+          </label>
+          {draft.role === 'COLLABORATOR' && (
+            <fieldset className="user-form__group">
+              <legend>Funciones autorizadas</legend>
+              {Object.entries(permissions).map(([value, label]) => (
+                <label key={value} className="agenda-check">
+                  <input type="checkbox" checked={draft.permissions.includes(value)}
+                    onChange={(event) => change('permissions', event.target.checked
+                      ? [...draft.permissions, value]
+                      : draft.permissions.filter((permission) => permission !== value))} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {selectingClient && (
+            <fieldset className="user-form__group">
+              <legend>Cliente existente <small>Opcional</small></legend>
+              <label className="admin-field">Buscar cliente por nombre
+                <input value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} />
+              </label>
+              {searchError && <p role="alert" className="admin-alert">{searchError}</p>}
+              <label className="admin-field">Cliente
+                <select value={draft.clientId} onChange={(event) => change('clientId', event.target.value)}>
+                  <option value="">Crear cliente nuevo</option>
+                  {candidates.map((client) => (
+                    <option key={client.id} value={client.id}>
+                      {client.name} — {client.phone || 'Sin teléfono'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {draft.clientId && (
+                <label className="admin-field">Cómo verificaste la identidad
+                  <textarea required minLength={10} maxLength={500} rows={3} value={draft.verification}
+                    onChange={(event) => change('verification', event.target.value)} />
+                </label>
+              )}
+              <p className="admin-muted">No se vinculan clientes automáticamente por coincidencia de correo.</p>
+            </fieldset>
+          )}
+        </fieldset>
+        {error && <p role="alert" className="admin-alert">{error}</p>}
+        <div className="admin-dialog__footer admin-dialog__footer--split">
+          <Button variant="secondary" data-dialog-dismiss disabled={busy}>Cancelar</Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear y enviar invitación'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function StatusConfirmation({ user, busy, error, onCancel, onConfirm }) {
+  const enabling = user.status !== 'ACTIVE';
+  return (
+    <Dialog title={`${enabling ? 'Habilitar' : 'Deshabilitar'} acceso`} description={user.name || user.email}
+      onClose={onCancel} busy={busy} mobileClose={false} footerLayout="split"
+      footer={<>
+        <Button variant="secondary" disabled={busy} onClick={onCancel} data-autofocus>Cancelar</Button>
+        <Button variant={enabling ? 'primary' : 'danger'} disabled={busy} onClick={onConfirm}>
+          {busy ? 'Guardando…' : enabling ? 'Confirmar habilitación' : 'Confirmar deshabilitación'}
+        </Button>
+      </>}>
+      <p className={enabling ? 'admin-muted' : 'admin-warning'}>{enabling
+        ? 'Esta cuenta podrá volver a ingresar al sistema con sus permisos actuales.'
+        : 'Esta cuenta no podrá ingresar ni seguir usando su sesión. Sus datos, reservas e historial se conservan y podés volver a habilitarla.'}</p>
+      {error && <p role="alert" className="admin-alert">{error}</p>}
+    </Dialog>
+  );
 }
 
 function Users() {
@@ -58,344 +217,141 @@ function Users() {
   const [role, setRole] = useState('');
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
-  const [draft, setDraft] = useState(null);
+  // undefined: modal cerrado; null: usuario nuevo; objeto: usuario en edición.
+  const [editing, setEditing] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dialogError, setDialogError] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingStatus, setPendingStatus] = useState(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [clientSearch, setClientSearch] = useState('');
-  const [candidates, setCandidates] = useState([]);
-  const [newEmail, setNewEmail] = useState('');
-  const selectingClient = Boolean(draft && !draft.id && draft.role === 'CUSTOMER');
-  useEffect(() => {
-    if (!selectingClient) return undefined;
-    const controller = new AbortController();
-    findClients(clientSearch, controller.signal)
-      .then((data) => setCandidates(data.content))
-      .catch((e) => {
-        if (e.name !== 'AbortError') setError(e.message);
-      });
-    return () => controller.abort();
-  }, [clientSearch, selectingClient]);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
     listUsers(role, page, controller.signal)
       .then(setResult)
-      .catch((e) => {
-        if (e.name !== 'AbortError') setError(e.message);
+      .catch((failure) => {
+        if (!controller.signal.aborted) setError(failure.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
   }, [role, page, revision]);
-  async function run(action, message, close = false) {
+
+  /** Ejecuta una acción; en un modal el error se muestra adentro para no perder lo escrito. */
+  async function run(action, message, inDialog = false) {
     setBusy(true);
     setError('');
+    setDialogError('');
     setNotice('');
     try {
       await action();
       setNotice(message);
-      if (close) setDraft(null);
-      setRevision((v) => v + 1);
+      setRevision((value) => value + 1);
       return true;
     } catch (failure) {
-      setError([failure.message, ...Object.values(failure.body?.errors || {})].join('. '));
+      (inDialog ? setDialogError : setError)(errorText(failure));
       return false;
     } finally {
       setBusy(false);
     }
   }
-  function submit(event) {
-    event.preventDefault();
-    run(
-      () =>
-        saveUser(
-          {
-            ...draft,
-            phone: draft.phone || null,
-            clientId: draft.id ? null : draft.clientId || null,
-          },
-          draft.id
-        ),
-      draft.id
-        ? 'Usuario actualizado'
-        : 'Cuenta registrada. Se envió el enlace de activación por correo.',
-      true
-    );
+
+  function openForm(user) {
+    setDialogError('');
+    setEditing(user);
   }
-  const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+
+  async function save(user) {
+    const saved = await run(() => saveUser(user, editing?.id),
+      editing ? 'Usuario actualizado.' : 'Cuenta registrada. Se envió el enlace de activación por correo.', true);
+    if (saved) setEditing(undefined);
+  }
+
   return (
     <section className="admin-page users-page">
-      <h1>Usuarios y roles</h1>
-      <p>Deshabilitar el acceso conserva los datos y antecedentes del cliente.</p>
-      <label>
-        Filtrar por rol
-        <select
-          value={role}
-          onChange={(e) => {
-            setRole(e.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="">Todos</option>
-          {Object.entries(roles).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        disabled={busy}
-        onClick={() => {
-          setDraft({ ...empty });
-          setError('');
-        }}
-      >
-        Nuevo usuario
-      </button>
-      {error && !pendingStatus && <p role="alert">{error}</p>}
-      {pendingStatus && <StatusConfirmation user={pendingStatus} busy={busy} error={error}
-        onCancel={() => { setPendingStatus(null); setError(''); }}
-        onConfirm={async () => {
-          const saved = await run(() => setUserEnabled(pendingStatus.id, pendingStatus.status !== 'ACTIVE'), 'Estado de acceso actualizado');
-          if (saved) setPendingStatus(null);
-        }} />}
-      {notice && <p role="status">{notice}</p>}
-      {draft && (
-        <form onSubmit={submit} aria-label={draft.id ? 'Editar usuario' : 'Nuevo usuario'}>
-          <h2>{draft.id ? 'Editar usuario' : 'Nuevo usuario'}</h2>
-          <fieldset disabled={busy}>
-            <legend>Datos de la cuenta</legend>
-            <label>
-              Nombre
-              <input
-                required
-                maxLength={100}
-                value={draft.name || ''}
-                onChange={(e) => change('name', e.target.value)}
-              />
-            </label>
-            <label>
-              Correo de acceso
-              <input
-                type="email"
-                required
-                maxLength={254}
-                disabled={Boolean(draft.id)}
-                value={draft.email}
-                onChange={(e) => change('email', e.target.value)}
-              />
-            </label>
-            {draft.id && (
-              <p>
-                El cambio de correo se verifica mediante un enlace enviado a la nueva dirección. La
-                identidad de Google se conserva.
-              </p>
-            )}
-            <label>
-              Teléfono
-              <input
-                type="tel"
-                pattern="\+?[0-9]{8,15}"
-                value={draft.phone || ''}
-                onChange={(e) => change('phone', e.target.value)}
-              />
-            </label>
-            <label>
-              Rol
-              <select
-                value={draft.role}
-                disabled={draft.id === profile?.id}
-                onChange={(e) =>
-                  setDraft((v) => ({
-                    ...v,
-                    role: e.target.value,
-                    permissions: [],
-                    clientId: '',
-                    verification: '',
-                  }))
-                }
-              >
-                {Object.entries(roles).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {draft.role === 'COLLABORATOR' && (
-              <fieldset>
-                <legend>Funciones autorizadas</legend>
-                {Object.entries(permissions).map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      type="checkbox"
-                      checked={draft.permissions.includes(value)}
-                      onChange={(e) =>
-                        change(
-                          'permissions',
-                          e.target.checked
-                            ? [...draft.permissions, value]
-                            : draft.permissions.filter((p) => p !== value)
-                        )
-                      }
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            {!draft.id && draft.role === 'CUSTOMER' && (
-              <fieldset>
-                <legend>Cliente existente (opcional)</legend>
-                <label>
-                  Buscar cliente por nombre
-                  <input value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} />
-                </label>
-                <label>
-                  Cliente
-                  <select
-                    value={draft.clientId}
-                    onChange={(e) => change('clientId', e.target.value)}
-                  >
-                    <option value="">Crear cliente nuevo</option>
-                    {candidates.map((client) => (
-                      <option key={client.id} value={client.id}>
-                        {client.name} — {client.phone || 'Sin teléfono'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {draft.clientId && (
-                  <label>
-                    Cómo verificaste la identidad
-                    <textarea
-                      required
-                      minLength={10}
-                      maxLength={500}
-                      value={draft.verification}
-                      onChange={(e) => change('verification', e.target.value)}
-                    />
-                  </label>
-                )}
-                <p>No se vinculan clientes automáticamente por coincidencia de correo.</p>
-              </fieldset>
-            )}
-            <button type="submit">{busy ? 'Guardando…' : 'Confirmar'}</button>
-            <button type="button" onClick={() => setDraft(null)}>
-              Cancelar
-            </button>
-          </fieldset>
-        </form>
-      )}
-      {draft?.id && (
-        <form
-          aria-label="Cambiar correo de acceso"
-          onSubmit={(event) => {
-            event.preventDefault();
-            run(
-              () => requestEmailChange(draft.id, newEmail),
-              'Se envió el enlace de verificación al nuevo correo. El correo actual sigue vigente hasta confirmar.'
-            );
-          }}
-        >
-          <fieldset disabled={busy}>
-            <legend>Cambio verificado de correo (acceso local)</legend>
-            <label>
-              Nuevo correo
-              <input
-                type="email"
-                required
-                maxLength={254}
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-              />
-            </label>
-            <button type="submit">Enviar verificación</button>
-          </fieldset>
-        </form>
-      )}
-      {loading ? (
-        <p role="status">Cargando usuarios…</p>
-      ) : (
+      <PageHeading title="Usuarios y roles"
+        description="Deshabilitar el acceso conserva los datos, reservas e historial de la cuenta." />
+      <div className="service-toolbar">
+        <FilterChips label="Filtrar por rol" options={ROLE_FILTERS} value={role}
+          onChange={(value) => { setRole(value); setPage(0); }} />
+        <Button disabled={busy} onClick={() => openForm(null)}>
+          <Icon name="plus" size={18} />
+          Nuevo usuario
+        </Button>
+      </div>
+      {error && <p role="alert" className="admin-alert">{error}</p>}
+      {loading ? <p role="status">Cargando usuarios…</p> : result && (
         <>
-          <div className="users-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Correo</th>
-                  <th>Rol</th>
-                  <th>Acceso</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result?.content.map((user) => (
-                  <tr key={user.id}>
-                    <td>{user.name || 'Sin nombre'}</td>
-                    <td>{user.email}</td>
-                    <td>{roles[user.role]}</td>
-                    <td>
-                      {user.status === 'ACTIVE'
-                        ? 'Habilitado'
-                        : user.hasAccess
-                          ? 'Deshabilitado'
-                          : 'Pendiente de activación'}
-                    </td>
-                    <td>
-                      <button
-                        disabled={busy}
-                        onClick={() => setDraft({ ...user, verification: '' })}
-                      >
-                        Editar
-                      </button>
-                      {user.hasAccess ? (
-                        <button
-                          disabled={busy || (user.id === profile?.id && user.status === 'ACTIVE')}
-                          onClick={() => {
-                            setError('');
-                            setPendingStatus(user);
-                          }}
-                        >
-                          {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Habilitar'}
-                        </button>
-                      ) : (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            run(
-                              () => inviteUser(user.id),
-                              'Invitación enviada. Los enlaces anteriores dejaron de ser válidos.'
-                            )
-                          }
-                        >
+          {result.content.length === 0
+            ? <p className="admin-empty">No hay usuarios para este filtro.</p>
+            : <ul className="user-list" aria-label="Usuarios">
+              {result.content.map((user) => {
+                const [accessLabel, tone] = accessInfo(user);
+                const name = user.name || 'Sin nombre';
+                const isSelf = user.id === profile?.id;
+                return (
+                  <li key={user.id} className="user-card">
+                    <div className="user-card__info">
+                      <h2>{name}{isSelf && <small> (vos)</small>}</h2>
+                      <p className="user-card__email">{user.email}</p>
+                      <div className="user-card__badges">
+                        <span className="user-card__role">{roles[user.role]}</span>
+                        <StatusBadge tone={tone}>{accessLabel}</StatusBadge>
+                      </div>
+                    </div>
+                    <div className="user-card__actions">
+                      <Button variant="secondary" disabled={busy} aria-label={`Editar ${name}`}
+                        onClick={() => openForm(user)}>Editar</Button>
+                      {!user.hasAccess && (
+                        <Button variant="ghost" disabled={busy} aria-label={`Reenviar activación a ${name}`}
+                          onClick={() => run(() => inviteUser(user.id),
+                            'Invitación enviada. Los enlaces anteriores dejaron de ser válidos.')}>
                           Reenviar activación
-                        </button>
+                        </Button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {result?.content.length === 0 && <p>No hay usuarios para este filtro.</p>}
-          <nav aria-label="Páginas de usuarios">
-            <button disabled={page === 0 || busy} onClick={() => setPage((p) => p - 1)}>
+                      {user.hasAccess && !(isSelf && user.status === 'ACTIVE') && (
+                        <Button variant="ghost" disabled={busy}
+                          aria-label={`${user.status === 'ACTIVE' ? 'Deshabilitar' : 'Habilitar'} ${name}`}
+                          onClick={() => { setDialogError(''); setPendingStatus(user); }}>
+                          {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Habilitar'}
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>}
+          {(page > 0 || !result.last) && <nav className="user-pagination" aria-label="Páginas de usuarios">
+            <Button variant="secondary" disabled={page === 0 || busy} onClick={() => setPage((value) => value - 1)}>
               Anterior
-            </button>
+            </Button>
             <span>Página {page + 1}</span>
-            <button disabled={!result || result.last || busy} onClick={() => setPage((p) => p + 1)}>
+            <Button variant="secondary" disabled={result.last || busy} onClick={() => setPage((value) => value + 1)}>
               Siguiente
-            </button>
-          </nav>
+            </Button>
+          </nav>}
         </>
+      )}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
+      {editing !== undefined && (
+        <UserForm key={editing?.id || 'new'} user={editing} isSelf={editing?.id === profile?.id} busy={busy}
+          error={dialogError} onSave={save} onCancel={() => setEditing(undefined)}
+          onEmailChange={(email) => run(() => requestEmailChange(editing.id, email),
+            'Se envió el enlace de verificación al nuevo correo. El correo actual sigue vigente hasta confirmar.', true)} />
+      )}
+      {pendingStatus && (
+        <StatusConfirmation user={pendingStatus} busy={busy} error={dialogError}
+          onCancel={() => setPendingStatus(null)}
+          onConfirm={async () => {
+            const saved = await run(() => setUserEnabled(pendingStatus.id, pendingStatus.status !== 'ACTIVE'),
+              pendingStatus.status === 'ACTIVE' ? 'Acceso deshabilitado.' : 'Acceso habilitado.', true);
+            if (saved) setPendingStatus(null);
+          }} />
       )}
     </section>
   );
@@ -407,8 +363,7 @@ export default function AdminUsersPage() {
   if (role !== 'ADMIN')
     return (
       <section className="admin-page">
-        <h1>Acceso restringido</h1>
-        <p>No tenés permisos para administrar usuarios.</p>
+        <PageHeading title="Acceso restringido" description="No tenés permisos para administrar usuarios." />
       </section>
     );
   return <Users />;

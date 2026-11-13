@@ -10,6 +10,7 @@ vi.mock('../api/bookingsApi.js', () => ({
   getMyBooking: vi.fn(),
   getBankTransferSettings: vi.fn(),
   uploadTransferProof: vi.fn(),
+  startMercadoPagoCheckout: vi.fn(),
 }));
 
 const bookingId = '223e4567-e89b-42d3-a456-426614174000';
@@ -51,4 +52,24 @@ it('permite abrir una reserva propia y presentar su comprobante sin confirmar el
   expect(await screen.findByRole('heading', { name: 'Transferencia en revisión' })).toBeTruthy();
   expect(uploadTransferProof).toHaveBeenCalledWith(bookingId, file);
   expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+});
+
+it.each([
+  ['PAYMENT_REJECTED', 'REJECTED', 'Pago rechazado'],
+  ['EXPIRED', 'APPROVED_BUT_BLOCKED', 'Pago aprobado, turno no disponible'],
+])('muestra el estado %s en Mis turnos y en el detalle', async (status, paymentStatus, title) => {
+  const current = { ...booking, paymentMethod: 'MERCADO_PAGO', transferDetails: null,
+    status, paymentStatus, paymentStatusReason: 'Requiere revisión' };
+  getMyBookings.mockResolvedValue([current]);
+  getMyBooking.mockResolvedValue(current);
+
+  render(<MemoryRouter initialEntries={['/mis-turnos']}><Routes>
+    <Route path="/mis-turnos" element={<MyBookingsPage />} />
+    <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
+  </Routes></MemoryRouter>);
+
+  expect(await screen.findByText(title)).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Ver detalle' }));
+  expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Pagar con Mercado Pago' })).toBeNull();
 });

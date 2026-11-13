@@ -47,10 +47,6 @@ public class BookingRequestService {
                 || command.requestKey() == null) {
             throw new BusinessRuleException("INVALID_BOOKING_REQUEST", "Faltan datos para solicitar la reserva");
         }
-        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO)
-            throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE",
-                    "Mercado Pago todavía no está disponible para solicitar reservas");
-
         // Lock the client before the idempotency lookup: concurrent retries share this row.
         var client = clients.lockById(command.clientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado"));
@@ -76,13 +72,19 @@ public class BookingRequestService {
         if (command.conditionsVersion() != null && command.conditionsVersion() != treatment.getVersion())
             throw new ConflictException("PAYMENT_CONDITIONS_CHANGED", "Las condiciones cambiaron. Revisá el resumen actualizado");
         var conditions = treatment.getPaymentConditions();
-        var choice = command.paymentMethod() == PaymentMethod.CASH ? PaymentChoice.FULL
+        var choice = command.paymentMethod() == PaymentMethod.CASH
+                || command.paymentMethod() == PaymentMethod.MERCADO_PAGO ? PaymentChoice.FULL
                 : command.paymentChoice() == null ? PaymentChoice.DEPOSIT : command.paymentChoice();
         var amount = choice == PaymentChoice.FULL ? treatment.getCurrentPrice()
                 : conditions.requiredAmount(treatment.getCurrentPrice());
-        if (command.paymentMethod() == PaymentMethod.CASH
+        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO
+                && treatment.getCurrentPrice().signum() <= 0) {
+            throw new BusinessRuleException("INVALID_ONLINE_AMOUNT",
+                    "El tratamiento debe tener un precio positivo para pagar con Mercado Pago");
+        }
+        if (command.paymentMethod() != PaymentMethod.MERCADO_PAGO && (command.paymentMethod() == PaymentMethod.CASH
                 && (conditions.requiredAmount(treatment.getCurrentPrice()).signum() > 0 || treatment.getCurrentPrice().signum() == 0)
-                || !conditions.allows(command.paymentMethod(), amount))
+                || !conditions.allows(command.paymentMethod(), amount)))
             throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE", "El medio de pago no está habilitado para esta operación");
         var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
                 ? transferSettings.configuredEntity() : null;

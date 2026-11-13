@@ -1,6 +1,8 @@
 # La base de datos de los tests la provee Testcontainers (ver TestcontainersConfiguration):
 # Postgres 16 real, esquema aplicado por Flyway y validado por Hibernate.
 app:
+  business-rules:
+    hold-expiration-enabled: false
   security:
     google-client-id: test-client-id
     # Valores sintéticos exclusivos de pruebas, independientes del entorno local.

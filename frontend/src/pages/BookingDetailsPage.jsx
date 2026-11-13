@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getBankTransferSettings, getMyBooking, uploadTransferProof } from '../api/bookingsApi.js';
+import { getBankTransferSettings, getMyBooking, startMercadoPagoCheckout, uploadTransferProof } from '../api/bookingsApi.js';
+import { redirectToMercadoPago } from '../api/mercadoPagoRedirect.js';
 import BookingStatus from '../components/BookingStatus.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
@@ -19,6 +20,8 @@ export default function BookingDetailsPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploaded, setUploaded] = useState(false);
+  const [openingCheckout, setOpeningCheckout] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +58,22 @@ export default function BookingDetailsPage() {
     }
   }
 
+  async function openCheckout() {
+    if (openingCheckout) return;
+    setOpeningCheckout(true);
+    setCheckoutError('');
+    try {
+      const checkout = await startMercadoPagoCheckout(bookingId);
+      redirectToMercadoPago(checkout.checkoutUrl);
+    } catch (cause) {
+      setCheckoutError(cause.code === 'BOOKING_HOLD_EXPIRED'
+        ? 'Venció el plazo de esta reserva. Elegí un nuevo horario.'
+        : cause.message || 'No pudimos abrir Mercado Pago. Intentá nuevamente.');
+    } finally {
+      setOpeningCheckout(false);
+    }
+  }
+
   const bankDetails = booking?.transferDetails || settings;
   const bankConfigured = Boolean(booking?.transferDetails || settings?.configured);
   const holdExpired = booking?.heldUntil && new Date(booking.heldUntil).getTime() <= Date.now();
@@ -75,6 +94,17 @@ export default function BookingDetailsPage() {
         {booking.requestedPaymentAmount != null && <div><dt>Importe elegido</dt><dd>{money(booking.requestedPaymentAmount)}</dd></div>}
         {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{formatDateTime(booking.heldUntil, 'short')}</dd></div>}
       </dl></div>
+      {booking.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT'
+        && <div className="booking-summary">
+          <h2>Pago en línea</h2>
+          <p>Mercado Pago cobrará el precio completo acordado: {money(booking.agreedPrice)}.</p>
+          {holdExpired ? <p>Venció el plazo para pagar esta reserva.</p> : <button
+            className="button button--primary" type="button" onClick={openCheckout}
+            disabled={openingCheckout}>
+            {openingCheckout ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
+          </button>}
+          {checkoutError && <p role="alert" className="booking-alert">{checkoutError}</p>}
+        </div>}
       {booking.paymentMethod === 'BANK_TRANSFER' && booking.status === 'PENDING_PAYMENT' && <div className="booking-summary">
         <h2>Datos para transferir</h2>
         {booking.requestedPaymentAmount != null && <p>Importe a transferir: <strong>{money(booking.requestedPaymentAmount)}</strong></p>}

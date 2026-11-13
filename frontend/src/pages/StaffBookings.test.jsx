@@ -1,17 +1,18 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import AdminBookingsPage from './AdminBookingsPage.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { listProfessionals } from '../api/professionalsApi.js';
-import { approveCashBooking, getStaffBookings } from '../api/bookingsApi.js';
+import { approveCashBooking, getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js';
 
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
   approveTransfer: vi.fn(), downloadTransferProof: vi.fn(),
+  getLatePaymentIncidents: vi.fn(),
 }));
 
 const first = {
@@ -21,6 +22,7 @@ const first = {
 };
 
 afterEach(() => vi.resetAllMocks());
+beforeEach(() => getLatePaymentIncidents.mockResolvedValue([]));
 
 it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
   getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
@@ -62,6 +64,7 @@ it('el colaborador no ve transferencias entre sus pendientes de aprobación', as
 it('Admin filtra los turnos por profesional', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([{ id: 'a', name: 'Leniza' }, { id: 'b', name: 'Otra profesional' }]);
+  getLatePaymentIncidents.mockResolvedValue([]);
   getStaffBookings.mockResolvedValue([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByRole('option', { name: 'Otra profesional' })).toBeTruthy();
@@ -70,6 +73,20 @@ it('Admin filtra los turnos por profesional', async () => {
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
   expect(screen.getByRole('combobox', { name: 'Estado o período' }).value).toBe('UPCOMING');
   expect(getStaffBookings).toHaveBeenCalledWith('b', expect.any(AbortSignal));
+});
+
+it('Admin ve los pagos tardíos por resolver en el panel de turnos', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([]);
+  getStaffBookings.mockResolvedValue([]);
+  getLatePaymentIncidents.mockResolvedValue([{ id: 'incident-1', bookingId: first.bookingId,
+    clientName: 'Cliente Uno', clientPhone: '+59899123456', serviceName: 'Depilación',
+    amount: 1000, reason: 'Horario ocupado' }]);
+
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  expect(await screen.findByRole('heading', { name: 'Pagos tardíos por resolver' })).toBeTruthy();
+  expect(screen.getByText(/Horario ocupado/)).toBeTruthy();
+  expect(screen.getByText(/Contacto: \+59899123456/)).toBeTruthy();
 });
 
 it('el historial permite ver turnos confirmados al elegir Todos', async () => {

@@ -18,7 +18,7 @@ import AdminAgendaPage from './pages/AdminAgendaPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import BookingPage from './pages/BookingPage.jsx';
-import MercadoPagoComingSoonPage from './pages/MercadoPagoComingSoonPage.jsx';
+import MercadoPagoReturnPage from './pages/MercadoPagoReturnPage.jsx';
 import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import AdminHomePage from './pages/AdminHomePage.jsx';
@@ -65,7 +65,11 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="reservar" element={<BookingPage />} />
-        <Route path="reservar/mercado-pago" element={<MercadoPagoComingSoonPage />} />
+        <Route path="reservas/:bookingId/pago/retorno/:result" element={isAuthenticated
+          ? <MercadoPagoReturnPage />
+          : <Navigate to={'/ingresar?returnTo=' + encodeURIComponent(
+            location.pathname + location.search
+          )} replace />} />
         <Route
           index
           element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <HomePage />}

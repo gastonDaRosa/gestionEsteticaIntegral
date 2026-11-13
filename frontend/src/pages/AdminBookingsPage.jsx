@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { listProfessionals } from '../api/professionalsApi.js';
-import { getStaffBookings } from '../api/bookingsApi.js';
+import { getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
@@ -142,12 +142,16 @@ export default function AdminBookingsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [view, setView] = useState('WEEK');
   const [error, setError] = useState('');
+  const [incidents, setIncidents] = useState([]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;
     const controller = new AbortController();
     listProfessionals(controller.signal).then(setProfessionals).catch(() => {
       if (!controller.signal.aborted) setError('No pudimos cargar los profesionales.');
+    });
+    getLatePaymentIncidents(controller.signal).then(setIncidents).catch(() => {
+      if (!controller.signal.aborted) setError('No pudimos cargar las incidencias de pago.');
     });
     return () => controller.abort();
   }, [isAdmin]);
@@ -173,6 +177,14 @@ export default function AdminBookingsPage() {
         </select>
       </label>}
     </div>
+    {isAdmin && incidents.length > 0 && <section className="admin-section" aria-label="Pagos tardíos por resolver">
+      <h2>Pagos tardíos por resolver</h2>
+      {incidents.map((incident) => <p key={incident.id}>
+        {incident.clientName} · {incident.serviceName} · ${Number(incident.amount).toLocaleString('es-UY')}
+        {incident.clientPhone && <> · Contacto: {incident.clientPhone}</>}
+        {' · '}{incident.reason} (reserva {incident.bookingId})
+      </p>)}
+    </section>}
     {error && <p role="alert" className="admin-alert">{error}</p>}
     {view === 'WEEK'
       ? <WeekView professionalId={professionalId} isAdmin={isAdmin} />

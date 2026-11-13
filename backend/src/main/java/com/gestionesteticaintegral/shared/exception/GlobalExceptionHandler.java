@@ -19,6 +19,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import lombok.extern.slf4j.Slf4j;
+import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
 
 /**
  * Traduce las excepciones de la aplicación a respuestas HTTP con formato
@@ -84,6 +85,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 exception.getMessage());
         problem.setProperty("code", exception.getCode());
         return problem;
+    }
+
+    @ExceptionHandler(MercadoPagoCommunicationException.class)
+    public ProblemDetail handleMercadoPagoUnavailable(MercadoPagoCommunicationException exception) {
+        log.warn("No se pudo completar la comunicación con Mercado Pago", exception);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "Mercado Pago no está disponible en este momento. Intentá nuevamente.");
     }
 
     // 500: cualquier error no previsto. Se registra completo en el log y al cliente

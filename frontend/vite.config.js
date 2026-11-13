@@ -50,6 +50,8 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    // Host exacto del túnel temporal usado para probar retornos y webhooks.
+    allowedHosts: process.env.MP_TUNNEL_HOST ? [process.env.MP_TUNNEL_HOST] : [],
     proxy: {
       '/api': {
         target: 'http://localhost:8080',

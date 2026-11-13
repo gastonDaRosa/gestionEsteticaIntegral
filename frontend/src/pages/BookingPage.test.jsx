@@ -3,14 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import BookingPage from './BookingPage.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { getBookingPreview, requestBooking } from '../api/bookingsApi.js';
+import { getBookingPreview, requestBooking, startMercadoPagoCheckout } from '../api/bookingsApi.js';
+import { redirectToMercadoPago } from '../api/mercadoPagoRedirect.js';
 
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
   getBookingPreview: vi.fn(),
   requestBooking: vi.fn(),
+  startMercadoPagoCheckout: vi.fn(),
   getBankTransferSettings: vi.fn(),
 }));
+vi.mock('../api/mercadoPagoRedirect.js', () => ({ redirectToMercadoPago: vi.fn() }));
 
 const offeringId = '123e4567-e89b-42d3-a456-426614174000';
 const path = '/reservar?professionalServiceId=' + offeringId + '&startsAt=2035-06-08T10%3A00%3A00';
@@ -35,7 +38,6 @@ function renderPage({ authenticated = true, initialPath = path } = {}) {
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/reservar" element={<BookingPage />} />
-        <Route path="/reservar/mercado-pago" element={<h1>Mercado Pago en construcción</h1>} />
         <Route path="/ingresar" element={<h1>Ingresar</h1>} />
       </Routes>
     </MemoryRouter>
@@ -87,13 +89,25 @@ it('envía la selección y muestra reserva pendiente, no confirmada', async () =
   );
 });
 
-it('no ofrece Mercado Pago mientras no esté integrado', async () => {
+it('crea la reserva pendiente por el precio completo y abre Checkout Pro', async () => {
   getBookingPreview.mockResolvedValue(preview);
+  requestBooking.mockResolvedValue({ ...result,
+    paymentMethod: 'MERCADO_PAGO', status: 'PENDING_PAYMENT' });
+  startMercadoPagoCheckout.mockResolvedValue({
+    checkoutUrl: 'https://www.mercadopago.com.uy/checkout/test',
+  });
   renderPage();
   await screen.findByText('Facial');
-  expect(screen.queryByRole('radio', { name: /Mercado Pago/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Solicitar este turno' })).toBeEnabled();
-  expect(requestBooking).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('radio', { name: /Mercado Pago/ }));
+  expect(screen.getByText(/pago del precio completo/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar a Mercado Pago' }));
+  await waitFor(() => expect(redirectToMercadoPago).toHaveBeenCalledWith(
+    'https://www.mercadopago.com.uy/checkout/test'));
+  expect(requestBooking).toHaveBeenCalledWith(
+    { professionalServiceId: offeringId, startsAt: preview.startsAt },
+    'MERCADO_PAGO', expect.any(String), 'FULL', undefined);
+  expect(startMercadoPagoCheckout).toHaveBeenCalledWith(result.bookingId);
+  expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
 });
 
 it('permite elegir el total y respeta los medios habilitados', async () => {

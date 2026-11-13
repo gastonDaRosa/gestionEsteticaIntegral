@@ -8,7 +8,7 @@ import Icon from '../components/admin/Icon.jsx';
 import logo from '../assets/logo.png';
 import '../styles/admin-panel.css';
 import ErrorBoundary from '../components/ui/ErrorBoundary.jsx';
-import IosInstallHint from '../components/pwa/IosInstallHint.jsx';
+import InstallHint from '../components/pwa/InstallHint.jsx';
 
 function PendingBadge({ count }) {
   if (!count) return null;
@@ -114,7 +114,7 @@ function StaffShell() {
         </aside>
 
         <main id="main-content" className="admin-main" ref={main} tabIndex={-1}>
-          <IosInstallHint />
+          <InstallHint />
           <ErrorBoundary inline>
             <Outlet context={{ refreshPending }} />
           </ErrorBoundary>

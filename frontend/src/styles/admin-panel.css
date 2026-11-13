@@ -1105,10 +1105,11 @@
 }
 .admin-shell .user-search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 
-/* Aviso de instalación en iPhone (Safari no ofrece instalar por su cuenta). */
-.ios-install-hint {
+/* Aviso para instalar el panel como app (botón en Chrome/Edge, pasos a mano en iPhone). */
+.install-hint {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin-bottom: 1rem;
   padding: 0.75rem 0.5rem 0.75rem 1rem;
@@ -1116,5 +1117,6 @@
   background: var(--color-primary-light);
   color: var(--color-text);
 }
-.ios-install-hint p { flex: 1; margin: 0; font-size: 0.9rem; line-height: 1.5; }
-.ios-install-hint svg { display: inline; vertical-align: -3px; margin-inline: 0.15rem; color: var(--color-primary); }
+.install-hint p { flex: 1 1 14rem; margin: 0; font-size: 0.9rem; line-height: 1.5; }
+.install-hint p svg { display: inline; vertical-align: -3px; margin-inline: 0.15rem; color: var(--color-primary); }
+.install-hint .button { min-height: 40px; }

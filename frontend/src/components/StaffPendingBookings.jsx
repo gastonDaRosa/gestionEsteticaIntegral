@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { approveWithoutUpfrontBooking, approveCashBooking, approveTransfer, downloadTransferProof,
 import { useOutletContext } from 'react-router-dom';
-import { approveCashBooking, approveTransfer, downloadTransferProof,
-  getStaffBookings } from '../api/bookingsApi.js';
+import {
+  approveWithoutUpfrontBooking,
+  approveCashBooking,
+  approveTransfer,
+  downloadTransferProof,
+  getStaffBookings,
+} from '../api/bookingsApi.js';
 import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
-import { needsAction, statusTone } from '../admin/bookingUtils.js';
+import { statusTone } from '../admin/bookingUtils.js';
 import Toast from './admin/Toast.jsx';
 import ApproveBookingDialog from './admin/ApproveBookingDialog.jsx';
 import { formatDateTime } from '../utils/dateFormat.js';
@@ -114,9 +118,10 @@ export default function StaffPendingBookings({
         </button>}
         {((canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
           || (item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers)) &&
-          <button className="button button--primary" type="button" disabled={reviewing !== null}
-            onClick={() => approve(item)}>
-            {reviewing === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
+          <button className="button button--primary" type="button" disabled={busy}
+            aria-label={`Aprobar turno de ${item.clientName}`}
+            onClick={() => openApproval(item)}>
+            {busy && approving?.bookingId === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
           </button>}
       </div>
     </article>)}

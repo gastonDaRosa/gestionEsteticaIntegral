@@ -45,33 +45,6 @@ function bySoonestDeadline(a, b) {
 const firstName = (name) => name.split(' ')[0];
 const when = (item) => `${item.serviceName} · ${formatLongDate(item.startsAt)} · ${formatTime(item.startsAt)}`;
 
-<<<<<<< feature/sprint-2-Analia
-function ApproveDialog({ item, busy, error, showProfessional, onConfirm, onClose }) {
-  return (
-    <Dialog title={`¿Aprobar el turno de ${item.clientName}?`} description={when(item)} onClose={onClose} busy={busy}
-      mobileClose={false}
-      footer={<>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>Volver</Button>
-        <Button onClick={onConfirm} disabled={busy}>{busy ? 'Aprobando…' : 'Aprobar turno'}</Button>
-      </>}>
-        {isTransfer(item) && item.requestedPaymentAmount != null && <p>Importe a verificar: <strong>
-          {new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' }).format(item.requestedPaymentAmount)}
-        </strong></p>}
-        <div className="admin-callout">
-        <span className="admin-callout__icon" aria-hidden="true"><Icon name="card" size={20} /></span>
-        {isTransfer(item)
-          ? <p><strong>Pago por transferencia.</strong> Fijate que el dinero ya esté en la cuenta.</p>
-          : item.paymentMethod === 'NO_UPFRONT' ? <p><strong>Sin anticipo.</strong> El turno queda confirmado al aprobarlo.</p>
-          : <p><strong>Pago en efectivo en el local.</strong> El turno queda confirmado al aprobarlo.</p>}
-      </div>
-      {showProfessional && <p className="admin-warning">Con {item.professionalName}.</p>}
-      {error && <p role="alert" className="admin-alert">{error}</p>}
-    </Dialog>
-  );
-}
-
-=======
->>>>>>> dev
 function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   const [reason, setReason] = useState(REJECT_REASONS[0]);
   const [detail, setDetail] = useState('');

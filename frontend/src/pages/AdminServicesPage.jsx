@@ -150,11 +150,8 @@ function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose })
 }
 
 function ServicesContent() {
-<<<<<<< feature/sprint-2-Analia
-  const { endSession, role } = useAuth();
+  const { role } = useAuth();
   const [paymentService, setPaymentService] = useState(null);
-=======
->>>>>>> dev
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);

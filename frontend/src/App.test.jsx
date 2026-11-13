@@ -43,6 +43,13 @@ describe('Navegación pública', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Ingreso del personal' })).toBeTruthy();
   });
 
+  it('protege el retorno de Mercado Pago y conserva el destino interno', () => {
+    const target = '/reservas/223e4567-e89b-42d3-a456-426614174000/pago/retorno/aprobado';
+    renderApp(target);
+    expect(screen.getByRole('heading', { level: 1, name: 'Ingresar' })).toBeTruthy();
+    expect(window.location.href).not.toContain('mercadopago');
+  });
+
   it('muestra la navegación y el menú de cuenta para Admin', () => {
     renderApp('/admin', 'ADMIN');
     expect(screen.getByRole('banner').classList.contains('site-header--admin')).toBe(true);

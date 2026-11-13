@@ -1,61 +1,116 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getMyBooking } from '../api/bookingsApi.js';
 import BookingStatus from '../components/BookingStatus.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
 
+const POLL_INTERVAL_MS = 2500;
+const MAX_ATTEMPTS = 11;
+const FINAL_BOOKING_STATES = new Set([
+  'CONFIRMED', 'EXPIRED', 'PAYMENT_REJECTED', 'CANCELLED_BY_CLIENT',
+  'CANCELLED_BY_BUSINESS', 'ATTENDED', 'NO_SHOW',
+]);
+const FINAL_PAYMENT_STATES = new Set([
+  'APPROVED', 'APPROVED_BUT_BLOCKED', 'REJECTED', 'REFUNDED', 'COMPENSATED',
+]);
+
 const MESSAGES = {
-  aprobado: 'Terminaste el pago en Mercado Pago. Estamos verificándolo antes de confirmar el turno.',
-  pendiente: 'Mercado Pago indicó que el pago sigue pendiente. Consultá el estado de tu turno más adelante.',
-  rechazado: 'El intento de pago no se completó. Consultá el estado de tu reserva antes de reintentar.',
+  aprobado: 'Mercado Pago recibió el pago. Esperamos su verificación segura antes de confirmar el turno.',
+  pendiente: 'Mercado Pago informó que la operación continúa pendiente.',
+  rechazado: 'El intento de pago no se completó. Verificaremos el estado real antes de liberar la reserva.',
 };
+
+function isFinal(booking) {
+  return FINAL_BOOKING_STATES.has(booking?.status)
+    || FINAL_PAYMENT_STATES.has(booking?.paymentStatus);
+}
+function money(value) {
+  return new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' })
+    .format(Number(value));
+}
 
 export default function MercadoPagoReturnPage() {
   const { bookingId, result } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState('');
+  const [finishedPolling, setFinishedPolling] = useState(false);
 
   useEffect(() => {
     let active = true;
     let attempts = 0;
-    let currentStatus = null;
-    const refresh = async () => {
+    let timer;
+    const controller = new AbortController();
+    const returnTo = location.pathname + location.search;
+
+    async function refresh() {
+      attempts += 1;
       try {
-        const latest = await getMyBooking(bookingId);
-        if (active) {
-          currentStatus = latest.status;
-          setBooking(latest);
-          setError('');
+        const latest = await getMyBooking(bookingId, controller.signal);
+        if (!active) return;
+        setBooking(latest);
+        setError('');
+        if (isFinal(latest)) {
+          setFinishedPolling(true);
+          return;
         }
       } catch (cause) {
-        if (active) setError(cause.status === 401
-          ? 'Ingresá a tu cuenta para consultar el resultado del pago.'
-          : 'No pudimos consultar la reserva. Intentá desde Mis turnos.');
+        if (!active || controller.signal.aborted) return;
+        if (cause.status === 401) {
+          navigate('/ingresar?returnTo=' + encodeURIComponent(returnTo), { replace: true });
+          return;
+        }
+        setError('No pudimos consultar el estado en este momento. Volveremos a intentarlo.');
       }
-    };
+
+      if (attempts < MAX_ATTEMPTS) {
+        timer = window.setTimeout(refresh, POLL_INTERVAL_MS);
+      } else {
+        setFinishedPolling(true);
+      }
+    }
+
     refresh();
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (attempts >= 15) {
-        window.clearInterval(timer);
-      } else if (!currentStatus || currentStatus === 'PENDING_PAYMENT') {
-        refresh();
-      }
-    }, 4000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [bookingId]);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [bookingId, location.pathname, location.search, navigate]);
+
+  const stillVerifying = !isFinal(booking);
 
   return <section className="container page-section booking-page">
-    <PageHeading title="Resultado del pago" description="Consultá el estado de tu reserva." />
-    <div className="booking-success" role="status">
-      <p>{MESSAGES[result] || 'Estamos consultando el resultado de Mercado Pago.'}</p>
-      <p>El retorno a esta página no confirma el turno. Esperamos la verificación segura de Mercado Pago.</p>
-      {booking && <BookingStatus booking={booking} />}
-      {error && <p role="alert">{error}</p>}
-      <Link className="button button--primary" to={'/mis-turnos/' + bookingId}>
-        Ver detalle de la reserva
-      </Link>
+    <PageHeading title="Resultado del pago" description="Consultá el estado real de tu reserva." />
+    <div className="booking-success" aria-live="polite">
+      {stillVerifying && <h2>Estamos verificando tu pago</h2>}
+      <p>{MESSAGES[result] || 'Estamos consultando el resultado informado por Mercado Pago.'}</p>
+      <p>El retorno a esta página no confirma el turno. El estado proviene de la verificación del backend.</p>
+      {booking && <>
+        <BookingStatus booking={booking} />
+        <dl>
+          <div><dt>Tratamiento</dt><dd>{booking.serviceName}</dd></div>
+          <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
+          <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', {
+            dateStyle: 'full', timeStyle: 'short',
+          })}</dd></div>
+          <div><dt>Importe</dt><dd>{money(booking.agreedPrice)}</dd></div>
+          <div><dt>Medio de pago</dt><dd>Mercado Pago</dd></div>
+          <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
+        </dl>
+      </>}
+      {error && <p className="booking-alert" role="alert">{error}</p>}
+      {finishedPolling && stillVerifying && <p role="status">
+        El pago continúa en verificación. Podés consultar el resultado más tarde desde Mis turnos.
+      </p>}
+      <div className="booking-actions">
+        <Link className="button button--primary" to={'/mis-turnos/' + bookingId}>
+          Ver detalle de la reserva
+        </Link>
+        <Link className="button button--secondary" to="/mis-turnos">Volver a Mis turnos</Link>
+      </div>
     </div>
   </section>;
 }

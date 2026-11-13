@@ -18,6 +18,8 @@ function renderForm(initialPath = '/ingresar', returnTo) {
           <Route path="/admin/agenda" element={<h1>Disponibilidad administrativa</h1>} />
           <Route path="/mi-cuenta" element={<h1>Mi cuenta</h1>} />
           <Route path="/reservar" element={<h1>Solicitar una reserva</h1>} />
+          <Route path="/reservas/:bookingId/pago/retorno/:result"
+            element={<h1>Resultado del pago</h1>} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>
@@ -93,4 +95,13 @@ it('después del ingreso vuelve al turno elegido', async () => {
   fill();
   submit();
   expect(await screen.findByRole('heading', { name: 'Solicitar una reserva' })).toBeTruthy();
+});
+
+it('después del ingreso vuelve al resultado de Mercado Pago', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: 'session-login' }));
+  const target = '/reservas/223e4567-e89b-42d3-a456-426614174000/pago/retorno/aprobado';
+  renderForm('/ingresar?returnTo=' + encodeURIComponent(target));
+  fill();
+  submit();
+  expect(await screen.findByRole('heading', { name: 'Resultado del pago' })).toBeTruthy();
 });

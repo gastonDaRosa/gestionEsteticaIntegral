@@ -71,7 +71,11 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="reservar" element={<BookingPage />} />
-        <Route path="reservas/:bookingId/pago/retorno/:result" element={<MercadoPagoReturnPage />} />
+        <Route path="reservas/:bookingId/pago/retorno/:result" element={isAuthenticated
+          ? <MercadoPagoReturnPage />
+          : <Navigate to={'/ingresar?returnTo=' + encodeURIComponent(
+            location.pathname + location.search
+          )} replace />} />
         <Route
           index
           element={isAuthenticated ? <Navigate to="/mi-cuenta" replace /> : <HomePage />}

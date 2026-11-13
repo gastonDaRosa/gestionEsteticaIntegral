@@ -62,11 +62,13 @@ Configurar estas variables no secretas en la revisión del backend:
 ```dotenv
 MP_API_BASE_URL=https://api.mercadopago.com
 MP_RETURN_BASE_URL=https://esteticafront.z9.web.core.windows.net
-MP_APPLICATION_ID=<id-aplicacion-prueba>
-MP_SELLER_USER_ID=<id-vendedor-prueba>
+MP_APPLICATION_ID=4884953829031547
+MP_SELLER_USER_ID=3823648265
 MP_CURRENCY=UYU
 CORS_ALLOWED_ORIGINS=https://esteticafront.z9.web.core.windows.net
 ```
+
+Estos identificadores corresponden al ambiente **Prueba** observado en la Order validada. No son secretos, pero deben reemplazarse por los identificadores productivos al publicar el sistema.
 
 Mantener las variables actuales de PostgreSQL, JWT, Google, SMTP y almacenamiento. La revisión debe conservar `V2__intentos_de_login.sql` y aplicar las migraciones de Mercado Pago `V3`, `V4` y `V5`; `spring.jpa.hibernate.ddl-auto=validate` no crea el esquema.
 
@@ -94,10 +96,12 @@ Health debe responder `200`. Un POST sin firma al webhook debe responder `401` c
 En la misma aplicación Checkout Pro / Orders de las credenciales cargadas en Azure:
 
 1. Abrir **Configuración de webhooks > Prueba**.
-2. Registrar la URL de webhook indicada en la tabla inicial.
+2. Reemplazar cualquier URL temporal `trycloudflare.com` por la URL de webhook de Azure indicada en la tabla inicial.
 3. Seleccionar únicamente **Order (Mercado Pago)**.
 4. Guardar y cargar la nueva firma como secreto `MP_WEBHOOK_SECRET` del Container App.
 5. Crear una nueva revisión para que Spring lea el secreto actualizado.
+
+No seleccionar **Pagos (legacy)** ni configurar en este panel las rutas de retorno del navegador. Después de desplegar el backend, una simulación o entrega real debe aparecer en **Inicio > Webhooks > Prueba** con respuesta `200` o `201`. Un `404` indica que Azure todavía ejecuta una imagen sin esta integración; un `401`, que la firma configurada en Mercado Pago y `MP_WEBHOOK_SECRET` no coinciden.
 
 Las URLs de retorno no se escriben en el panel. El backend las envía al crear la Order usando `MP_RETURN_BASE_URL`:
 

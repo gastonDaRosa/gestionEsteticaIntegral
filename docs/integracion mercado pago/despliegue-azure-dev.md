@@ -70,6 +70,16 @@ CORS_ALLOWED_ORIGINS=https://esteticafront.z9.web.core.windows.net
 
 Mantener las variables actuales de PostgreSQL, JWT, Google, SMTP y almacenamiento. La revisión debe conservar `V2__intentos_de_login.sql` y aplicar las migraciones de Mercado Pago `V3`, `V4` y `V5`; `spring.jpa.hibernate.ddl-auto=validate` no crea el esquema.
 
+### Rotar credenciales y firmas sin exponerlas
+
+1. En Mercado Pago Developers, ambiente **Prueba**, regenerar el Access Token de la aplicación Checkout Pro / Orders. El token visible anteriormente no debe volver a utilizarse.
+2. En Azure Container Apps, crear una nueva versión del secreto usado por `MP_ACCESS_TOKEN` y comprobar que la variable de entorno continúe referenciándolo como secreto. No copiar el valor a una variable pública.
+3. Guardar la URL y el evento del webhook de Prueba en Mercado Pago. Si el panel entrega una firma nueva, actualizar de la misma forma el secreto referenciado por `MP_WEBHOOK_SECRET`.
+4. Crear una nueva revisión del Container App o reiniciarla para que Spring lea ambos valores. Mantener temporalmente la revisión anterior disponible únicamente hasta comprobar el arranque de la nueva.
+5. Verificar `/api/v1/health`, crear una Order controlada y comprobar una entrega `2xx` en **Inicio > Webhooks > Prueba**. Solo entonces retirar la revisión o los secretos anteriores.
+
+La rotación no requiere cambiar código, `VITE_*`, base de datos ni archivos versionados. Si la nueva revisión no inicia, volver a la revisión anterior y revisar únicamente referencias y nombres de secretos; nunca registrar sus valores en logs.
+
 Verificaciones públicas mínimas:
 
 ```text
@@ -113,3 +123,11 @@ Si una notificación válida no se aplicó, Admin puede ejecutar `POST /api/v1/a
 ## 5. Qué cambia para producción
 
 No cambia el código. Se reemplazan por configuración las credenciales, la firma, los identificadores de aplicación/vendedor, los dominios, el origen CORS y `VITE_API_BASE_URL`. Antes de habilitar cobros reales seguir [paso-a-produccion.md](paso-a-produccion.md).
+
+## 6. Limitaciones conocidas
+
+- Esta primera integración cobra el precio completo de una reserva; no procesa compras de cuponeras ni pagos parciales.
+- La conciliación administrativa es manual. Todavía no existe una tarea periódica que consulte orders sin notificación.
+- Las notificaciones por pago tardío se guardan en la base, pero su despacho por WhatsApp depende de la automatización n8n pendiente.
+- No se implementaron reembolsos automáticos desde Mercado Pago.
+- Quick Tunnel se conserva solo para pruebas locales aisladas y nunca sustituye las URLs estables de Azure.

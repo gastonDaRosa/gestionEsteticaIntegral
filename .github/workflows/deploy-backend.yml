@@ -1,0 +1,61 @@
+name: Deploy backend
+
+# Despliega cuando llega código del backend a main (o a mano desde la pestaña Actions)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+# Nunca dos despliegues a la vez
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+permissions:
+  contents: read # leer el repo
+  packages: write # subir la imagen a ghcr.io
+  id-token: write # pedirle a Azure un token por OIDC (sin contraseñas guardadas)
+
+env:
+  IMAGE: ghcr.io/pablogallardoort/estetica-backend
+  RESOURCE_GROUP: gestion-estetica-integral
+  CONTAINER_APP: estetica-backend
+
+jobs:
+  deploy:
+    name: Build y deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login a GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # La etiqueta es el SHA del commit: siempre se sabe qué versión corre
+      - name: Construir y subir la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Login a Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Desplegar la nueva imagen
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update \
+            -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+            --image "$IMAGE:${{ github.sha }}"

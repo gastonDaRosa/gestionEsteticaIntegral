@@ -155,3 +155,19 @@ it('does not offer disabling your own active account and lets pending invitation
   fireEvent.click(screen.getByRole('button', { name: 'Reenviar activación a Sofía' }));
   await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith('pending'));
 });
+it('searches by name, email or phone across every page, ignoring accents', async () => {
+  api.listUsers.mockImplementation((role, page) => Promise.resolve(page === 0
+    ? { content: [account, { ...account, id: 'p1', name: 'Pedro', email: 'pedro@example.test' }], last: false }
+    : { content: [{ ...account, id: 'l1', name: 'Lucía Fernández', email: 'lucia@example.test', phone: '099111222' }], last: true }));
+  show();
+  await screen.findByText('Ana');
+  fireEvent.change(screen.getByLabelText('Buscar usuarios'), { target: { value: 'lucia' } });
+  expect(await screen.findByText('Lucía Fernández')).toBeTruthy();
+  expect(screen.queryByText('Ana')).toBeNull();
+  expect(api.listUsers).toHaveBeenCalledWith('', 1, expect.any(AbortSignal));
+  expect(screen.queryByRole('navigation', { name: 'Páginas de usuarios' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Buscar usuarios'), { target: { value: '111222' } });
+  await waitFor(() => expect(screen.getByText('Lucía Fernández')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('Buscar usuarios'), { target: { value: 'nadie' } });
+  expect(await screen.findByText('No encontramos usuarios para “nadie”.')).toBeTruthy();
+});

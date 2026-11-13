@@ -18,6 +18,7 @@ const PATHS = {
   logout: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   check: 'M5 12l5 5 9-10',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
 };
 
 export default function Icon({ name, size = 20 }) {

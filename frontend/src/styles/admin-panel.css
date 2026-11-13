@@ -1085,3 +1085,22 @@
 .admin-dialog__discard-box strong { display: block; margin-bottom: 0.25rem; font-size: 1.05rem; }
 .admin-dialog__discard .admin-dialog__footer { margin: 0; padding: 0; border: 0; position: static; }
 .admin-dialog__discard .admin-dialog__footer > .button { flex: 1; min-width: 0; }
+
+/* Búsqueda de usuarios */
+.user-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.user-search svg { position: absolute; left: 0.9rem; color: var(--color-muted); pointer-events: none; }
+.admin-shell .user-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 1rem 0 2.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.admin-shell .user-search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }

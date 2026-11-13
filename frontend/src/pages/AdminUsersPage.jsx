@@ -38,6 +38,29 @@ const empty = {
   verification: '',
 };
 
+// Tope de páginas que se recorren al buscar: el backend pagina de a 20 y no filtra por texto.
+const SEARCH_PAGE_LIMIT = 50;
+
+/** Minúsculas y sin tildes, para que "lucia" encuentre "Lucía". */
+function normalize(text) {
+  return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function matches(user, query) {
+  return [user.name, user.email, user.phone].some((value) => normalize(value).includes(query));
+}
+
+/** Trae todas las páginas del rol elegido y filtra en el navegador. */
+async function searchUsers(role, query, signal) {
+  const found = [];
+  for (let page = 0; page < SEARCH_PAGE_LIMIT; page += 1) {
+    const result = await listUsers(role, page, signal);
+    found.push(...result.content.filter((user) => matches(user, query)));
+    if (result.last || result.content.length === 0) break;
+  }
+  return { content: found, last: true };
+}
+
 function errorText(failure) {
   return [failure.message, ...Object.values(failure.body?.errors || {})].join('. ');
 }
@@ -226,13 +249,21 @@ function Users() {
   const [pendingStatus, setPendingStatus] = useState(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+
+  // Espera a que se deje de escribir para no pedir la lista en cada tecla.
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(normalize(search.trim())), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    listUsers(role, page, controller.signal)
-      .then(setResult)
+    (query ? searchUsers(role, query, controller.signal) : listUsers(role, page, controller.signal))
+      .then((data) => { if (!controller.signal.aborted) setResult(data); })
       .catch((failure) => {
         if (!controller.signal.aborted) setError(failure.message);
       })
@@ -240,7 +271,7 @@ function Users() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [role, page, revision]);
+  }, [role, page, query, revision]);
 
   /** Ejecuta una acción; en un modal el error se muestra adentro para no perder lo escrito. */
   async function run(action, message, inDialog = false) {
@@ -276,6 +307,12 @@ function Users() {
     <section className="admin-page users-page">
       <PageHeading title="Usuarios y roles"
         description="Deshabilitar el acceso conserva los datos, reservas e historial de la cuenta." />
+      <label className="user-search">
+        <span className="sr-only">Buscar usuarios</span>
+        <Icon name="search" size={18} />
+        <input type="search" value={search} placeholder="Buscar por nombre, correo o teléfono"
+          onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+      </label>
       <div className="service-toolbar">
         <FilterChips label="Filtrar por rol" options={ROLE_FILTERS} value={role}
           onChange={(value) => { setRole(value); setPage(0); }} />
@@ -288,7 +325,8 @@ function Users() {
       {loading ? <p role="status">Cargando usuarios…</p> : result && (
         <>
           {result.content.length === 0
-            ? <p className="admin-empty">No hay usuarios para este filtro.</p>
+            ? <p className="admin-empty">{query
+              ? `No encontramos usuarios para “${search.trim()}”.` : 'No hay usuarios para este filtro.'}</p>
             : <ul className="user-list" aria-label="Usuarios">
               {result.content.map((user) => {
                 const [accessLabel, tone] = accessInfo(user);
@@ -326,7 +364,7 @@ function Users() {
                 );
               })}
             </ul>}
-          {(page > 0 || !result.last) && <nav className="user-pagination" aria-label="Páginas de usuarios">
+          {!query && (page > 0 || !result.last) && <nav className="user-pagination" aria-label="Páginas de usuarios">
             <Button variant="secondary" disabled={page === 0 || busy} onClick={() => setPage((value) => value - 1)}>
               Anterior
             </Button>

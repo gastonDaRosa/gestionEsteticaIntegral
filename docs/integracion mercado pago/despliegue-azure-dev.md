@@ -39,6 +39,12 @@ az storage blob service-properties update `
 
 `404.html` conserva la ruta solicitada, vuelve a la entrada del sitio y `src/spaFallback.js` restaura la ruta antes de iniciar React. Esto permite abrir directamente los retornos de Mercado Pago sin cambiar a `HashRouter`. Si el equipo migra a Azure Static Web Apps o Front Door, reemplazar este fallback por una reescritura del servidor a `index.html` con estado `200`.
 
+### Alcance del fallback en Azure Storage
+
+Azure Storage Static Website permite [configurar un documento de error](https://learn.microsoft.com/azure/storage/blobs/storage-blob-static-website-how-to), pero no una regla de reescritura SPA. Por eso la primera respuesta de una ruta profunda inexistente continúa siendo `404`; el navegador ejecuta `404.html`, vuelve a `/` con la ruta original codificada y obtiene entonces `index.html` con `200`. Es una solución compatible con el ambiente dev y con el retorno del navegador desde Mercado Pago, pero no equivale a servir directamente la ruta profunda con `200`.
+
+Si el equipo requiere `200` desde la primera respuesta —por SEO, monitoreo HTTP estricto o una política de infraestructura— la opción recomendada es migrar el frontend a **Azure Static Web Apps** y configurar [`navigationFallback` hacia `/index.html`](https://learn.microsoft.com/azure/static-web-apps/configuration#fallback-routes). **Azure Front Door** también puede resolverlo con una regla de reescritura, pero agrega una capa de infraestructura. Mantener Azure Storage con `404.html` es la decisión de menor cambio para dev; migrar de hosting debe acordarse como una tarea separada y no requiere cambiar `BrowserRouter` por `HashRouter`.
+
 Verificar después de publicar:
 
 ```text

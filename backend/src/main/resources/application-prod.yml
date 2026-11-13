@@ -1,0 +1,31 @@
+# Perfil de producción: solo lo que cambia respecto de application.yml.
+# Se activa con SPRING_PROFILES_ACTIVE=prod. Las variables sin valor por
+# defecto son obligatorias: si faltan, la aplicación no arranca.
+
+spring:
+  datasource:
+    password: ${POSTGRES_PASSWORD}
+  mail:
+    host: ${SMTP_HOST}
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+
+server:
+  forward-headers-strategy: framework
+
+logging:
+  level:
+    "[com.gestionesteticaintegral]": INFO
+
+app:
+  demo-users:
+    enabled: false
+  activation:
+    base-url: ${ACTIVATION_BASE_URL}
+    from: ${ACTIVATION_FROM}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  security:
+    jwt-secret: ${JWT_SECRET}

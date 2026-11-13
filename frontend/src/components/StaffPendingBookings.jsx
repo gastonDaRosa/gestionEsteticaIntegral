@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { approveCashBooking, approveTransfer, downloadTransferProof,
-  getStaffBookings } from '../api/bookingsApi.js';
+import { useOutletContext } from 'react-router-dom';
+import {
+  approveWithoutUpfrontBooking,
+  approveCashBooking,
+  approveTransfer,
+  downloadTransferProof,
+  getStaffBookings,
+} from '../api/bookingsApi.js';
 import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
 import { statusTone } from '../admin/bookingUtils.js';
 import Toast from './admin/Toast.jsx';
+import ApproveBookingDialog from './admin/ApproveBookingDialog.jsx';
 import { formatDateTime } from '../utils/dateFormat.js';
 
 const FILTERS = [
@@ -12,6 +19,7 @@ const FILTERS = [
   ['UPCOMING', 'Próximos'], ['PAST', 'Pasados'], ['ALL', 'Todos'],
   ['PENDING_PAYMENT', 'Pendiente de comprobante o pago'],
   ['PENDING_TRANSFER_VALIDATION', 'Transferencia en revisión'],
+  ['PENDING_ADMIN_APPROVAL', 'Sin anticipo pendiente de aprobación'],
   ['PENDING_CASH_APPROVAL', 'Efectivo pendiente de aprobación'],
   ['CONFIRMED', 'Confirmados'], ['EXPIRED', 'Vencidos'],
   ['PAYMENT_REJECTED', 'Pago rechazado'],
@@ -23,7 +31,7 @@ const FILTERS = [
 
 function matchesFilter(item, filter, canReviewTransfers) {
   if (filter === 'ALL') return true;
-  if (filter === 'ACTION_REQUIRED') return item.status === 'PENDING_CASH_APPROVAL'
+  if (filter === 'ACTION_REQUIRED') return (canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
     || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
   if (filter === 'PAST') return new Date(item.endsAt || item.startsAt).getTime() < Date.now();
   if (filter === 'UPCOMING') return new Date(item.startsAt).getTime() >= Date.now()
@@ -38,7 +46,11 @@ export default function StaffPendingBookings({
   const [filter, setFilter] = useState(initialFilter);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [reviewing, setReviewing] = useState(null);
+  const [approving, setApproving] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [approveError, setApproveError] = useState('');
+  // Fuera del panel (sin Outlet) no hay contador que actualizar.
+  const { refreshPending } = useOutletContext() ?? {};
 
   const refresh = useCallback(async (signal) => {
     try {
@@ -56,19 +68,28 @@ export default function StaffPendingBookings({
     return () => controller.abort();
   }, [refresh]);
 
-  async function approve(item) {
-    setReviewing(item.bookingId);
-    setError('');
+  function openApproval(item) {
+    setApproveError('');
     setMessage('');
+    setApproving(item);
+  }
+
+  async function approve() {
+    const item = approving;
+    setBusy(true);
+    setApproveError('');
     try {
-      if (item.status === 'PENDING_CASH_APPROVAL') await approveCashBooking(item.bookingId);
+      if (item.status === 'PENDING_ADMIN_APPROVAL') await approveWithoutUpfrontBooking(item.bookingId);
+      else if (item.status === 'PENDING_CASH_APPROVAL') await approveCashBooking(item.bookingId);
       else await approveTransfer(item.proofId);
+      setApproving(null);
+      setMessage(`Turno de ${item.clientName} aprobado y confirmado.`);
       await refresh();
-      setMessage('Turno aprobado y confirmado.');
+      refreshPending?.();
     } catch (cause) {
-      setError(cause.message || 'No pudimos aprobar el turno.');
+      setApproveError(cause.message || 'No pudimos aprobar el turno.');
     } finally {
-      setReviewing(null);
+      setBusy(false);
     }
   }
 
@@ -81,7 +102,7 @@ export default function StaffPendingBookings({
     </label>
     {error && <p role="alert" className="booking-alert admin-alert">{error}</p>}
     <Toast message={message} onDismiss={() => setMessage('')} />
-    {bookings === null && !error && <p>Cargando turnos…</p>}
+    {bookings === null && !error && <p role="status">Cargando turnos…</p>}
     {visible?.length === 0 && <p>No hay turnos para este filtro.</p>}
     {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
       <div>
@@ -96,13 +117,16 @@ export default function StaffPendingBookings({
           onClick={() => downloadTransferProof(item.proofId).catch((cause) => setError(cause.message))}>
           Descargar comprobante
         </button>}
-        {(item.status === 'PENDING_CASH_APPROVAL'
+        {((canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
           || (item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers)) &&
-          <button className="button button--primary" type="button" disabled={reviewing !== null}
-            onClick={() => approve(item)}>
-            {reviewing === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
+          <button className="button button--primary" type="button" disabled={busy}
+            aria-label={`Aprobar turno de ${item.clientName}`}
+            onClick={() => openApproval(item)}>
+            {busy && approving?.bookingId === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
           </button>}
       </div>
     </article>)}
+    {approving && <ApproveBookingDialog item={approving} busy={busy} error={approveError}
+      showProfessional={canReviewTransfers} onConfirm={approve} onClose={() => setApproving(null)} />}
   </div>;
 }

@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ServiceManagementService {
     private final TreatmentServiceRepository repository;
+    private final com.gestionesteticaintegral.payments.service.PaymentConditionsAuditService paymentAudit;
 
     public List<ServiceResponse> list() {
         return repository.findAll(Sort.by("name").ascending().and(Sort.by("id")))
@@ -34,17 +35,24 @@ public class ServiceManagementService {
         var service = new TreatmentService(request.name(), request.durationMinutes(),
                 request.currentPrice(), request.currentDeposit());
         service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
-        return ServiceResponse.from(repository.saveAndFlush(service));
+        repository.saveAndFlush(service);
+        paymentAudit.record(service);
+        return ServiceResponse.from(service);
     }
 
     @Transactional
     public ServiceResponse update(UUID id, ServiceRequest request) {
         var service = find(id);
         // Actualiza solo el catálogo: no recalcula importes ni horarios de reservas.
-        service.updateDetails(request.name(), request.durationMinutes(),
-                request.currentPrice(), request.currentDeposit());
+        try {
+            service.updateDetails(request.name(), request.durationMinutes(),
+                    request.currentPrice(), request.currentDeposit());
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessRuleException("INVALID_PAYMENT_CONDITIONS", exception.getMessage());
+        }
         service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
         repository.flush();
+        paymentAudit.record(service);
         return ServiceResponse.from(service);
     }
 

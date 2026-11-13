@@ -26,6 +26,16 @@ import jakarta.validation.constraints.Positive;
 @Table(name = "services")
 public class TreatmentService {
 
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private long version;
+
+    @jakarta.persistence.Embedded
+    private PaymentConditions paymentConditions;
+
+    @Column(name = "payment_conditions_configured", nullable = false)
+    private boolean paymentConditionsConfigured;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -90,6 +100,12 @@ public class TreatmentService {
 
     public void updateDetails(String name, int durationMinutes, BigDecimal currentPrice,
             BigDecimal currentDeposit) {
+        if (paymentConditionsConfigured) {
+            var required = paymentConditions.requiredAmount(currentPrice);
+            if (this.currentDeposit.compareTo(currentDeposit) != 0 && required.compareTo(currentDeposit) != 0)
+                throw new IllegalArgumentException("Editá la seña desde Condiciones de pago");
+            currentDeposit = required;
+        }
         if (name == null || name.isBlank() || name.trim().length() > 150) {
             throw new IllegalArgumentException("Service name is required");
         }
@@ -106,7 +122,18 @@ public class TreatmentService {
         this.durationMinutes = durationMinutes;
         this.currentPrice = currentPrice;
         this.currentDeposit = currentDeposit;
+        if (!paymentConditionsConfigured) paymentConditions = PaymentConditions.initial(currentDeposit, currentPrice);
     }
+
+    public void configurePaymentConditions(PaymentConditions conditions) {
+        this.currentDeposit = conditions.requiredAmount(currentPrice);
+        this.paymentConditions = conditions;
+        this.paymentConditionsConfigured = true;
+    }
+
+    public PaymentConditions getPaymentConditions() { return paymentConditions; }
+    public boolean isPaymentConditionsConfigured() { return paymentConditionsConfigured; }
+    public long getVersion() { return version; }
 
     private static void requireNonNegative(BigDecimal amount, String fieldName) {
         Objects.requireNonNull(amount, fieldName + " is required");

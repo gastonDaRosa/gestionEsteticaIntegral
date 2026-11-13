@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import AdminBookingsPage from './AdminBookingsPage.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -29,7 +29,10 @@ it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
   approveCashBooking.mockResolvedValue();
   render(<StaffPendingBookings />);
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Aprobar turno' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Aprobar turno de Cliente Uno' }));
+  expect(approveCashBooking).not.toHaveBeenCalled();
+  const dialog = screen.getByRole('dialog', { name: '¿Aprobar el turno de Cliente Uno?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aprobar turno' }));
   expect(await screen.findByText('No hay turnos para este filtro.')).toBeTruthy();
   expect(approveCashBooking).toHaveBeenCalledWith(first.bookingId);
   expect(getStaffBookings).toHaveBeenCalledWith(null, expect.any(AbortSignal));
@@ -95,7 +98,7 @@ it('el historial permite ver turnos confirmados al elegir Todos', async () => {
   });
   expect(screen.getByText(/Cliente Uno/)).toBeTruthy();
   expect(screen.getByText('Turno confirmado')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Aprobar turno' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Aprobar turno/ })).toBeNull();
 });
 
 it('filtra turnos pasados usando la hora de finalización', async () => {
@@ -157,4 +160,18 @@ it('la vista semanal permite moverse entre semanas', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ir a esta semana' }));
   expect(screen.queryByRole('button', { name: 'Ir a esta semana' })).toBeNull();
+});
+
+it('al aprobar desde el historial actualiza el contador del menú', async () => {
+  const refreshPending = vi.fn();
+  getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
+  approveCashBooking.mockResolvedValue();
+  render(<MemoryRouter><Routes>
+    <Route element={<Outlet context={{ refreshPending }} />}>
+      <Route index element={<StaffPendingBookings />} />
+    </Route>
+  </Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Aprobar turno de Cliente Uno' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aprobar turno' }));
+  await waitFor(() => expect(refreshPending).toHaveBeenCalled());
 });

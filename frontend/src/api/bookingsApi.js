@@ -5,7 +5,7 @@ export function getBookingPreview(professionalServiceId, startsAt, signal) {
   return apiRequest('/bookings/preview?' + query, { signal });
 }
 
-export function requestBooking(selection, paymentMethod, requestKey) {
+export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion) {
   return apiRequest('/bookings', {
     method: 'POST',
     headers: { 'Idempotency-Key': requestKey },
@@ -13,6 +13,8 @@ export function requestBooking(selection, paymentMethod, requestKey) {
       professionalServiceId: selection.professionalServiceId,
       startsAt: selection.startsAt,
       paymentMethod,
+      paymentChoice,
+      conditionsVersion,
     }),
   });
 }
@@ -104,3 +106,6 @@ export async function downloadTransferProof(proofId) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+export const approveWithoutUpfrontBooking = (bookingId) =>
+  apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-without-upfront', { method: 'POST' });

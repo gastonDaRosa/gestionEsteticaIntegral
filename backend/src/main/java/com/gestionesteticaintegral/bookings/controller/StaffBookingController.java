@@ -48,6 +48,13 @@ public class StaffBookingController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{bookingId}/approve-without-upfront")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> approveWithoutUpfront(@PathVariable UUID bookingId) {
+        bookings.approveWithoutUpfrontPayment(bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
     private static Role role(Authentication authentication) {
         return authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))

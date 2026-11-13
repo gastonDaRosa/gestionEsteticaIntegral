@@ -12,7 +12,7 @@ import com.gestionesteticaintegral.domain.PaymentStatus;
 public record BookingQueryDetails(UUID bookingId, String serviceName, String professionalName,
         LocalDateTime startsAt, LocalDateTime endsAt, BookingStatus status,
         LocalDateTime heldUntil, BigDecimal agreedPrice, BigDecimal agreedDeposit,
-        PaymentMethod paymentMethod, TransferDetails transferDetails,
+        PaymentMethod paymentMethod, TransferDetails transferDetails, BigDecimal requestedPaymentAmount,
         PaymentStatus paymentStatus, String paymentStatusReason) {
     public record TransferDetails(String bankName, String accountHolder, String accountType,
             String accountNumber, String currency, String instructions) { }
@@ -26,7 +26,7 @@ public record BookingQueryDetails(UUID bookingId, String serviceName, String pro
                 booking.getProfessionalService().getProfessional().getName(),
                 booking.getStartsAt(), booking.getEndsAt(), booking.getStatus(),
                 booking.getHeldUntil(), booking.getAgreedPrice(), booking.getAgreedDeposit(),
-                booking.getPaymentMethod(), transfer,
+                booking.getPaymentMethod(), transfer, booking.getRequestedPaymentAmount(),
                 payment == null ? null : payment.getStatus(),
                 payment == null ? null : payment.getStatusReason());
     }

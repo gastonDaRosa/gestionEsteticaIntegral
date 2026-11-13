@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BookingHoldExpirationService {
     static final List<BookingStatus> EXPIRABLE = List.of(BookingStatus.PENDING_PAYMENT,
-            BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL);
+            BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.PENDING_ADMIN_APPROVAL);
 
     private final BookingRepository bookings;
     private final Clock agendaClock;

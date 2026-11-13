@@ -8,6 +8,7 @@ const CLOSED = ['EXPIRED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'];
 
 export const PAYMENT_LABELS = {
   CASH: 'Efectivo en el local',
+  NO_UPFRONT: 'Sin anticipo',
   BANK_TRANSFER: 'Transferencia',
   MERCADO_PAGO: 'Mercado Pago',
 };
@@ -17,8 +18,14 @@ export function paymentLabel(method) {
 }
 
 /** Turnos que el personal puede resolver ahora mismo desde la bandeja. */
+/** Transferencia con comprobante subido, esperando que la administración la valide. */
+export function isTransferPending(item) {
+  return item.status === 'PENDING_TRANSFER_VALIDATION';
+}
+
+/** Única regla de "necesita aprobación": la usan Pendientes, Hoy, Historial y el contador del menú. */
 export function needsAction(item, canReviewTransfers) {
-  return item.status === 'PENDING_CASH_APPROVAL'
+  return (canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
     || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
 }
 
@@ -87,7 +94,7 @@ export function isUrgent(heldUntil, now = Date.now()) {
 
 /** Tono visual del estado. El texto del estado siempre acompaña al color. */
 export function statusTone(status) {
-  if (['PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION', 'PENDING_PAYMENT',
+  if (['PENDING_ADMIN_APPROVAL', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION', 'PENDING_PAYMENT',
     'PENDING_ATTENDANCE_CONFIRMATION'].includes(status)) return 'warning';
   if (status === 'CONFIRMED') return 'success';
   if (status === 'NO_SHOW' || status === 'CANCELLED_BY_BUSINESS') return 'danger';

@@ -826,53 +826,47 @@
 .service-form { padding: 0; background: transparent; border: 0; }
 .service-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
 
+/* ---------- Usuarios y roles ---------- */
 .admin-shell .users-page { padding-block: 0; display: grid; gap: 1rem; }
-.admin-shell .users-page button {
-  min-height: 40px;
-  margin: 0.15rem;
-  padding: 0 0.85rem;
+.user-list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.user-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius);
   background: var(--color-surface);
+}
+.user-card__info { display: grid; gap: 0.35rem; min-width: 0; }
+.user-card h2 { margin: 0; font-size: 1.05rem; font-family: inherit; font-weight: 700; }
+.user-card h2 small { color: var(--color-muted); font-weight: 400; }
+.user-card__email { margin: 0; color: var(--color-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.user-card__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.user-card__role {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-primary-light);
   color: var(--color-primary);
-  font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  cursor: pointer;
 }
-.admin-shell .users-page button[type='submit'] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
-.admin-shell .users-page button:disabled { opacity: 0.55; cursor: not-allowed; }
-.admin-shell .users-page input:not([type='checkbox']),
-.admin-shell .users-page select,
-.admin-shell .users-page textarea {
-  min-height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  font: inherit;
+.user-card__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.user-card__actions .button { min-height: 40px; }
+.user-pagination { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+.user-form fieldset { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.user-form .user-form__group { gap: 0.5rem; }
+.user-form legend { padding: 0; margin-bottom: 0.25rem; font-weight: 700; font-size: 0.95rem; }
+.user-email { display: grid; gap: 0.6rem; padding: 0.9rem; border-radius: var(--radius-control); background: var(--color-bg); }
+.user-email p { margin: 0; }
+.user-email__current { font-weight: 400; overflow-wrap: anywhere; }
+.user-email .button { justify-self: start; }
+@media (max-width: 640px) {
+  .user-card__actions { width: 100%; }
+  .user-card__actions .button { flex: 1; }
 }
-.admin-shell .users-table {
-  margin: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-.admin-shell .users-table th { color: var(--color-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
-.admin-shell .users-table th,
-.admin-shell .users-table td { border-bottom-color: var(--color-divider); }
-.admin-shell .users-page form {
-  margin: 0;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-.admin-shell .users-page .users-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem; }
-.admin-shell .users-page .users-toolbar label { margin: 0; font-weight: 700; font-size: 0.9rem; }
-.admin-shell .user-status-dialog { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
-.admin-shell .user-status-dialog::backdrop { background: var(--color-backdrop); backdrop-filter: none; }
-.admin-shell .user-status-dialog__badge { color: var(--color-muted); }
-.admin-shell .user-status-dialog h2 { font-family: var(--font-display); font-weight: 500; }
 
 /* ---------- Horarios ---------- */
 .agenda-page fieldset.admin-section { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -1091,3 +1085,38 @@
 .admin-dialog__discard-box strong { display: block; margin-bottom: 0.25rem; font-size: 1.05rem; }
 .admin-dialog__discard .admin-dialog__footer { margin: 0; padding: 0; border: 0; position: static; }
 .admin-dialog__discard .admin-dialog__footer > .button { flex: 1; min-width: 0; }
+
+/* Búsqueda de usuarios */
+.user-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.user-search svg { position: absolute; left: 0.9rem; color: var(--color-muted); pointer-events: none; }
+.admin-shell .user-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 1rem 0 2.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.admin-shell .user-search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+/* Aviso para instalar el panel como app (botón en Chrome/Edge, pasos a mano en iPhone). */
+.install-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--color-primary-light);
+  color: var(--color-text);
+}
+.install-hint p { flex: 1 1 14rem; margin: 0; font-size: 0.9rem; line-height: 1.5; }
+.install-hint p svg { display: inline; vertical-align: -3px; margin-inline: 0.15rem; color: var(--color-primary); }
+.install-hint .button { min-height: 40px; }

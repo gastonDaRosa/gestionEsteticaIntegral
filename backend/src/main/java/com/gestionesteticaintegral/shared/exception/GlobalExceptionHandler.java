@@ -29,6 +29,14 @@ import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ProblemDetail handleConcurrentUpdate(Exception exception) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "La configuración cambió. Recargá los datos antes de guardar");
+        problem.setProperty("code", "PAYMENT_CONDITIONS_CHANGED");
+        return problem;
+    }
+
     // 401: no se pudo identificar a la persona (token inválido, credenciales
     // incorrectas)
     @ExceptionHandler(UnauthorizedException.class)

@@ -70,7 +70,7 @@ class AdminProfessionalIntegrationTest {
     @Test
     void configuredProfessionalCanReceiveABooking() throws Exception {
         var treatment = treatments.save(new TreatmentService("Facial", 60,
-                new BigDecimal("1200.00"), new BigDecimal("300.00")));
+                new BigDecimal("1200.00"), BigDecimal.ZERO));
         treatment.publish();
         treatments.flush();
 

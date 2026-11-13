@@ -71,8 +71,7 @@ public class TransferProofService {
         if (extension == null)
             throw new BusinessRuleException("INVALID_PROOF", "El archivo debe ser PDF, JPG, PNG o WebP");
 
-        var amount = booking.getAgreedDeposit().signum() > 0
-                ? booking.getAgreedDeposit() : booking.getAgreedPrice();
+        var amount = booking.getRequestedPaymentAmount();
         if (amount.signum() <= 0)
             throw new BusinessRuleException("TRANSFER_NOT_REQUIRED", "La reserva no requiere un pago");
         if (validationHoldHours <= 0)
@@ -90,7 +89,7 @@ public class TransferProofService {
                     }
                 }
             });
-            var purpose = booking.getAgreedDeposit().signum() > 0
+            var purpose = amount.compareTo(booking.getAgreedPrice()) < 0
                     ? PaymentPurpose.DEPOSIT : PaymentPurpose.FULL;
             var payment = Payment.forBooking(booking, purpose, amount, LocalDateTime.now(agendaClock));
             payment.awaitTransferValidation();

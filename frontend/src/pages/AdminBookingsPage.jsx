@@ -37,7 +37,7 @@ function weekTitle(start) {
 }
 
 function BookingDetail({ item, isAdmin, onClose }) {
-  const deadline = ['PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
+  const deadline = ['PENDING_ADMIN_APPROVAL', 'PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
     ? deadlineLabel(item.heldUntil) : null;
   return (
     <Dialog title={item.clientName} onClose={onClose}

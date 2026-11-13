@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
@@ -10,16 +10,30 @@ import {
 } from '../api/servicesApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
+import Dialog from '../components/admin/Dialog.jsx';
+import FilterChips from '../components/admin/FilterChips.jsx';
+import Icon from '../components/admin/Icon.jsx';
+import StatusBadge from '../components/admin/StatusBadge.jsx';
 import '../styles/admin-services.css';
+import Toast from '../components/admin/Toast.jsx';
 
 const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 const statusLabels = { DRAFT: 'Borrador', PUBLISHED: 'Publicado', INACTIVE: 'Inactivo' };
 
-function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) {
-  const nameInput = useRef(null);
-  useEffect(() => {
-    nameInput.current?.focus();
-  }, []);
+const STATUS_FILTERS = [
+  ['ALL', 'Todos'],
+  ['PUBLISHED', 'Publicados'],
+  ['DRAFT', 'Borradores'],
+  ['INACTIVE', 'Inactivos'],
+];
+
+const statusTones = { DRAFT: 'warning', PUBLISHED: 'success', INACTIVE: 'neutral' };
+
+function ServiceForm({ service, defaults, onSave, onCancel, saving, error, fieldErrors }) {
+  const values = service ?? defaults;
+  const title = service ? 'Editar servicio' : 'Nuevo servicio';
+  // Los campos no son controlados: basta con saber si el usuario tocó alguno.
+  const [dirty, setDirty] = useState(false);
 
   function submit(event) {
     event.preventDefault();
@@ -37,73 +51,94 @@ function ServiceForm({ service, onSave, onCancel, saving, error, fieldErrors }) 
   }
 
   return (
-    <form
-      className="service-form"
-      onSubmit={submit}
-      aria-label={service ? 'Editar servicio' : 'Nuevo servicio'}
-    >
-      <h2>{service ? 'Editar servicio' : 'Nuevo servicio'}</h2>
-      <p>Los cambios se aplican al catálogo y no modifican las reservas existentes.</p>
-      <fieldset disabled={saving}>
-        <legend className="service-sr-only">Datos del servicio</legend>
-        {[
-          ['name', 'Nombre', 'text', { maxLength: 150 }],
-          ['waitingMinutes', 'Espera posterior (minutos)', 'number', { min: 0, max: 1440, step: 1 }],
-          ['durationMinutes', 'Duración (minutos)', 'number', { min: 1, max: 2147483647, step: 1 }],
-          [
-            'currentPrice',
-            'Precio ($ UYU)',
-            'number',
-            { min: 0, max: '9999999999.99', step: '0.01' },
-          ],
-          [
-            'currentDeposit',
-            'Seña ($ UYU)',
-            'number',
-            { min: 0, max: '9999999999.99', step: '0.01' },
-          ],
-        ].map(([name, label, type, attributes]) => (
-          <div className="service-field" key={name}>
-            <label htmlFor={`service-${name}`}>{label}</label>
-            <input
-              id={`service-${name}`}
-              name={name}
-              type={type}
-              required
-              {...attributes}
-              ref={name === 'name' ? nameInput : undefined}
-              defaultValue={service?.[name] ?? (name === 'waitingMinutes' ? 0 : '')}
-              aria-invalid={Boolean(fieldErrors[name])}
-              aria-describedby={fieldErrors[name] ? `error-${name}` : undefined}
-            />
-            {fieldErrors[name] && (
-              <span id={`error-${name}`} className="service-error">
-                {fieldErrors[name]}
-              </span>
-            )}
-          </div>
-        ))}
-        {['description', 'conditions'].map((name) => <div className="service-field" key={name}>
-          <label htmlFor={'service-' + name}>{name === 'description' ? 'Descripción' : 'Condiciones vigentes'}</label>
-          <textarea id={'service-' + name} name={name} maxLength={4000} rows={4}
-            defaultValue={service?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
-          {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
-        </div>)}
-      </fieldset>
+    <Dialog title={title} onClose={onCancel} busy={saving} size="lg" variant="fullscreen" dirty={dirty}
+      description="Los cambios se aplican al catálogo y no modifican las reservas existentes.">
+      <form className="service-form" onSubmit={submit} aria-label={title} onChange={() => setDirty(true)}>
+        <fieldset disabled={saving}>
+          <legend className="sr-only">Datos del servicio</legend>
+          {[
+            ['name', 'Nombre', 'text', { maxLength: 150 }],
+            ['durationMinutes', 'Duración (minutos)', 'number', { min: 1, max: 2147483647, step: 1 }],
+            ['waitingMinutes', 'Espera posterior (minutos)', 'number', { min: 0, max: 1440, step: 1 }],
+            ['currentPrice', 'Precio ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
+            ['currentDeposit', 'Seña ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
+          ].map(([name, label, type, attributes]) => (
+            <div className="service-field" key={name}>
+              <label htmlFor={`service-${name}`}>{label}</label>
+              <input
+                id={`service-${name}`}
+                name={name}
+                type={type}
+                required
+                {...attributes}
+                data-autofocus={name === 'name' ? true : undefined}
+                defaultValue={values?.[name] ?? (name === 'waitingMinutes' ? 0 : '')}
+                aria-invalid={Boolean(fieldErrors[name])}
+                aria-describedby={fieldErrors[name] ? `error-${name}` : undefined}
+              />
+              {fieldErrors[name] && (
+                <span id={`error-${name}`} className="service-error">
+                  {fieldErrors[name]}
+                </span>
+              )}
+            </div>
+          ))}
+          {['description', 'conditions'].map((name) => <div className="service-field" key={name}>
+            <label htmlFor={'service-' + name}>{name === 'description' ? 'Descripción' : 'Condiciones vigentes'}</label>
+            <textarea id={'service-' + name} name={name} maxLength={4000} rows={3}
+              defaultValue={values?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
+            {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
+          </div>)}
+        </fieldset>
+        {error && (
+          <p className="service-error admin-alert" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="admin-dialog__footer admin-dialog__footer--split">
+          <Button variant="secondary" data-dialog-dismiss disabled={saving}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Guardando…' : 'Guardar servicio'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose }) {
+  const { service, action } = confirmation;
+  const publish = action === 'publish';
+  return (
+    <Dialog title={publish ? 'Publicar servicio' : 'Desactivar servicio'} onClose={onClose} busy={saving}
+      mobileClose={false} description={service.name}
+      footer={<>
+        <Button variant="secondary" disabled={saving} onClick={onClose} data-autofocus>
+          Cancelar
+        </Button>
+        <Button variant={publish ? 'primary' : 'danger'} onClick={onConfirm} disabled={saving}>
+          {saving ? 'Procesando…' : publish ? 'Confirmar publicación' : 'Confirmar desactivación'}
+        </Button>
+      </>}>
+      <dl className="admin-summary">
+        <div><dt>Servicio</dt><dd>{service.name}</dd></div>
+        <div><dt>Duración</dt><dd>{service.durationMinutes} min</dd></div>
+        <div><dt>Precio</dt><dd>{money.format(service.currentPrice)}</dd></div>
+        <div><dt>Seña</dt><dd>{money.format(service.currentDeposit)}</dd></div>
+      </dl>
+      <p className="admin-warning">
+        {publish
+          ? 'El servicio quedará disponible para nuevas operaciones, sujeto a la disponibilidad de los profesionales.'
+          : 'El servicio dejará de ofrecerse para nuevas reservas. Las reservas y operaciones existentes se conservarán.'}
+      </p>
       {error && (
-        <p className="service-error" role="alert">
+        <p role="alert" className="service-error admin-alert">
           {error}
         </p>
       )}
-      <div className="service-actions">
-        <Button type="submit" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar servicio'}
-        </Button>
-        <Button variant="secondary" onClick={onCancel} disabled={saving}>
-          Cancelar
-        </Button>
-      </div>
-    </form>
+    </Dialog>
   );
 }
 
@@ -113,13 +148,16 @@ function ServicesContent() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // undefined: formulario cerrado; null: servicio nuevo; objeto: servicio en edición.
   const [editing, setEditing] = useState(undefined);
+  const [template, setTemplate] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [notice, setNotice] = useState('');
   const [confirmation, setConfirmation] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [filter, setFilter] = useState('ALL');
 
   function requestStatusChange(service, action) {
     setNotice('');
@@ -172,8 +210,9 @@ function ServicesContent() {
     return () => controller.abort();
   }, [attempt]);
 
-  function openForm(service) {
+  function openForm(service, copyFrom = null) {
     setEditing(service);
+    setTemplate(copyFrom ? { ...copyFrom, name: `${copyFrom.name} (copia)` } : null);
     setSaveError('');
     setFieldErrors({});
     setNotice('');
@@ -214,15 +253,22 @@ function ServicesContent() {
     }
   }
 
+  const visible = filter === 'ALL' ? services : services.filter((item) => item.status === filter);
+  const filterOptions = STATUS_FILTERS.map(([value, label]) => ({
+    value,
+    label,
+    count: value === 'ALL' ? services.length : services.filter((item) => item.status === value).length,
+  }));
+
   return (
-    <section className="container page-section services-admin">
+    <section className="admin-page services-admin">
       <PageHeading
-        title="Administrar servicios"
+        title="Servicios"
         description="Configurá los servicios, su duración y sus importes."
       />
       {loading && <p role="status">Cargando servicios…</p>}
       {loadError && (
-        <div className="service-feedback" role="alert">
+        <div className="service-feedback admin-alert" role="alert">
           <p>
             {loadError.status === 401
               ? 'Tu sesión no es válida. Volvé a ingresar.'
@@ -243,82 +289,29 @@ function ServicesContent() {
       {!loading && !loadError && (
         <>
           <div className="service-toolbar">
-            <p>
-              {services.length} {services.length === 1 ? 'servicio' : 'servicios'}
-            </p>
-            <Button
-              onClick={() => openForm(null)}
-              disabled={saving || editing !== undefined || confirmation !== null}
-            >
+            {services.length > 0
+              ? <FilterChips label="Filtrar por estado" options={filterOptions} value={filter} onChange={setFilter} />
+              : <span />}
+            <Button onClick={() => openForm(null)} disabled={saving}>
+              <Icon name="plus" size={18} />
               Nuevo servicio
             </Button>
           </div>
-          {notice && (
-            <p className="service-feedback" role="status">
-              {notice}
-            </p>
-          )}
-          {confirmation && (
-            <section className="service-form" aria-label="Confirmar cambio de estado">
-              <h2>
-                {confirmation.action === 'publish' ? 'Publicar servicio' : 'Desactivar servicio'}
-              </h2>
-              <p>
-                <strong>{confirmation.service.name}</strong> ·{' '}
-                {confirmation.service.durationMinutes} min · Precio:{' '}
-                {money.format(confirmation.service.currentPrice)} · Seña:{' '}
-                {money.format(confirmation.service.currentDeposit)}
-              </p>
-              <p>
-                {confirmation.action === 'publish'
-                  ? 'El servicio quedará disponible para nuevas operaciones, sujeto a la disponibilidad de los profesionales.'
-                  : 'El servicio dejará de ofrecerse para nuevas reservas. Las reservas y operaciones existentes se conservarán.'}
-              </p>
-              {actionError && (
-                <p role="alert" className="service-error">
-                  {actionError}
-                </p>
-              )}
-              <div className="service-actions">
-                <Button onClick={confirmStatusChange} disabled={saving}>
-                  {saving
-                    ? 'Procesando…'
-                    : confirmation.action === 'publish'
-                      ? 'Confirmar publicación'
-                      : 'Confirmar desactivación'}
-                </Button>
-                <Button variant="secondary" disabled={saving} onClick={() => setConfirmation(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            </section>
-          )}
-          {editing !== undefined && (
-            <ServiceForm
-              key={editing?.id || 'new'}
-              service={editing}
-              onSave={save}
-              onCancel={() => setEditing(undefined)}
-              saving={saving}
-              error={saveError}
-              fieldErrors={fieldErrors}
-            />
-          )}
           {services.length === 0 ? (
-            <p className="service-feedback">
+            <p className="service-feedback admin-empty">
               Todavía no hay servicios. Creá el primero para comenzar.
             </p>
+          ) : visible.length === 0 ? (
+            <p className="admin-empty">No hay servicios con este estado.</p>
           ) : (
             <ul className="service-list" aria-label="Servicios registrados">
-              {services.map((service) => (
+              {visible.map((service) => (
                 <li key={service.id} className="service-card">
                   <div>
                     <h2>{service.name}</h2>
-                    <span
-                      className={`service-status service-status--${service.status?.toLowerCase()}`}
-                    >
+                    <StatusBadge tone={statusTones[service.status] || 'neutral'}>
                       {statusLabels[service.status] || 'Estado no disponible'}
-                    </span>
+                    </StatusBadge>
                     <dl>
                       <div>
                         <dt>Duración</dt>
@@ -338,15 +331,23 @@ function ServicesContent() {
                     <Button
                       variant="secondary"
                       onClick={() => openForm(service)}
-                      disabled={saving || editing !== undefined || confirmation !== null}
+                      disabled={saving}
                       aria-label={`Editar ${service.name}`}
                     >
                       Editar
                     </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => openForm(null, service)}
+                      disabled={saving}
+                      aria-label={`Duplicar ${service.name}`}
+                    >
+                      Duplicar
+                    </Button>
                     {service.status !== 'PUBLISHED' && (
                       <Button
                         variant="secondary"
-                        disabled={saving || editing !== undefined || confirmation !== null}
+                        disabled={saving}
                         aria-label={`Publicar ${service.name}`}
                         onClick={() => requestStatusChange(service, 'publish')}
                       >
@@ -355,8 +356,8 @@ function ServicesContent() {
                     )}
                     {service.status !== 'INACTIVE' && (
                       <Button
-                        variant="secondary"
-                        disabled={saving || editing !== undefined || confirmation !== null}
+                        variant="ghost"
+                        disabled={saving}
                         aria-label={`Desactivar ${service.name}`}
                         onClick={() => requestStatusChange(service, 'deactivate')}
                       >
@@ -367,6 +368,28 @@ function ServicesContent() {
                 </li>
               ))}
             </ul>
+          )}
+          <Toast message={notice} onDismiss={() => setNotice('')} />
+          {confirmation && (
+            <StatusChangeDialog
+              confirmation={confirmation}
+              saving={saving}
+              error={actionError}
+              onConfirm={confirmStatusChange}
+              onClose={() => setConfirmation(null)}
+            />
+          )}
+          {editing !== undefined && (
+            <ServiceForm
+              key={editing?.id || 'new'}
+              service={editing}
+              defaults={template}
+              onSave={save}
+              onCancel={() => setEditing(undefined)}
+              saving={saving}
+              error={saveError}
+              fieldErrors={fieldErrors}
+            />
           )}
         </>
       )}
@@ -380,7 +403,7 @@ export default function AdminServicesPage() {
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
   if (role !== 'ADMIN' && !(role === 'COLLABORATOR' && permissions.includes('MANAGE_SERVICES')))
     return (
-      <section className="container page-section">
+      <section className="admin-page">
         <PageHeading
           title="Acceso restringido"
           description="Solo administradores pueden gestionar servicios."

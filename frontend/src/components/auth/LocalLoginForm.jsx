@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { bookingReturnPath } from '../../auth/bookingReturnPath.js';
+import { postLoginPath } from '../../auth/bookingReturnPath.js';
 import { loginWithPassword } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { roleFromToken } from '../../auth/tokenRole.js';
 import Field from './FormField.jsx';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,7 +58,7 @@ export default function LocalLoginForm({ returnTo }) {
       });
       // El login no trae el nombre: AuthContext lo pide a /users/me al iniciar la sesión
       startSession(authResponse, null);
-      navigate(returnTo || bookingReturnPath(location.search), { replace: true });
+      navigate(returnTo || postLoginPath(location.search, roleFromToken(authResponse.accessToken)), { replace: true });
     } catch (requestError) {
       setErrors(errorsFromApi(requestError));
       setForm((current) => ({ ...current, password: '' }));

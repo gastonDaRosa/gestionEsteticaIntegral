@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bookingReturnPath, adminReturnPath } from './bookingReturnPath.js';
+import { bookingReturnPath, adminReturnPath, postLoginPath } from './bookingReturnPath.js';
 
 it('recupera únicamente la ruta interna de la reserva', () => {
   const selection = '/reservar?professionalServiceId=123&startsAt=2035-06-08T10%3A00';
@@ -14,5 +14,21 @@ it('acepta únicamente destinos administrativos conocidos para el ingreso del pe
   expect(adminReturnPath('?returnTo=%2Fadmin%2Fagenda')).toBe('/admin/agenda');
   for (const target of ['https://example.com', '//example.com', '/admin/ingresar', '/admin/../ingresar', '/mi-cuenta', '/admin/desconocido']) {
     expect(adminReturnPath('?returnTo=' + encodeURIComponent(target))).toBe('/admin');
+  }
+});
+
+it('después de ingresar, el personal va al panel salvo que venga de una reserva', () => {
+  const selection = '/reservar?professionalServiceId=123&startsAt=2035-06-08T10%3A00';
+  expect(postLoginPath('', 'ADMIN')).toBe('/admin');
+  expect(postLoginPath('', 'COLLABORATOR')).toBe('/admin');
+  expect(postLoginPath('', 'CUSTOMER')).toBe('/mi-cuenta');
+  expect(postLoginPath('', null)).toBe('/mi-cuenta');
+  expect(postLoginPath('?returnTo=' + encodeURIComponent(selection), 'ADMIN')).toBe(selection);
+  expect(postLoginPath('?returnTo=' + encodeURIComponent('https://example.com'), 'ADMIN')).toBe('/admin');
+});
+
+it('acepta las pantallas nuevas del panel como destino del ingreso del personal', () => {
+  for (const target of ['/admin/pendientes', '/admin/turnos', '/admin/pagos', '/admin/profesionales']) {
+    expect(adminReturnPath('?returnTo=' + encodeURIComponent(target))).toBe(target);
   }
 });

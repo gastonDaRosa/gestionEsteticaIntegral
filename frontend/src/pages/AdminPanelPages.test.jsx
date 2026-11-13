@@ -1,0 +1,144 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import AdminPendingPage from './AdminPendingPage.jsx';
+import AdminHomePage from './AdminHomePage.jsx';
+import AdminPaymentsPage from './AdminPaymentsPage.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import {
+  approveCashBooking, approveTransfer, getBankTransferSettings, getStaffBookings, rejectTransfer,
+  saveBankTransferSettings,
+} from '../api/bookingsApi.js';
+import { adminNavigation } from '../admin/adminNavigation.js';
+
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/bookingsApi.js', () => ({
+  approveCashBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
+  getStaffBookings: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
+  getBankTransferSettings: vi.fn(), saveBankTransferSettings: vi.fn(),
+}));
+
+afterEach(() => vi.resetAllMocks());
+
+const inHours = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
+const cash = {
+  bookingId: 'cash-1', professionalId: 'a', professionalName: 'Leniza', clientName: 'Ana Pérez',
+  serviceName: 'Facial', startsAt: inHours(48), endsAt: inHours(49), heldUntil: inHours(5),
+  status: 'PENDING_CASH_APPROVAL', paymentMethod: 'CASH',
+};
+const transfer = {
+  ...cash, bookingId: 'transfer-1', clientName: 'Bea Gómez', heldUntil: inHours(1),
+  status: 'PENDING_TRANSFER_VALIDATION', paymentMethod: 'BANK_TRANSFER', proofId: 'proof-1',
+};
+
+function renderInPanel(page, refreshPending = vi.fn()) {
+  render(<MemoryRouter initialEntries={['/admin/x']}><Routes>
+    <Route path="/admin" element={<Outlet context={{ refreshPending }} />}>
+      <Route path="x" element={page} />
+    </Route>
+  </Routes></MemoryRouter>);
+  return refreshPending;
+}
+
+it('Pendientes ordena por plazo y aprueba con confirmación en un modal', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValueOnce([cash, transfer]).mockResolvedValueOnce([transfer]);
+  approveCashBooking.mockResolvedValue();
+  const refreshPending = renderInPanel(<AdminPendingPage />);
+  const cards = await screen.findAllByRole('article');
+  expect(cards[0]).toHaveAccessibleName('Turno de Bea Gómez');
+  fireEvent.click(screen.getByRole('button', { name: 'Aprobar turno de Ana Pérez' }));
+  const dialog = screen.getByRole('dialog', { name: '¿Aprobar el turno de Ana Pérez?' });
+  expect(approveCashBooking).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aprobar turno' }));
+  expect(await screen.findByText('Turno de Ana Pérez aprobado y confirmado.')).toBeTruthy();
+  expect(approveCashBooking).toHaveBeenCalledWith('cash-1');
+  expect(refreshPending).toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('Pendientes exige un motivo propio al rechazar con "Otro motivo"', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([transfer]);
+  rejectTransfer.mockResolvedValue();
+  renderInPanel(<AdminPendingPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rechazar turno de Bea Gómez' }));
+  const form = screen.getByRole('form', { name: 'Rechazar comprobante' });
+  expect(document.activeElement).toHaveTextContent('Volver');
+  fireEvent.click(within(form).getByLabelText('Otro'));
+  fireEvent.submit(form);
+  expect(await within(form).findByText('Escribí el motivo del rechazo.')).toBeTruthy();
+  expect(rejectTransfer).not.toHaveBeenCalled();
+  fireEvent.change(within(form).getByLabelText('Motivo del rechazo'), { target: { value: 'Pago duplicado' } });
+  fireEvent.submit(form);
+  await waitFor(() => expect(rejectTransfer).toHaveBeenCalledWith('proof-1', 'Pago duplicado'));
+  expect(approveTransfer).not.toHaveBeenCalled();
+});
+
+it('Pendientes filtra por tipo y el colaborador no ve transferencias', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([cash, transfer]);
+  const view = render(<MemoryRouter><AdminPendingPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /Efectivo/ }));
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(screen.getByRole('article')).toHaveAccessibleName('Turno de Ana Pérez');
+  view.unmount();
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  render(<MemoryRouter><AdminPendingPage /></MemoryRouter>);
+  expect(await screen.findByRole('article')).toHaveAccessibleName('Turno de Ana Pérez');
+  expect(screen.queryByRole('button', { name: /Transferencias/ })).toBeNull();
+});
+
+it('Hoy muestra el próximo turno, los pendientes y un estado vacío', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN', profile: { firstName: 'Leniza' } });
+  // Turno en curso: empezó hace un instante y termina en un minuto.
+  const today = new Date(Date.now() - 1000);
+  const later = new Date(Date.now() + 60000);
+  getStaffBookings.mockResolvedValue([
+    { ...cash, bookingId: 'next', clientName: 'Clara Ruiz', status: 'CONFIRMED',
+      startsAt: today.toISOString(), endsAt: later.toISOString() },
+    cash,
+  ]);
+  render(<MemoryRouter><AdminHomePage /></MemoryRouter>);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hola, Leniza');
+  const pending = await screen.findByRole('link', { name: /Turno por aprobar/ });
+  expect(pending.getAttribute('href')).toBe('/admin/pendientes');
+  expect(screen.getByRole('region', { name: /Próximo turno|Ahora/ })).toHaveTextContent('Clara Ruiz');
+  expect(screen.getByText('No hay más turnos hoy.')).toBeTruthy();
+});
+
+it('Hoy permite reintentar cuando falla la carga', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValueOnce([]);
+  render(<MemoryRouter><AdminHomePage /></MemoryRouter>);
+  expect(await screen.findByText('Sin conexión')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('No hay turnos para hoy.')).toBeTruthy();
+  expect(screen.getByText('No hay turnos esperando tu aprobación.')).toBeTruthy();
+});
+
+it('Pagos guarda los datos bancarios y queda restringido para colaboradores', async () => {
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'ADMIN' });
+  const settings = { bankName: 'BROU', accountHolder: 'Leniza', accountType: 'CA', accountNumber: '123',
+    currency: 'UYU', instructions: '' };
+  getBankTransferSettings.mockResolvedValue(settings);
+  saveBankTransferSettings.mockImplementation(async (value) => value);
+  const view = render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
+  fireEvent.change(await screen.findByLabelText('Banco'), { target: { value: 'Itaú' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar datos bancarios' }));
+  expect(await screen.findByText('Datos de transferencia guardados.')).toBeTruthy();
+  expect(saveBankTransferSettings).toHaveBeenCalledWith(expect.objectContaining({ bankName: 'Itaú' }));
+  view.unmount();
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR' });
+  render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'Acceso restringido' })).toBeTruthy();
+});
+
+it('el menú del panel depende del rol y de los permisos', () => {
+  const labels = (nav) => [...nav.daily, ...nav.settings].map((item) => item.label);
+  expect(labels(adminNavigation('ADMIN'))).toEqual(['Hoy', 'Agenda', 'Pendientes', 'Servicios',
+    'Profesionales', 'Horarios del centro', 'Pagos', 'Usuarios y roles']);
+  expect(labels(adminNavigation('COLLABORATOR', []))).toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios']);
+  expect(labels(adminNavigation('COLLABORATOR', ['MANAGE_SERVICES', 'MANAGE_AGENDA'])))
+    .toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios', 'Servicios', 'Horarios del centro']);
+});

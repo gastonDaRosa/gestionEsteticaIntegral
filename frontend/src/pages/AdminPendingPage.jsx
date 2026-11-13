@@ -14,15 +14,16 @@ import {
   deadlineLabel,
   formatLongDate,
   formatTime,
+  isTransferPending,
   isUrgent,
   needsAction,
 } from '../admin/bookingUtils.js';
+import ApproveBookingDialog from '../components/admin/ApproveBookingDialog.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import FilterChips from '../components/admin/FilterChips.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
-import Icon from '../components/admin/Icon.jsx';
 import Toast from '../components/admin/Toast.jsx';
 
 const OTHER_REASON = 'Otro';
@@ -33,7 +34,7 @@ const REJECT_REASONS = [
   OTHER_REASON,
 ];
 
-const isTransfer = (item) => item.status === 'PENDING_TRANSFER_VALIDATION';
+const isTransfer = isTransferPending;
 
 function bySoonestDeadline(a, b) {
   const deadline = (item) => new Date(item.heldUntil || item.startsAt).getTime();
@@ -42,26 +43,6 @@ function bySoonestDeadline(a, b) {
 
 const firstName = (name) => name.split(' ')[0];
 const when = (item) => `${item.serviceName} · ${formatLongDate(item.startsAt)} · ${formatTime(item.startsAt)}`;
-
-function ApproveDialog({ item, busy, error, showProfessional, onConfirm, onClose }) {
-  return (
-    <Dialog title={`¿Aprobar el turno de ${item.clientName}?`} description={when(item)} onClose={onClose} busy={busy}
-      mobileClose={false}
-      footer={<>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>Volver</Button>
-        <Button onClick={onConfirm} disabled={busy}>{busy ? 'Aprobando…' : 'Aprobar turno'}</Button>
-      </>}>
-      <div className="admin-callout">
-        <span className="admin-callout__icon" aria-hidden="true"><Icon name="card" size={20} /></span>
-        {isTransfer(item)
-          ? <p><strong>Pago por transferencia.</strong> Fijate que el dinero ya esté en la cuenta.</p>
-          : <p><strong>Pago en efectivo en el local.</strong> El turno queda confirmado al aprobarlo.</p>}
-      </div>
-      {showProfessional && <p className="admin-warning">Con {item.professionalName}.</p>}
-      {error && <p role="alert" className="admin-alert">{error}</p>}
-    </Dialog>
-  );
-}
 
 function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   const [reason, setReason] = useState(REJECT_REASONS[0]);
@@ -261,7 +242,7 @@ export default function AdminPendingPage() {
         })}
       </ul>}
 
-      {dialog?.type === 'approve' && <ApproveDialog item={dialog.item} busy={busy} error={actionError}
+      {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}
         showProfessional={isAdmin} onClose={() => setDialog(null)}
         onConfirm={() => resolve(
           () => (isTransfer(dialog.item) ? approveTransfer(dialog.item.proofId) : approveCashBooking(dialog.item.bookingId)),

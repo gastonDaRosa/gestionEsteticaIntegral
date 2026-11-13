@@ -235,7 +235,6 @@ it('borra una franja y permite agregar una fecha puntual desde la edición mensu
     effectiveFrom: '2035-01-01', effectiveUntil: null, published: false,
   });
   profiles[0].services.push(own);
-  const confirmation = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
   page();
   let card = await screen.findByRole('article', { name: 'Servicio Depilación' });
   expect(within(card).getByLabelText('Tipo de franja').value).toBe('monthly');
@@ -251,12 +250,15 @@ it('borra una franja y permite agregar una fecha puntual desde la edición mensu
   });
   card = screen.getByRole('article', { name: 'Servicio Depilación' });
   fireEvent.click(within(card).getAllByRole('button', { name: 'Borrar' })[0]);
+  expect(deleteServiceWeeklyWindow).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Borrar franja' }))
+    .getByRole('button', { name: 'Borrar franja' }));
   await screen.findByText('Franja borrada.');
-  expect(confirmation).toHaveBeenCalled();
   expect(deleteServiceWeeklyWindow).toHaveBeenCalledWith('professional-1', 'offering-1', 'weekly-1');
   card = screen.getByRole('article', { name: 'Servicio Depilación' });
   expect(within(card).queryByText(/Segundo lunes del mes/)).toBeNull();
   fireEvent.click(within(card).getByRole('button', { name: 'Borrar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar franja' }));
   await waitFor(() => expect(deleteServiceDatedWindow)
     .toHaveBeenCalledWith('professional-1', 'offering-1', 'dated-1'));
 });
@@ -282,13 +284,17 @@ it('guarda el horario habitual únicamente en el perfil profesional seleccionado
 it('borra una franja habitual confirmada y presenta las acciones sin viñetas', async () => {
   profiles[0].weeklySlots = [{ id: 'slot-1', weekday: 1, startTime: '09:00:00',
     endTime: '13:00:00', effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
-  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true);
   page();
   const list = await screen.findByRole('list', { name: 'Horario habitual' });
   expect(list.classList.contains('professional-slot-list')).toBe(true);
   fireEvent.click(within(list).getByRole('button', { name: 'Borrar' }));
+  const dialog = screen.getByRole('dialog', { name: 'Borrar horario habitual' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(deleteProfessionalWeeklySlot).not.toHaveBeenCalled();
+  fireEvent.click(within(list).getByRole('button', { name: 'Borrar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar horario' }));
   await screen.findByText('Horario habitual borrado.');
-  expect(confirmation).toHaveBeenCalled();
   expect(deleteProfessionalWeeklySlot).toHaveBeenCalledWith('professional-1', 'slot-1');
   expect(screen.queryByRole('list', { name: 'Horario habitual' })).toBeNull();
 });

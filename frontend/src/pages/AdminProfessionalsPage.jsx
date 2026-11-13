@@ -13,12 +13,12 @@ import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import ProfessionalOfferingCard from '../components/ProfessionalOfferingCard.jsx';
 import { currentLocalDate } from '../localDateTime.js';
+import useConfirm from '../admin/useConfirm.js';
 import '../styles/admin-professionals.css';
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 function ProfessionalConfiguration({ isAdmin }) {
-  const { endSession } = useAuth();
   const [professionals, setProfessionals] = useState([]);
   const [eligibleStaff, setEligibleStaff] = useState([]);
   const [services, setServices] = useState([]);
@@ -30,6 +30,7 @@ function ProfessionalConfiguration({ isAdmin }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [denied, setDenied] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     const [nextProfessionals, nextStaff, nextServices, nextAgenda] = await Promise.all([
@@ -48,12 +49,12 @@ function ProfessionalConfiguration({ isAdmin }) {
     let active = true;
     load().catch((failure) => {
       if (!active) return;
-      if (failure.status === 401) endSession();
+      // Un 401 lo resuelve httpClient en un solo lugar: cierra la sesión y el panel lleva al ingreso.
       if (failure.status === 403) setDenied(true);
       setError(failure.message || 'No pudimos cargar los profesionales.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [load, endSession]);
+  }, [load]);
 
   async function perform(action, success) {
     setBusy(true);
@@ -65,7 +66,6 @@ function ProfessionalConfiguration({ isAdmin }) {
       setNotice(success);
       return { saved: true, result };
     } catch (failure) {
-      if (failure.status === 401) endSession();
       if (failure.status === 403) setDenied(true);
       setError(failure.message || 'No pudimos guardar los cambios.');
       return { saved: false, error: failure.message || 'No pudimos guardar los cambios.' };
@@ -149,7 +149,11 @@ function ProfessionalConfiguration({ isAdmin }) {
   }
 
   async function deleteGeneralSlot(slot) {
-    if (!globalThis.confirm('¿Borrar este horario habitual? Esta acción no se puede deshacer.')) return;
+    const confirmed = await confirm({
+      title: 'Borrar horario habitual', confirmLabel: 'Borrar horario', danger: true,
+      message: 'El horario se borra de este profesional. Esta acción no se puede deshacer.',
+    });
+    if (!confirmed) return;
     const { saved } = await perform(() => deleteProfessionalWeeklySlot(selectedId, slot.id),
       'Horario habitual borrado.');
     if (saved && editingGeneralSlot?.id === slot.id) setEditingGeneralSlot(null);
@@ -164,6 +168,7 @@ function ProfessionalConfiguration({ isAdmin }) {
     {loading && <p role="status">Cargando configuración…</p>}
     {error && <p className="professional-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {confirmDialog}
     {!loading && <>
       {isAdmin && <form className="professional-panel" onSubmit={register}>
         <h2>Crear ficha profesional</h2>

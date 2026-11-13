@@ -1104,3 +1104,17 @@
   font: inherit;
 }
 .admin-shell .user-search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+/* Aviso de instalación en iPhone (Safari no ofrece instalar por su cuenta). */
+.ios-install-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--color-primary-light);
+  color: var(--color-text);
+}
+.ios-install-hint p { flex: 1; margin: 0; font-size: 0.9rem; line-height: 1.5; }
+.ios-install-hint svg { display: inline; vertical-align: -3px; margin-inline: 0.15rem; color: var(--color-primary); }

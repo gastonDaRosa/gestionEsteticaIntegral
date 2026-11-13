@@ -19,6 +19,7 @@ const PATHS = {
   copy: 'M8 8h12v12H8zM4 16V4h12',
   check: 'M5 12l5 5 9-10',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
+  share: 'M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1',
 };
 
 export default function Icon({ name, size = 20 }) {

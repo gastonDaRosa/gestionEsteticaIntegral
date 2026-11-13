@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Button from './ui/Button.jsx';
 import { currentLocalDate } from '../localDateTime.js';
+import useConfirm from '../admin/useConfirm.js';
 import {
   addServiceDatedWindow, addServiceWeeklyWindow,
   deleteServiceDatedWindow, deleteServiceWeeklyWindow,
@@ -35,6 +36,7 @@ export default function ProfessionalOfferingCard({ professionalId, offering, bus
   const initialWindow = offering.weeklyWindows?.length === 1 && !offering.datedWindows?.length
     ? offering.weeklyWindows[0] : null;
   const [kind, setKind] = useState(() => initialWindow?.weekOfMonth ? 'monthly' : 'weekly');
+  const [confirm, confirmDialog] = useConfirm();
   const [editing, setEditing] = useState(() => initialWindow
     ? { kind: initialWindow.weekOfMonth ? 'monthly' : 'weekly', id: initialWindow.id } : null);
   const [draft, setDraft] = useState(() => initialWindow ? draftFromRecurring(initialWindow) : emptyDraft());
@@ -106,7 +108,11 @@ export default function ProfessionalOfferingCard({ professionalId, offering, bus
   }
 
   async function deleteWindow(windowKind, window) {
-    if (!globalThis.confirm('¿Borrar esta franja del servicio? Esta acción no se puede deshacer.')) return;
+    const confirmed = await confirm({
+      title: 'Borrar franja', confirmLabel: 'Borrar franja', danger: true,
+      message: 'La franja se borra de este servicio. Esta acción no se puede deshacer.',
+    });
+    if (!confirmed) return;
     const action = windowKind === 'weekly'
       ? () => deleteServiceWeeklyWindow(professionalId, offering.id, window.id)
       : () => deleteServiceDatedWindow(professionalId, offering.id, window.id);
@@ -239,5 +245,6 @@ export default function ProfessionalOfferingCard({ professionalId, offering, bus
         {saveFeedback}
       </p>}
     </form>}
+    {confirmDialog}
   </article>;
 }

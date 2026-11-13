@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { act } from 'react';
 import { vi } from 'vitest';
-import InstallHint, { shouldShowIosInstallHint } from './InstallHint.jsx';
+import InstallHint from './InstallHint.jsx';
+import { shouldShowIosInstallHint } from './installHintUtils.js';
 
 const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1';
 const notStandalone = () => ({ matches: false });

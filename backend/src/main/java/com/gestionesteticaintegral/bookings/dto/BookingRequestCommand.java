@@ -3,6 +3,13 @@ package com.gestionesteticaintegral.bookings.dto;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentChoice;
 
 public record BookingRequestCommand(UUID clientId, UUID professionalServiceId,
-        LocalDateTime startsAt, PaymentMethod paymentMethod, UUID requestKey) { }
+        LocalDateTime startsAt, PaymentMethod paymentMethod, UUID requestKey,
+        PaymentChoice paymentChoice, Long conditionsVersion) {
+    public BookingRequestCommand(UUID clientId, UUID professionalServiceId, LocalDateTime startsAt,
+            PaymentMethod method, UUID requestKey) {
+        this(clientId, professionalServiceId, startsAt, method, requestKey, null, null);
+    }
+}

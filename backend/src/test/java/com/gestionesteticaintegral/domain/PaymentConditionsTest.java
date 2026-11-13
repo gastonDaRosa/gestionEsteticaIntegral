@@ -1,0 +1,60 @@
+package com.gestionesteticaintegral.domain;
+
+import static org.assertj.core.api.Assertions.*;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
+
+class PaymentConditionsTest {
+    private static final BigDecimal PRICE = new BigDecimal("1234.50");
+
+    @Test void percentageUsesTwoDecimalsAndHalfUpRounding() {
+        var terms = new PaymentConditions(PaymentMode.DEPOSIT, DepositType.PERCENTAGE,
+                new BigDecimal("15"), true, false, PRICE);
+        assertThat(terms.requiredAmount(PRICE)).isEqualByComparingTo("185.18");
+    }
+    @Test void zeroDepositAllowsOnlyAnAdministrativeRequestUntilTheClientChoosesFullPayment() {
+        var terms = PaymentConditions.initial(BigDecimal.ZERO, PRICE);
+        assertThat(terms.allows(PaymentMethod.NO_UPFRONT, BigDecimal.ZERO)).isTrue();
+        assertThat(terms.allows(PaymentMethod.BANK_TRANSFER, BigDecimal.ZERO)).isFalse();
+        assertThat(terms.allows(PaymentMethod.BANK_TRANSFER, PRICE)).isTrue();
+        assertThat(terms.allows(PaymentMethod.MERCADO_PAGO, PRICE)).isFalse();
+    }
+    @Test void totalAlwaysFollowsCurrentPrice() {
+        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, true, true, PRICE);
+        assertThat(terms.requiredAmount(new BigDecimal("2000"))).isEqualByComparingTo("2000");
+        assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
+                DepositType.FIXED_AMOUNT, BigDecimal.ZERO, true, true, PRICE)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void invalidAmountsPercentagesAndMissingMethodsAreRejected() {
+        for (String value : new String[]{"-1", "1234.51", "1.001"}) {
+            assertThatThrownBy(() -> PaymentConditions.initial(new BigDecimal(value), PRICE))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        for (String value : new String[]{"0", "100.01", "-1"}) {
+            assertThatThrownBy(() -> new PaymentConditions(PaymentMode.DEPOSIT, DepositType.PERCENTAGE,
+                    new BigDecimal(value), true, true, PRICE)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
+                null, null, false, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void freeServicesCanRequestAdministrativeApprovalWithoutAPaymentMethod() {
+        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, false, false, BigDecimal.ZERO);
+        assertThat(terms.allows(PaymentMethod.NO_UPFRONT, BigDecimal.ZERO)).isTrue();
+        assertThatThrownBy(() -> terms.requiredAmount(PRICE)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void configuredPercentageRecalculatesWithPriceAndCannotBeOverwrittenByCatalogDeposit() {
+        var service = new TreatmentService("Facial", 60, PRICE, new BigDecimal("200"));
+        service.configurePaymentConditions(new PaymentConditions(PaymentMode.DEPOSIT,
+                DepositType.PERCENTAGE, new BigDecimal("20"), true, true, PRICE));
+        service.updateDetails("Facial", 60, new BigDecimal("1000"), service.getCurrentDeposit());
+        assertThat(service.getCurrentDeposit()).isEqualByComparingTo("200");
+        assertThatThrownBy(() -> service.updateDetails("Facial", 60, new BigDecimal("1000"), BigDecimal.TEN))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void fixedDepositPreventsReducingPriceBelowIt() {
+        var service = new TreatmentService("Facial", 60, PRICE, new BigDecimal("200"));
+        service.configurePaymentConditions(PaymentConditions.initial(new BigDecimal("200"), PRICE));
+        assertThatThrownBy(() -> service.updateDetails("Facial", 60, BigDecimal.TEN, new BigDecimal("200")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

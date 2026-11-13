@@ -63,10 +63,24 @@
   display: grid;
   gap: 0.4rem;
 }
+.payment-conditions-note,
+.payment-conditions-methods {
+  grid-column: 1 / -1;
+}
+.payment-conditions-methods {
+  display: grid;
+  gap: 0.75rem;
+}
+.payment-conditions-methods__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
 .service-field label {
   font-weight: 600;
 }
-.service-field input {
+.service-field input,
+.service-field select {
   width: 100%;
   padding: 0.75rem;
   border: 1px solid var(--color-border);

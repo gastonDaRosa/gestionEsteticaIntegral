@@ -55,7 +55,7 @@ class PublicCatalogIntegrationTest {
         entities.persist(user);
         professional = new Professional(user, "Profesional CU01");
         entities.persist(professional);
-        treatment = new TreatmentService("Servicio CU01", 60, new BigDecimal("1000"), new BigDecimal("200"));
+        treatment = new TreatmentService("Servicio CU01", 60, new BigDecimal("1000"), BigDecimal.ZERO);
         treatment.updatePublicDetails("Descripción vigente", "Condiciones vigentes", 15);
         treatment.publish();
         entities.persist(treatment);

@@ -1,5 +1,11 @@
 # CU02 — Solicitar una reserva: contrato del primer incremento
 
+Actualización de CU21 (#17): las condiciones de pago para servicios, los medios
+habilitados y la elección de seña o total están implementados. El contrato vigente
+se completa con [Condiciones de pago de servicios](cu21-condiciones-pago.md).
+Seña 0 permite solicitar sin pagar, con aprobación administrativa. Mercado Pago
+permanece pendiente de integración y no se ofrece para nuevas solicitudes.
+
 Este contrato fija qué debe validar el backend al solicitar una reserva. El servicio transaccional de #110 crea la reserva pendiente y su retención. La API de #111 conecta ese servicio con la identidad autenticada. CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
 
 ## Solicitud implementada
@@ -7,7 +13,7 @@ Este contrato fija qué debe validar el backend al solicitar una reserva. El ser
 - Cliente: se obtiene de la sesión autenticada; no se acepta un identificador de cliente enviado por el navegador.
 - Oferta: identificador de ProfessionalService, que determina profesional y tratamiento. No alcanza con enviar solo el identificador del tratamiento.
 - Inicio: fecha y hora local de America/Montevideo. El fin se calcula en el servidor con la duración vigente del tratamiento.
-- Medio de pago: MERCADO_PAGO, BANK_TRANSFER o CASH, como valores admitidos por el contrato actual. La habilitación configurable de cada medio depende de CU21; la reserva con cuponera pertenece a CU15.
+- Medio de pago: BANK_TRANSFER o CASH, según la configuración vigente del servicio. NO_UPFRONT se admite cuando el importe elegido es 0 y requiere aprobación de ADMIN. MERCADO_PAGO permanece en el modelo para operaciones históricas, pero no está disponible para nuevas reservas. La reserva con cuponera pertenece a CU15.
 - Precio, seña, estado y plazo de retención: los determina el servidor; no se aceptan como datos de entrada confiables.
 - Los reintentos de la misma solicitud son idempotentes mediante una clave UUID por cliente: #110 conserva la clave y los datos originales de la operación. #111 la recibe en el encabezado Idempotency-Key.
 
@@ -57,11 +63,12 @@ validación de estas reglas.
 
 Una solicitud aceptada crea una reserva pendiente con identificador, oferta, inicio, fin, precio y seña acordados, medio de pago, estado y vencimiento de la retención. No se presenta como confirmada antes de cumplirse la condición correspondiente:
 
-- MERCADO_PAGO: PENDING_PAYMENT hasta la confirmación del pago.
+- MERCADO_PAGO: integración pendiente; no se admiten nuevas solicitudes con ese medio.
 - BANK_TRANSFER: PENDING_PAYMENT; al presentar comprobante pasa a PENDING_TRANSFER_VALIDATION hasta su validación.
-- CASH: PENDING_CASH_APPROVAL hasta la aprobación administrativa; el cobro se registra al asistir.
+- CASH: solamente para servicios que aceptan reserva sin seña y tienen precio positivo. Queda en PENDING_CASH_APPROVAL hasta la aprobación administrativa; el cobro del total se registra al asistir.
+- NO_UPFRONT: PENDING_ADMIN_APPROVAL hasta la aprobación de ADMIN, sin pago anticipado.
 
-La configuración actual prevé 12 horas para pago en línea o transferencia y 24 horas para aprobación de efectivo. #110 aplica esos plazos al crear la reserva pendiente. El registro pendiente ocupa el horario en la validación de disponibilidad. #19 deberá marcar como vencida la reserva y liberar el horario al terminar el plazo. Los importes acordados se conservan aunque cambie después el catálogo.
+Los plazos son fijos: 12 horas para presentar la transferencia y 24 horas para aprobación de efectivo o sin anticipo, sin superar el inicio del turno. El registro pendiente ocupa el horario. El proceso de vencimiento marca como EXPIRED la reserva y libera el horario al terminar el plazo. Los importes y las condiciones acordadas se conservan aunque cambie después el catálogo.
 
 ## Respuestas de error
 
@@ -69,7 +76,7 @@ Una solicitud inválida no altera la agenda. La API responde 401 sin sesión, 40
 
 ## Alcance pendiente
 
-El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client; el navegador solo envía oferta, inicio, medio de pago y la clave de idempotencia. La entidad conserva precio, seña, medio de pago y vencimiento acordados. Aún no hay una fuente de condiciones comerciales versionadas para guardar su texto histórico; esto queda pendiente de definir e implementar antes de cerrar el entregable correspondiente de #110. La liberación automática de retenciones vencidas corresponde a #19. Las columnas request_key y request_signature forman parte del esquema versionado con Flyway (V1__esquema_inicial.sql, #103).
+El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client. Con CU21, el navegador envía oferta, inicio, medio, elección de seña o total, versión del resumen y clave de idempotencia. La entidad conserva precio, seña, importe elegido, copia de las condiciones y vencimiento acordados. La integración de Mercado Pago y las condiciones para compras de cuponeras permanecen fuera de esta entrega. Las columnas request_key y request_signature forman parte del esquema versionado con Flyway (V1__esquema_inicial.sql, #103); V3 agrega las condiciones de pago.
 ## Flujo web de #112
 
 CU01 deberá enlazar al horario elegido con la ruta
@@ -80,7 +87,7 @@ GET /api/v1/bookings/preview?professionalServiceId=<UUID>&startsAt=<fecha-hora-l
 para mostrar tratamiento, profesional, duración, precio y seña vigentes. Esta
 consulta pública no retiene el horario: el POST vuelve a comprobarlo.
 
-La pantalla móvil permite escoger Mercado Pago, transferencia o efectivo y
+La pantalla móvil permite escoger transferencia, efectivo o sin anticipo según las condiciones del servicio y
 envía el POST con una clave de idempotencia por intención de reserva. Un reintento
 tras un fallo de red conserva esa clave mientras la pantalla siga abierta. Si
 el horario se ocupa, muestra el conflicto y retira la acción de envío. La
@@ -88,8 +95,8 @@ respuesta exitosa muestra número de reserva, importes acordados, vencimiento y
 el siguiente paso, siempre como pendiente. Si es necesario iniciar sesión, el
 enlace de ingreso o registro conserva la selección del turno.
 
-La selección pública de horarios de CU01 aún no enlaza a esta ruta. La
-configuración administrativa de medios de pago y las condiciones comerciales
-versionadas tampoco están disponibles; por ahora se muestran los tres medios
-admitidos por el contrato de CU02 y las condiciones de confirmación que sí están
-definidas. No se inicia ningún cobro ni se carga un comprobante en este flujo.
+La configuración administrativa de condiciones de pago de servicios se encuentra
+disponible mediante CU21. El resumen muestra las opciones admitidas; la solicitud
+guarda los importes elegidos y una copia de las condiciones. La presentación y
+revisión del comprobante se realizan desde el detalle y el panel administrativo.
+La integración de cobros con Mercado Pago permanece pendiente.

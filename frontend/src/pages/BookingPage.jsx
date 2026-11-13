@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { getBankTransferSettings, getBookingPreview, requestBooking } from '../api/bookingsApi.js';
 import BookingStatus from '../components/BookingStatus.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -9,9 +9,9 @@ import PageHeading from '../components/ui/PageHeading.jsx';
 import '../styles/booking.css';
 
 const METHODS = [
-  { value: 'MERCADO_PAGO', label: 'Mercado Pago', pending: 'En construcción' },
   { value: 'BANK_TRANSFER', label: 'Transferencia bancaria', pending: 'Pendiente de comprobante' },
   { value: 'CASH', label: 'Efectivo al asistir', pending: 'Pendiente de aprobación' },
+  { value: 'NO_UPFRONT', label: 'Reservar sin anticipo', pending: 'Pendiente de aprobación administrativa' },
 ];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
@@ -32,6 +32,7 @@ function money(value) {
 }
 
 function nextStep(method) {
+  if (method === 'NO_UPFRONT') return 'No tenés que pagar un anticipo. La administradora debe aprobar la solicitud.';
   if (method === 'CASH') {
     return 'La estética debe aprobar la solicitud. Si la aprueba, pagarás al asistir.';
   }
@@ -44,7 +45,6 @@ function nextStep(method) {
 export default function BookingPage() {
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const { isAuthenticated, endSession } = useAuth();
   const professionalServiceId = params.get('professionalServiceId');
   const startsAt = params.get('startsAt');
@@ -55,6 +55,7 @@ export default function BookingPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [paymentChoice, setPaymentChoice] = useState('DEPOSIT');
   const [bankSettings, setBankSettings] = useState(null);
   const [bankError, setBankError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -74,7 +75,15 @@ export default function BookingPage() {
     const controller = new AbortController();
     setLoadingPreview(true);
     getBookingPreview(professionalServiceId, startsAt, controller.signal)
-      .then(setPreview)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setPreview(data);
+        const terms = data.paymentConditions;
+        setPaymentChoice(terms?.paymentMode === 'FULL_PAYMENT' ? 'FULL' : 'DEPOSIT');
+        setPaymentMethod(Number(data.deposit) === 0 ? 'NO_UPFRONT'
+          : !terms ? 'CASH'
+          : terms?.transferEnabled && terms?.transferAvailable ? 'BANK_TRANSFER' : '');
+      })
       .catch((error) => {
         if (controller.signal.aborted) return;
         setPreviewError(error.status === 409 || error.status === 404
@@ -99,10 +108,6 @@ export default function BookingPage() {
   }, [paymentMethod, isAuthenticated]);
 
   function chooseMethod(value) {
-    if (value === 'MERCADO_PAGO') {
-      navigate('/reservar/mercado-pago' + location.search);
-      return;
-    }
     setPaymentMethod(value);
     setSubmitError('');
     requestKey.current = null;
@@ -111,18 +116,22 @@ export default function BookingPage() {
   async function submit(event) {
     event.preventDefault();
     if (!preview || !isAuthenticated || submitting || booking || paymentMethod === 'MERCADO_PAGO'
-        || (paymentMethod === 'BANK_TRANSFER' && !bankSettings?.configured)) return;
+        || !validMethod || (paymentMethod === 'BANK_TRANSFER' && !bankSettings?.configured)) return;
     setSubmitting(true);
     setSubmitError('');
     try {
       requestKey.current ||= crypto.randomUUID();
       const result = await requestBooking({ professionalServiceId, startsAt },
-        paymentMethod, requestKey.current);
+        paymentMethod, requestKey.current, paymentChoice, preview.paymentConditions?.version);
       setBooking(result);
     } catch (error) {
       if (error.status === 409 && error.code === 'SLOT_UNAVAILABLE') {
         setPreview(null);
         setPreviewError('Ese horario acaba de ocuparse. Elegí otro horario.');
+      } else if (error.code === 'PAYMENT_CONDITIONS_CHANGED' || error.code === 'PAYMENT_METHOD_UNAVAILABLE') {
+        requestKey.current = null;
+        setPreviewAttempt((value) => value + 1);
+        setSubmitError('Las condiciones de pago cambiaron. Revisá los datos actualizados antes de volver a solicitar.');
       } else if (error.status === 401) {
         endSession();
         setSubmitError('Tu sesión venció. Ingresá nuevamente para solicitar el turno.');
@@ -137,6 +146,21 @@ export default function BookingPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const terms = preview?.paymentConditions;
+  const amount = paymentChoice === 'FULL' ? Number(preview?.price) : Number(preview?.deposit);
+  const availableMethods = METHODS.filter((method) => method.value === 'NO_UPFRONT' ? amount === 0
+    : amount > 0 && (method.value === 'CASH' ? (!terms || (terms.cashEnabled && Number(preview.deposit) === 0 && Number(preview.price) > 0))
+      : terms?.transferEnabled !== false && terms?.transferAvailable !== false));
+  const validMethod = availableMethods.some((method) => method.value === paymentMethod);
+
+  function choosePaymentChoice(value) {
+    setPaymentChoice(value); requestKey.current = null; setSubmitError('');
+    const nextAmount = value === 'FULL' ? Number(preview.price) : Number(preview.deposit);
+    setPaymentMethod(nextAmount === 0 ? 'NO_UPFRONT'
+      : !terms || (terms.cashEnabled && Number(preview.deposit) === 0 && Number(preview.price) > 0) ? 'CASH'
+      : terms?.transferEnabled && terms?.transferAvailable ? 'BANK_TRANSFER' : '');
   }
 
   return (
@@ -177,8 +201,17 @@ export default function BookingPage() {
           </div>
           <form className="booking-form" onSubmit={submit}>
             <fieldset disabled={submitting || !isAuthenticated}>
+              <legend>Importe a pagar</legend>
+              {terms?.paymentMode !== 'FULL_PAYMENT' && <label className="booking-method">
+                <input type="radio" name="paymentChoice" checked={paymentChoice === 'DEPOSIT'} onChange={() => choosePaymentChoice('DEPOSIT')} />
+                {Number(preview.deposit) === 0 ? 'Sin anticipo' : 'Pagar seña'}: {money(preview.deposit)}
+              </label>}
+              <label className="booking-method"><input type="radio" name="paymentChoice" checked={paymentChoice === 'FULL'} onChange={() => choosePaymentChoice('FULL')} />
+                Pagar total: {money(preview.price)}</label>
+            </fieldset>
+            <fieldset disabled={submitting || !isAuthenticated}>
               <legend>¿Cómo querés pagar?</legend>
-              {METHODS.map((method) => (
+              {availableMethods.map((method) => (
                 <label className="booking-method" key={method.value}>
                   <input type="radio" name="paymentMethod" value={method.value}
                     checked={paymentMethod === method.value}
@@ -202,6 +235,8 @@ export default function BookingPage() {
               {bankSettings?.instructions && <p>{bankSettings.instructions}</p>}
               {bankSettings?.configured && <p>Después de solicitar el turno, podrás subir el comprobante en el detalle de la reserva.</p>}
             </div>}
+            {!availableMethods.length && <p role="alert">No hay medios disponibles para esta opción. Elegí otra opción o contactá a la estética.</p>}
+            <p className="booking-note">Plazos: 12 horas para presentar el pago; 24 horas para aprobación de efectivo o sin anticipo, sin superar el inicio del turno.</p>
             <p className="booking-note">Enviar la solicitud retiene temporalmente el horario;
               no confirma el turno ni realiza un cobro. Verás el plazo al finalizar.</p>
             {!isAuthenticated ? (
@@ -211,7 +246,7 @@ export default function BookingPage() {
               </div>
             ) : (
               <button className="button button--primary" type="submit" disabled={submitting
-                || paymentMethod === 'MERCADO_PAGO'
+                || !validMethod || paymentMethod === 'MERCADO_PAGO'
                 || (paymentMethod === 'BANK_TRANSFER' && !bankSettings?.configured)}>
                 {submitting ? 'Enviando solicitud…' : 'Solicitar este turno'}
               </button>
@@ -236,6 +271,7 @@ export default function BookingPage() {
             <div><dt>Horario</dt><dd>{appointmentTime(booking.startsAt)}</dd></div>
             <div><dt>Precio acordado</dt><dd>{money(booking.agreedPrice)}</dd></div>
             <div><dt>Seña acordada</dt><dd>{money(booking.agreedDeposit)}</dd></div>
+            <div><dt>Importe elegido</dt><dd>{money(booking.requestedPaymentAmount ?? booking.agreedDeposit)}</dd></div>
             <div><dt>Horario retenido hasta</dt><dd>{appointmentTime(booking.heldUntil)}</dd></div>
           </dl>
           <p>{nextStep(booking.paymentMethod)}</p>

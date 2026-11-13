@@ -11,6 +11,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 ## Funcionalidades
 
+- [Condiciones de pago de servicios (CU21, issue #17)](funcionalidades/cu21-condiciones-pago.md)
+
 - [Servicios (CU19)](funcionalidades/issue-9-services.md)
 - [Disponibilidad de agenda (CU20)](funcionalidades/issue-10-agenda.md)
 - [Usuarios y roles (CU06)](funcionalidades/issue-13-users.md)

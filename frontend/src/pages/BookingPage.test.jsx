@@ -55,7 +55,7 @@ it('muestra el resumen del servidor y conserva la selección al pedir ingreso', 
   expect(await screen.findByText('Facial')).toBeTruthy();
   expect(screen.getByText('Leniza')).toBeTruthy();
   expect(screen.getByText('60 minutos')).toBeTruthy();
-  expect(screen.getByText(/1.000,00/)).toBeTruthy();
+  expect(screen.getAllByText(/1.000,00/).length).toBeGreaterThan(0);
   const login = screen.getByRole('link', { name: 'Ingresar para reservar' });
   expect(login.getAttribute('href')).toContain('returnTo=');
   expect(decodeURIComponent(login.getAttribute('href'))).toContain(path);
@@ -83,18 +83,56 @@ it('envía la selección y muestra reserva pendiente, no confirmada', async () =
   expect(screen.getByText(/pagarás al asistir/)).toBeTruthy();
   expect(requestBooking).toHaveBeenCalledWith(
     { professionalServiceId: offeringId, startsAt: preview.startsAt },
-    'CASH', '323e4567-e89b-42d3-a456-426614174000'
+    'CASH', '323e4567-e89b-42d3-a456-426614174000', 'DEPOSIT', undefined
   );
 });
 
-it('muestra Mercado Pago en construcción sin crear la reserva', async () => {
+it('no ofrece Mercado Pago mientras no esté integrado', async () => {
   getBookingPreview.mockResolvedValue(preview);
   renderPage();
   await screen.findByText('Facial');
-  fireEvent.click(screen.getByRole('radio', { name: /Mercado Pago/ }));
-  expect(screen.getByRole('heading', { name: 'Mercado Pago en construcción' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: /Mercado Pago/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Solicitar este turno' })).toBeEnabled();
   expect(requestBooking).not.toHaveBeenCalled();
+});
+
+it('permite elegir el total y respeta los medios habilitados', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, deposit: 0, paymentConditions: {
+    paymentMode: 'DEPOSIT', cashEnabled: true, transferEnabled: false, version: 4,
+  } });
+  requestBooking.mockResolvedValue({ ...result, requestedPaymentAmount: 1000 });
+  renderPage();
+  await screen.findByText('Facial');
+  expect(screen.queryByRole('radio', { name: /Transferencia bancaria/ })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: /Pagar total/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  await screen.findByRole('heading', { name: 'Solicitud recibida' });
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'CASH', expect.any(String), 'FULL', 4);
+});
+
+it('con seña cero solicita sin pagar y queda pendiente de aprobación administrativa', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, deposit: 0, paymentConditions: {
+    paymentMode: 'DEPOSIT', cashEnabled: false, transferEnabled: false, version: 2,
+  } });
+  requestBooking.mockResolvedValue({ ...result, agreedDeposit: 0, requestedPaymentAmount: 0,
+    paymentMethod: 'NO_UPFRONT', status: 'PENDING_ADMIN_APPROVAL' });
+  renderPage();
+  await screen.findByText('Facial');
+  expect(screen.getByRole('radio', { name: /Reservar sin anticipo/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  await screen.findByRole('heading', { name: 'Solicitud recibida' });
+  expect(screen.getByRole('heading', { name: 'Pendiente de aprobación administrativa' })).toBeTruthy();
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'NO_UPFRONT', expect.any(String), 'DEPOSIT', 2);
+});
+
+it('pago total no ofrece la opción de pagar seña', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, deposit: 1000, paymentConditions: {
+    paymentMode: 'FULL_PAYMENT', cashEnabled: true, transferEnabled: false, version: 5,
+  } });
+  renderPage();
+  await screen.findByText('Facial');
+  expect(screen.queryByRole('radio', { name: /Pagar seña/ })).toBeNull();
+  expect(screen.getByRole('radio', { name: /Pagar total/ })).toBeChecked();
 });
 
 it('al perderse el horario informa el conflicto y retira la acción de envío', async () => {

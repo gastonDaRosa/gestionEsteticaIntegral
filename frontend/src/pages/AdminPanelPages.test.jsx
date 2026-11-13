@@ -6,14 +6,14 @@ import AdminHomePage from './AdminHomePage.jsx';
 import AdminPaymentsPage from './AdminPaymentsPage.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
-  approveCashBooking, approveTransfer, getBankTransferSettings, getStaffBookings, rejectTransfer,
+  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getBankTransferSettings, getStaffBookings, rejectTransfer,
   saveBankTransferSettings,
 } from '../api/bookingsApi.js';
 import { adminNavigation } from '../admin/adminNavigation.js';
 
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
-  approveCashBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
+  approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
   getStaffBookings: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
   getBankTransferSettings: vi.fn(), saveBankTransferSettings: vi.fn(),
 }));
@@ -55,6 +55,21 @@ it('Pendientes ordena por plazo y aprueba con confirmación en un modal', async 
   expect(approveCashBooking).toHaveBeenCalledWith('cash-1');
   expect(refreshPending).toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('Pendientes distingue y aprueba reservas sin anticipo', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  const item = { ...cash, bookingId: 'free-1', paymentMethod: 'NO_UPFRONT', status: 'PENDING_ADMIN_APPROVAL' };
+  getStaffBookings.mockResolvedValueOnce([item]).mockResolvedValueOnce([]);
+  approveWithoutUpfrontBooking.mockResolvedValue();
+  renderInPanel(<AdminPendingPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Aprobar turno de Ana Pérez' }));
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('Sin anticipo');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aprobar turno' }));
+  expect(await screen.findByText('Turno de Ana Pérez aprobado y confirmado.')).toBeTruthy();
+  expect(approveWithoutUpfrontBooking).toHaveBeenCalledWith('free-1');
+  expect(approveCashBooking).not.toHaveBeenCalled();
 });
 
 it('Pendientes exige un motivo propio al rechazar con "Otro motivo"', async () => {

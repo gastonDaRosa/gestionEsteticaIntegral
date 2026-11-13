@@ -28,6 +28,33 @@ import jakarta.validation.constraints.NotNull;
         name = "uk_bookings_client_request_key", columnNames = {"client_id", "request_key"}))
 public class Booking {
 
+    @Column(name = "requested_payment_amount", precision = 12, scale = 2, updatable = false)
+    private BigDecimal requestedPaymentAmount;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_choice", length = 20, updatable = false)
+    private PaymentChoice paymentChoice;
+    @Column(name = "payment_conditions_snapshot", length = 2000, updatable = false)
+    private String paymentConditionsSnapshot;
+
+    public void capturePaymentConditions(PaymentChoice choice, BigDecimal amount, String snapshot) {
+        if (paymentConditionsSnapshot != null) throw new IllegalStateException("Las condiciones ya fueron acordadas");
+        requireMoney(agreedPrice, amount);
+        paymentChoice = Objects.requireNonNull(choice);
+        requestedPaymentAmount = amount;
+        paymentConditionsSnapshot = Objects.requireNonNull(snapshot);
+        if (paymentMethod == PaymentMethod.NO_UPFRONT) {
+            if (amount.signum() != 0) throw new IllegalArgumentException("La reserva requiere un pago");
+            status = BookingStatus.PENDING_ADMIN_APPROVAL;
+        }
+    }
+
+    public BigDecimal getRequestedPaymentAmount() {
+        return requestedPaymentAmount != null ? requestedPaymentAmount
+                : agreedDeposit.signum() > 0 ? agreedDeposit : agreedPrice;
+    }
+    public PaymentChoice getPaymentChoice() { return paymentChoice; }
+    public String getPaymentConditionsSnapshot() { return paymentConditionsSnapshot; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -205,7 +232,8 @@ public class Booking {
     public void confirm() {
         if (status != BookingStatus.PENDING_PAYMENT
                 && status != BookingStatus.PENDING_TRANSFER_VALIDATION
-                && status != BookingStatus.PENDING_CASH_APPROVAL) {
+                && status != BookingStatus.PENDING_CASH_APPROVAL
+                && status != BookingStatus.PENDING_ADMIN_APPROVAL) {
             throw new IllegalStateException("The booking cannot be confirmed from its current state");
         }
         status = BookingStatus.CONFIRMED;
@@ -226,7 +254,8 @@ public class Booking {
         if (heldUntil == null || now.isBefore(heldUntil)
                 || status != BookingStatus.PENDING_PAYMENT
                 && status != BookingStatus.PENDING_TRANSFER_VALIDATION
-                && status != BookingStatus.PENDING_CASH_APPROVAL) {
+                && status != BookingStatus.PENDING_CASH_APPROVAL
+                && status != BookingStatus.PENDING_ADMIN_APPROVAL) {
             throw new IllegalStateException("This booking cannot expire yet");
         }
         status = BookingStatus.EXPIRED;

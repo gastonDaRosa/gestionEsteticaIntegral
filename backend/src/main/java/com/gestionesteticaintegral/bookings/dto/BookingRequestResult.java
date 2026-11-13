@@ -10,11 +10,11 @@ import com.gestionesteticaintegral.domain.PaymentMethod;
 public record BookingRequestResult(UUID bookingId, UUID professionalServiceId,
         LocalDateTime startsAt, LocalDateTime endsAt, BookingStatus status,
         LocalDateTime heldUntil, BigDecimal agreedPrice, BigDecimal agreedDeposit,
-        PaymentMethod paymentMethod) {
+        PaymentMethod paymentMethod, BigDecimal requestedPaymentAmount) {
     public static BookingRequestResult from(Booking booking) {
         return new BookingRequestResult(booking.getId(), booking.getProfessionalService().getId(),
                 booking.getStartsAt(), booking.getEndsAt(), booking.getStatus(),
                 booking.getHeldUntil(), booking.getAgreedPrice(), booking.getAgreedDeposit(),
-                booking.getPaymentMethod());
+                booking.getPaymentMethod(), booking.getRequestedPaymentAmount());
     }
 }

@@ -396,7 +396,7 @@ public class ProfessionalConfigurationService {
 
     private static List<BookingStatus> activeBookingStatuses() {
         return List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.PENDING_TRANSFER_VALIDATION,
-                BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.CONFIRMED,
+                BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.PENDING_ADMIN_APPROVAL, BookingStatus.CONFIRMED,
                 BookingStatus.PENDING_ATTENDANCE_CONFIRMATION);
     }
 

@@ -40,6 +40,8 @@ public class StaffBookingService {
         bookings.findPendingForProfessional(BookingStatus.PENDING_CASH_APPROVAL, scope)
                 .forEach(booking -> result.add(StaffBookingPending.from(booking, null)));
         if (role == Role.ADMIN) {
+            bookings.findPendingForProfessional(BookingStatus.PENDING_ADMIN_APPROVAL, scope)
+                    .forEach(booking -> result.add(StaffBookingPending.from(booking, null)));
             proofs.findBookingProofsByStatus(PaymentProofStatus.PENDING).stream()
                     .filter(proof -> proof.getPayment().getBooking().getStatus()
                             == BookingStatus.PENDING_TRANSFER_VALIDATION)
@@ -62,6 +64,17 @@ public class StaffBookingService {
         var history = scope == null ? bookings.findAllHistory() : bookings.findHistoryForProfessional(scope);
         return history.stream()
                 .map(booking -> StaffBookingPending.from(booking, pendingProofs.get(booking.getId()))).toList();
+    }
+
+    @Transactional
+    public void approveWithoutUpfrontPayment(UUID bookingId) {
+        var booking = bookings.lockById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+        if (booking.getStatus() != BookingStatus.PENDING_ADMIN_APPROVAL)
+            throw new BusinessRuleException("BOOKING_NOT_PENDING", "El turno ya no está pendiente de aprobación");
+        if (booking.getHeldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()))
+            throw new BusinessRuleException("APPROVAL_HOLD_EXPIRED", "El plazo del turno venció");
+        booking.confirm();
     }
 
     @Transactional

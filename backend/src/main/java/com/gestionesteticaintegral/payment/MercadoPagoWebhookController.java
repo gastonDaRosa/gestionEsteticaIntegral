@@ -33,7 +33,7 @@ public class MercadoPagoWebhookController {
         if (body == null || dataId == null || !"order".equals(type)
                 || !"order".equals(body.path("type").asText())
                 || !dataId.equals(body.path("data").path("id").asText()))
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.unprocessableEntity().build();
         var outcome = webhooks.process(dataId);
         return switch (outcome) {
             case RETRY_LATER -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();

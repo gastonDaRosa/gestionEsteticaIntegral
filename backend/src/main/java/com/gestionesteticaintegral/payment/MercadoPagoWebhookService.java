@@ -82,7 +82,7 @@ public class MercadoPagoWebhookService {
         if ("processed".equals(remote.status()) && "accredited".equals(remote.statusDetail())) {
             if (remote.totalPaidAmount() == null
                     || remote.totalPaidAmount().compareTo(payment.getAmount()) < 0)
-                throw new IllegalStateException("Mercado Pago order is not fully paid");
+                return Outcome.INVALID;
             var now = LocalDateTime.now(agendaClock);
             if (booking.getStatus() == BookingStatus.PENDING_PAYMENT
                     && booking.getHeldUntil() != null && now.isBefore(booking.getHeldUntil())) {

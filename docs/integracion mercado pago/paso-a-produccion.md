@@ -6,7 +6,7 @@ Esta guía indica los cambios necesarios **cuando se decida habilitar cobros rea
 
 1. Publicar el frontend y el backend bajo HTTPS estable. La ruta pública del backend `POST /api/v1/webhooks/mercado-pago/orders` debe ser accesible desde Mercado Pago sin login del cliente; Spring valida la firma. La API autenticada debe permanecer protegida.
 2. Hacer que el frontend llame al backend de producción por `/api/v1` mediante un reverse proxy del mismo origen, o definir `VITE_API_BASE_URL` en el build del frontend. Si son orígenes distintos, definir `CORS_ALLOWED_ORIGINS` con el origen HTTPS exacto del frontend. En desarrollo, `frontend/vite.config.js` reenvía `/api` a `localhost:8080`; esa configuración no es el proxy de producción.
-3. Configurar PostgreSQL de producción y aplicar las migraciones Flyway en orden, en particular `V2__mercado_pago_orders.sql`, `V3__booking_payment_rejected.sql` y `V4__mercado_pago_order_snapshot.sql`, antes de aceptar una order. Hacer copia de seguridad y verificar que `spring.jpa.hibernate.ddl-auto=validate` inicia sin cambios manuales de esquema.
+3. Configurar PostgreSQL de producción y aplicar las migraciones Flyway en orden, en particular `V3__mercado_pago_orders.sql`, `V4__booking_payment_rejected.sql` y `V5__mercado_pago_order_snapshot.sql`, antes de aceptar una order. Hacer copia de seguridad y verificar que `spring.jpa.hibernate.ddl-auto=validate` inicia sin cambios manuales de esquema.
 
 ## 2. Cambiar los valores privados en el despliegue del backend
 

@@ -17,6 +17,7 @@ function renderForm(initialPath = '/ingresar', returnTo) {
           <Route path="/ingresar" element={<LocalLoginForm returnTo={returnTo} />} />
           <Route path="/admin/agenda" element={<h1>Disponibilidad administrativa</h1>} />
           <Route path="/mi-cuenta" element={<h1>Mi cuenta</h1>} />
+          <Route path="/admin" element={<h1>Panel</h1>} />
           <Route path="/reservar" element={<h1>Solicitar una reserva</h1>} />
           <Route path="/reservas/:bookingId/pago/retorno/:result"
             element={<h1>Resultado del pago</h1>} />
@@ -104,4 +105,12 @@ it('después del ingreso vuelve al resultado de Mercado Pago', async () => {
   fill();
   submit();
   expect(await screen.findByRole('heading', { name: 'Resultado del pago' })).toBeTruthy();
+});
+
+it('lleva al personal al panel cuando ingresa desde el login público', async () => {
+  const payload = btoa(JSON.stringify({ role: 'ADMIN' }));
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: `header.${payload}.signature` }));
+  renderForm();
+  fill(); submit();
+  expect(await screen.findByRole('heading', { name: 'Panel' })).toBeTruthy();
 });

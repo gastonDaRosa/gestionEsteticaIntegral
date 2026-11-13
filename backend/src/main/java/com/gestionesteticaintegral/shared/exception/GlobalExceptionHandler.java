@@ -29,7 +29,6 @@ import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-
     // 401: no se pudo identificar a la persona (token inválido, credenciales
     // incorrectas)
     @ExceptionHandler(UnauthorizedException.class)

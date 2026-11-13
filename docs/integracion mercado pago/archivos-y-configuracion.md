@@ -25,9 +25,9 @@ El ambiente compartido usa el frontend `https://esteticafront.z9.web.core.window
 | Archivo o grupo | Qué hace y qué se configura |
 | --- | --- |
 | `backend/src/main/resources/application.yml`, `.env.example` | Declaran las variables `MP_*`. Los secretos reales se suministran fuera de Git. |
-| `backend/src/main/resources/db/migration/V2__mercado_pago_orders.sql` | Crea la vinculación única entre reserva, pago, clave idempotente y order remota. |
-| `backend/src/main/resources/db/migration/V3__booking_payment_rejected.sql` | Permite `PAYMENT_REJECTED` en la restricción de estado de reserva. |
-| `backend/src/main/resources/db/migration/V4__mercado_pago_order_snapshot.sql` | Agrega la referencia, el importe y la moneda inmutables usados para contrastar la Order remota. |
+| `backend/src/main/resources/db/migration/V3__mercado_pago_orders.sql` | Crea la vinculación única entre reserva, pago, clave idempotente y order remota. |
+| `backend/src/main/resources/db/migration/V4__booking_payment_rejected.sql` | Permite `PAYMENT_REJECTED` en la restricción de estado de reserva. |
+| `backend/src/main/resources/db/migration/V5__mercado_pago_order_snapshot.sql` | Agrega la referencia, el importe y la moneda inmutables usados para contrastar la Order remota. |
 | `backend/src/main/java/com/gestionesteticaintegral/domain/MercadoPagoOrder.java`, `repository/MercadoPagoOrderRepository.java` | Persisten el intento y su snapshot acordado, y evitan duplicar la order local para una reserva. |
 | `backend/src/main/java/com/gestionesteticaintegral/payment/MercadoPagoOrdersClient.java`, `HttpMercadoPagoOrdersClient.java` | Contrato y cliente HTTP de `POST /v1/orders` y `GET /v1/orders/{id}`. El importe se toma del precio histórico en la reserva. |
 | `backend/src/main/java/com/gestionesteticaintegral/payment/MercadoPagoCheckoutService.java`, `MercadoPagoCheckoutController.java` | Crean o reutilizan la order y entregan `checkout_url` al cliente autenticado. |

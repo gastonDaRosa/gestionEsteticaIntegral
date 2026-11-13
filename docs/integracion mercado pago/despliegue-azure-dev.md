@@ -68,7 +68,7 @@ MP_CURRENCY=UYU
 CORS_ALLOWED_ORIGINS=https://esteticafront.z9.web.core.windows.net
 ```
 
-Mantener las variables actuales de PostgreSQL, JWT, Google, SMTP y almacenamiento. La revisión debe iniciar correctamente con Flyway y aplicar `V2`, `V3` y `V4`; `spring.jpa.hibernate.ddl-auto=validate` no crea el esquema.
+Mantener las variables actuales de PostgreSQL, JWT, Google, SMTP y almacenamiento. La revisión debe conservar `V2__intentos_de_login.sql` y aplicar las migraciones de Mercado Pago `V3`, `V4` y `V5`; `spring.jpa.hibernate.ddl-auto=validate` no crea el esquema.
 
 Verificaciones públicas mínimas:
 

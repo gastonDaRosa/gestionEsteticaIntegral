@@ -22,6 +22,10 @@ const confirmed = {
   paymentStatus: 'APPROVED',
   status: 'CONFIRMED',
 };
+const expiredAwaitingWebhook = {
+  ...pending,
+  status: 'EXPIRED',
+};
 
 afterEach(() => {
   cleanup();
@@ -67,6 +71,19 @@ it('reconsulta cada 2,5 segundos hasta que el webhook confirma la reserva', asyn
 
   await act(async () => { await Promise.resolve(); });
   expect(screen.getByText('Pago en línea pendiente')).toBeTruthy();
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(getMyBooking).toHaveBeenCalledTimes(2);
+});
+
+it('continúa verificando un hold vencido mientras el pago de Mercado Pago siga pendiente', async () => {
+  vi.useFakeTimers();
+  getMyBooking.mockResolvedValueOnce(expiredAwaitingWebhook).mockResolvedValueOnce(confirmed);
+  renderReturn();
+
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByRole('heading', { name: 'Estamos verificando tu pago' })).toBeTruthy();
 
   await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
   expect(screen.getByText('Turno confirmado')).toBeTruthy();

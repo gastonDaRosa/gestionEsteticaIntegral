@@ -118,10 +118,10 @@ it('permite cancelar antes de publicar sin enviar cambios', async () => {
   listServices.mockResolvedValue([service]);
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: 'Publicar Facial' }));
-  expect(screen.getByRole('region', { name: 'Confirmar cambio de estado' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Publicar servicio' })).toBeTruthy();
   expect(publishService).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  expect(screen.queryByRole('region', { name: 'Confirmar cambio de estado' })).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText('Borrador')).toBeTruthy();
   expect(publishService).not.toHaveBeenCalled();
 });
@@ -187,4 +187,27 @@ it('bloquea envíos repetidos mientras se guarda y muestra permisos revocados', 
   rejectSave({ status: 403 });
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No tenés permisos'));
   expect(screen.queryByRole('form')).toBeNull();
+});
+
+it('duplica un servicio como borrador nuevo con sus datos precargados', async () => {
+  listServices.mockResolvedValue([service]);
+  createService.mockResolvedValue({ ...service, id: 'service-2', name: 'Facial (copia)' });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Duplicar Facial' }));
+  expect(screen.getByLabelText('Nombre').value).toBe('Facial (copia)');
+  expect(screen.getByLabelText('Duración (minutos)').value).toBe('60');
+  fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
+  expect(await screen.findByText('Servicio creado correctamente.')).toBeTruthy();
+  expect(createService).toHaveBeenCalledWith(expect.objectContaining({ name: 'Facial (copia)' }));
+  expect(updateService).not.toHaveBeenCalled();
+});
+
+it('filtra los servicios por estado', async () => {
+  listServices.mockResolvedValue([service, { ...service, id: 'service-2', name: 'Masaje', status: 'PUBLISHED' }]);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Publicados/ }));
+  expect(screen.getByRole('heading', { name: 'Masaje' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Facial' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
+  expect(screen.getByRole('heading', { name: 'Facial' })).toBeTruthy();
 });

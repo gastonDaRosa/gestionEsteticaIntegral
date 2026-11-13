@@ -1,20 +1,151 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { listProfessionals } from '../api/professionalsApi.js';
-import { getLatePaymentIncidents } from '../api/bookingsApi.js';
+import { getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
+import Dialog from '../components/admin/Dialog.jsx';
+import Icon from '../components/admin/Icon.jsx';
+import StatusBadge from '../components/admin/StatusBadge.jsx';
+import {
+  addDays,
+  capitalize,
+  deadlineLabel,
+  formatLongDate,
+  formatRange,
+  formatTime,
+  isActive,
+  isSameDay,
+  needsAction,
+  paymentLabel,
+  sortByStart,
+  startOfWeek,
+  statusLabel,
+  statusTone,
+} from '../admin/bookingUtils.js';
 import '../styles/booking.css';
+
+const dayName = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric' });
+const dayMonth = new Intl.DateTimeFormat('es-UY', { day: 'numeric', month: 'long' });
+
+function weekTitle(start) {
+  const end = addDays(start, 6);
+  return start.getMonth() === end.getMonth()
+    ? `${start.getDate()} al ${dayMonth.format(end)}`
+    : `${dayMonth.format(start)} al ${dayMonth.format(end)}`;
+}
+
+function BookingDetail({ item, isAdmin, onClose }) {
+  const deadline = ['PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
+    ? deadlineLabel(item.heldUntil) : null;
+  return (
+    <Dialog title={item.clientName} onClose={onClose}
+      footer={needsAction(item, isAdmin)
+        ? <Link className="button button--primary" to="/admin/pendientes">Resolver en Pendientes</Link>
+        : null}>
+      <StatusBadge tone={statusTone(item.status)}>{statusLabel(item)}</StatusBadge>
+      <dl className="admin-summary">
+        <div><dt>Servicio</dt><dd>{item.serviceName}</dd></div>
+        <div><dt>Día</dt><dd>{capitalize(formatLongDate(item.startsAt))}</dd></div>
+        <div><dt>Horario</dt><dd>{formatRange(item)}</dd></div>
+        <div><dt>Profesional</dt><dd>{item.professionalName}</dd></div>
+        <div><dt>Pago</dt><dd>{paymentLabel(item.paymentMethod)}</dd></div>
+        {deadline && <div><dt>Plazo</dt><dd>{deadline}</dd></div>}
+      </dl>
+    </Dialog>
+  );
+}
+
+function WeekView({ professionalId, isAdmin }) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [bookings, setBookings] = useState(null);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setBookings(null);
+    setError('');
+    getStaffBookings(professionalId, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setBookings(Array.isArray(data) ? data : []); })
+      .catch((cause) => {
+        if (!controller.signal.aborted) setError(cause.message || 'No pudimos cargar la agenda.');
+      });
+    return () => controller.abort();
+  }, [professionalId]);
+
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const active = sortByStart((bookings ?? []).filter(isActive));
+  const showProfessional = isAdmin && !professionalId;
+  const isCurrentWeek = isSameDay(weekStart, startOfWeek(new Date()));
+
+  return (
+    <div className="admin-section">
+      <div className="agenda-toolbar">
+        <div className="agenda-week-nav">
+          <h2 aria-live="polite">{weekTitle(weekStart)}</h2>
+          <button type="button" className="icon-button" aria-label="Semana anterior"
+            onClick={() => setWeekStart((current) => addDays(current, -7))}>
+            <Icon name="chevronLeft" size={18} />
+          </button>
+          <button type="button" className="icon-button" aria-label="Semana siguiente"
+            onClick={() => setWeekStart((current) => addDays(current, 7))}>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        </div>
+        {!isCurrentWeek && <button type="button" className="button button--secondary"
+          onClick={() => setWeekStart(startOfWeek(new Date()))}>Ir a esta semana</button>}
+      </div>
+      {error && <p role="alert" className="admin-alert">{error}</p>}
+      {bookings === null && !error && <p role="status">Cargando agenda…</p>}
+      {bookings && <ol className="week-grid" aria-label={`Semana del ${weekTitle(weekStart)}`}>
+        {days.map((day) => {
+          const items = active.filter((item) => isSameDay(item.startsAt, day));
+          const today = isSameDay(day, new Date());
+          return (
+            <li key={day.toISOString()} className={`week-day${today ? ' week-day--today' : ''}`}>
+              <h3>
+                {dayName.format(day)}
+                {today && <span className="week-day__today">Hoy</span>}
+              </h3>
+              {items.length === 0 ? <p className="week-day__empty">Sin turnos</p> : <ul>
+                {items.map((item) => (
+                  <li key={item.bookingId}>
+                    <button type="button" className={`agenda-slot agenda-slot--${statusTone(item.status)}`}
+                      onClick={() => setSelected(item)}>
+                      <strong>{formatTime(item.startsAt)} {item.clientName}</strong>
+                      <span>{item.serviceName}{showProfessional ? ` · ${item.professionalName}` : ''}</span>
+                      <span className="sr-only">. {statusLabel(item)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+            </li>
+          );
+        })}
+      </ol>}
+      {bookings && <ul className="agenda-legend" aria-label="Referencias de color">
+        <li><span className="agenda-slot--success" />Confirmado</li>
+        <li><span className="agenda-slot--warning" />Esperando pago o aprobación</li>
+        <li><span className="agenda-slot--neutral" />Atendido o cerrado</li>
+      </ul>}
+      {selected && <BookingDetail item={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} />}
+    </div>
+  );
+}
 
 export default function AdminBookingsPage() {
   const { role } = useAuth();
+  const isAdmin = role === 'ADMIN';
   const [professionals, setProfessionals] = useState(null);
   const [selectedId, setSelectedId] = useState('');
+  const [view, setView] = useState('WEEK');
   const [error, setError] = useState('');
   const [incidents, setIncidents] = useState([]);
 
   useEffect(() => {
-    if (role !== 'ADMIN') return undefined;
+    if (!isAdmin) return undefined;
     const controller = new AbortController();
     listProfessionals(controller.signal).then(setProfessionals).catch(() => {
       if (!controller.signal.aborted) setError('No pudimos cargar los profesionales.');
@@ -23,12 +154,30 @@ export default function AdminBookingsPage() {
       if (!controller.signal.aborted) setError('No pudimos cargar las incidencias de pago.');
     });
     return () => controller.abort();
-  }, [role]);
+  }, [isAdmin]);
 
-  return <section className="container page-section booking-page">
-    <PageHeading title={role === 'ADMIN' ? 'Turnos' : 'Mis turnos profesionales'}
-      description="Consultá el historial y los turnos que requieren aprobación." />
-    {role === 'ADMIN' && incidents.length > 0 && <section className="booking-status" aria-label="Pagos tardíos por resolver">
+  const professionalId = isAdmin ? selectedId || null : null;
+
+  return <section className="admin-page booking-page">
+    <PageHeading title={isAdmin ? 'Agenda' : 'Mis turnos profesionales'}
+      description={isAdmin
+        ? 'Turnos de la semana e historial completo de reservas.'
+        : 'Tus turnos de la semana y el historial de tus reservas.'} />
+    <div className="agenda-toolbar">
+      <div className="segmented" role="group" aria-label="Vista">
+        <button type="button" aria-pressed={view === 'WEEK'} onClick={() => setView('WEEK')}>Semana</button>
+        <button type="button" aria-pressed={view === 'HISTORY'} onClick={() => setView('HISTORY')}>Historial</button>
+      </div>
+      {isAdmin && <label className="booking-professional-filter">Profesional
+        <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+          <option value="">Todos los profesionales</option>
+          {professionals?.map((professional) => <option key={professional.id} value={professional.id}>
+            {professional.name}
+          </option>)}
+        </select>
+      </label>}
+    </div>
+    {isAdmin && incidents.length > 0 && <section className="admin-section" aria-label="Pagos tardíos por resolver">
       <h2>Pagos tardíos por resolver</h2>
       {incidents.map((incident) => <p key={incident.id}>
         {incident.clientName} · {incident.serviceName} · ${Number(incident.amount).toLocaleString('es-UY')}
@@ -36,17 +185,9 @@ export default function AdminBookingsPage() {
         {' · '}{incident.reason} (reserva {incident.bookingId})
       </p>)}
     </section>}
-    {role === 'ADMIN' && <label className="booking-professional-filter">Profesional
-      <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-        <option value="">Todos los profesionales</option>
-        {professionals?.map((professional) => <option key={professional.id} value={professional.id}>
-          {professional.name}
-        </option>)}
-      </select>
-    </label>}
-    {error && <p role="alert" className="booking-alert">{error}</p>}
-    {role === 'ADMIN' && <p>Antes de aprobar una transferencia, verificá que el dinero haya ingresado en la cuenta bancaria.</p>}
-    <StaffPendingBookings professionalId={role === 'ADMIN' ? selectedId || null : null}
-      canReviewTransfers={role === 'ADMIN'} />
+    {error && <p role="alert" className="admin-alert">{error}</p>}
+    {view === 'WEEK'
+      ? <WeekView professionalId={professionalId} isAdmin={isAdmin} />
+      : <StaffPendingBookings professionalId={professionalId} canReviewTransfers={isAdmin} initialFilter="UPCOMING" />}
   </section>;
 }

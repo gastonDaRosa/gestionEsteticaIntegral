@@ -63,7 +63,12 @@ app:
   security:
     google-client-id: ${GOOGLE_CLIENT_ID}
     jwt-secret: ${JWT_SECRET:change_this_secret_in_production_minimum_256_bits_long_key_2026}
-    jwt-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    # Issue #100: 4 horas. Sin refresh token ni lista de revocados; ver docs/issue-100-logout-jwt.md.
+    jwt-expiration-ms: ${JWT_EXPIRATION_MS:14400000}
+    # Issue #98: tras max-failures logins fallidos seguidos, el email queda bloqueado lock-duration.
+    login-attempts:
+      max-failures: ${LOGIN_MAX_FAILURES:5}
+      lock-duration: ${LOGIN_LOCK_DURATION:15m}
   business-rules:
     # Días calendario en America/Montevideo. 1: admite mañana, nunca hoy; 2: corte al iniciar el día anterior.
     minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}
@@ -73,6 +78,8 @@ app:
     transfer-validation-hold-hours: 24
     # RF09 / RF27: Plazo máximo de retención para pago en efectivo al asistir (24 horas)
     cash-approval-hold-hours: 24
+    # Intervalo de tiempo entre revisiones de hold expirados
+    hold-expiration-interval: PT1M
     # RF18 / CU14 / CU15: Antelación mínima para cancelar o reprogramar (24 horas)
     min-cancellation-notice-hours: 24
     # RF18 / CU15: Máximo de reprogramaciones autónomas por reserva (1 cambio)

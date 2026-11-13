@@ -59,3 +59,4 @@ docker/volumes/
 .DS_Store
 Thumbs.db
 Desktop.ini
+frontend/dev-dist/

@@ -1,0 +1,39 @@
+# Documentación del proyecto
+
+La documentación se centraliza en esta carpeta. El [README principal](../README.md) contiene la presentación y las instrucciones generales.
+
+## Arquitectura
+
+- [Diseño de servicios y agenda](arquitectura/servicios-agenda-diseno.md)
+- [Modelo entidad-relación V6](<arquitectura/MER Logical V6.jpg>)
+- [Adenda del MER: estado de servicios (CU19)](arquitectura/MER-CU19-service-status.md)
+- [Adenda del MER: agenda (CU20)](arquitectura/MER-CU20-agenda.md)
+
+## Funcionalidades
+
+- [Servicios (CU19)](funcionalidades/issue-9-services.md)
+- [Disponibilidad de agenda (CU20)](funcionalidades/issue-10-agenda.md)
+- [Usuarios y roles (CU06)](funcionalidades/issue-13-users.md)
+- [Profesionales y servicios reservables](funcionalidades/professional-service-availability.md)
+- [Solicitud de reserva (CU02)](funcionalidades/cu02-solicitud-reserva.md)
+- [Navegación de la cuenta](funcionalidades/account-navigation.md)
+
+## Desarrollo y pruebas
+
+- [Migraciones con Flyway](desarrollo/migraciones-flyway.md)
+- [Usuarios demo](desarrollo/demo-users.md)
+- [Guía de pruebas](pruebas/testing.md)
+- [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
+
+## Entregas históricas
+
+Estos documentos describen el alcance de su entrega original y pueden diferir del estado actual.
+
+- [Frontend base: issue #6](entregas/issue-6-frontend-base.md)
+- [Descripción del PR: issue #6](entregas/issue-6-pr.md)
+
+## Dónde agregar documentación
+
+Usar `arquitectura/` para modelos y decisiones, `funcionalidades/` para alcance y API, `desarrollo/` para configuración local, `pruebas/` para guías y evidencias, y `entregas/` para documentos históricos de revisión. Mantener los enlaces relativos a cada archivo.
+
+Las migraciones SQL ejecutables permanecen en `backend/src/main/resources/db/migration/`; no son documentación y Flyway las necesita en esa ruta.

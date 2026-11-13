@@ -11,7 +11,7 @@ import {
 } from '../api/professionalsApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
-import ProfessionalOfferingCard from './ProfessionalOfferingCard.jsx';
+import ProfessionalOfferingCard from '../components/ProfessionalOfferingCard.jsx';
 import { currentLocalDate } from '../localDateTime.js';
 import '../styles/admin-professionals.css';
 
@@ -156,7 +156,7 @@ function ProfessionalConfiguration({ isAdmin }) {
   }
 
   if (denied) return <p role="alert">No tenés permisos para gestionar estos horarios.</p>;
-  return <section className="container page-section professional-config">
+  return <section className="admin-page professional-config">
     <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios profesionales'}
       description={isAdmin
         ? 'Asigná servicios y administrá los horarios de cada profesional.'
@@ -295,7 +295,7 @@ function ProfessionalConfiguration({ isAdmin }) {
 export default function AdminProfessionalsPage() {
   const { isAuthenticated, role } = useAuth();
   if (!isAuthenticated) return <Navigate to="/ingresar" replace />;
-  if (role !== 'ADMIN' && role !== 'COLLABORATOR') return <section className="container page-section">
+  if (role !== 'ADMIN' && role !== 'COLLABORATOR') return <section className="admin-page">
     <PageHeading title="Acceso restringido" description="Solo el personal puede gestionar horarios." />
     <Button to="/mi-cuenta">Volver a mi cuenta</Button>
   </section>;

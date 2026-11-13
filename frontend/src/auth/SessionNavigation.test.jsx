@@ -69,10 +69,10 @@ it('personaliza la bienvenida y conecta los accesos de la cuenta', () => {
   expect(screen.getByRole('heading', { name: /de nuevo, Lucía/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('link', { name: 'Ver mis turnos' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Mis turnos' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Volver a mi cuenta' }));
+  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Inicio' }));
   fireEvent.click(screen.getByRole('link', { name: 'Mis cuponeras' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Mis cuponeras' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Volver a mi cuenta' }));
+  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Inicio' }));
   fireEvent.click(within(screen.getByRole('region', { name: 'Tu cuenta' })).getByRole('link', { name: 'Mi perfil' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeTruthy();
 });

@@ -1,5 +1,6 @@
 package com.gestionesteticaintegral.integration;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -9,6 +10,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.gestionesteticaintegral.domain.User;
@@ -16,10 +18,11 @@ import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.support.fixtures.DomainFixtures;
 
-// Usa H2 del perfil test y revierte los datos al finalizar cada prueba.
+// Usa PostgreSQL vía Testcontainers y revierte los datos al finalizar cada prueba.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
 class ClientPersistenceIntegrationTest {
     @Autowired TestEntityManager entityManager;
     @Autowired UserRepository users;

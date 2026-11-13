@@ -14,7 +14,7 @@ import com.gestionesteticaintegral.domain.PaymentStatus;
 import com.gestionesteticaintegral.domain.LatePaymentIncident;
 import com.gestionesteticaintegral.domain.Notification;
 import com.gestionesteticaintegral.domain.Role;
-import com.gestionesteticaintegral.catalog.agenda.AgendaService;
+import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;

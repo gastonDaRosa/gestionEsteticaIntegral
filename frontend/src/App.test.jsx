@@ -52,27 +52,51 @@ describe('Navegación pública', () => {
 
   it('muestra la navegación y el menú de cuenta para Admin', () => {
     renderApp('/admin', 'ADMIN');
-    expect(screen.getByRole('banner').classList.contains('site-header--admin')).toBe(true);
+    expect(screen.getByRole('banner').classList.contains('admin-topbar')).toBe(true);
     expect(screen.queryByLabelText('Tipo de perfil')).toBeNull();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
-    expect(within(navigation).getByRole('link', { name: 'Turnos' })).toBeTruthy();
-    expect(screen.getByRole('banner').querySelector('.header-quick-link').textContent).toBe('Resumen');
-    expect(within(navigation).getByRole('link', { name: 'Resumen' }).classList.contains('header-menu-home')).toBe(true);
+    ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios del centro', 'Pagos',
+      'Usuarios y roles'].forEach((name) => expect(within(navigation).getByRole('link', { name })).toBeTruthy());
+    expect(within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')).toBe('page');
+    const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
+    expect(within(quick).getByRole('link', { name: 'Pendientes' }).getAttribute('href')).toBe('/admin/pendientes');
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
-    expect(navigation.classList.contains('is-open')).toBe(true);
-    fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
-    expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
+    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));
+    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(false);
+    fireEvent.click(screen.getByLabelText('Cuenta de Administración'));
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ver el sitio' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Salir' })).toBeTruthy();
   });
 
-  it('muestra los accesos profesionales en el encabezado', () => {
+  it('muestra el panel de Admin desde el menú de cuenta del sitio público', () => {
+    renderApp('/mi-cuenta', 'ADMIN');
+    fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
+    expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
+  });
+
+  it('en el sitio público "Mis turnos" lleva a las reservas propias aunque sea personal', () => {
+    renderApp('/mi-cuenta', 'ADMIN');
+    const navigation = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href')).toBe('/mis-turnos');
+    expect(screen.getByRole('link', { name: /Ver mis turnos/ }).getAttribute('href')).toBe('/mis-turnos');
+  });
+
+  it('muestra los accesos profesionales en el panel', () => {
     renderApp('/admin', 'COLLABORATOR');
-    expect(screen.getByRole('banner').classList.contains('site-header--collaborator')).toBe(true);
+    expect(screen.getByText('Panel profesional')).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
     expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href'))
       .toBe('/admin/turnos');
     expect(within(navigation).getByRole('link', { name: 'Mis horarios' })).toBeTruthy();
+    expect(within(navigation).queryByRole('link', { name: 'Pagos' })).toBeNull();
+    expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
+  });
+
+  it('redirige la antigua pantalla de transferencias a Pendientes', () => {
+    renderApp('/admin/transferencias', 'ADMIN');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pendientes');
   });
 
   it('mantiene Inicio visible fuera del menú compacto del cliente', () => {
@@ -95,7 +119,7 @@ describe('Navegación pública', () => {
       within(navigation).getByRole('link', { name: 'Usuarios y roles' }).getAttribute('aria-current')
     ).toBe('page');
     expect(
-      screen.getByRole('banner').querySelector('.header-quick-link').getAttribute('aria-current')
+      within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')
     ).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);

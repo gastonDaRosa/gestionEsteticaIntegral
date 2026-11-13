@@ -22,6 +22,12 @@ const MESSAGES = {
 };
 
 function isFinal(booking) {
+  // An expired hold with a still-pending Mercado Pago payment is not final:
+  // the signed webhook may arrive afterwards and either confirm the free slot
+  // or create an approved-but-blocked incident for administrative resolution.
+  if (booking?.paymentMethod === 'MERCADO_PAGO'
+      && booking?.status === 'EXPIRED'
+      && booking?.paymentStatus === 'PENDING') return false;
   return FINAL_BOOKING_STATES.has(booking?.status)
     || FINAL_PAYMENT_STATES.has(booking?.paymentStatus);
 }

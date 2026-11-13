@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AdminBookingsPage from './AdminBookingsPage.jsx';
@@ -22,8 +22,7 @@ const first = {
 };
 
 afterEach(() => vi.resetAllMocks());
-
-getLatePaymentIncidents.mockResolvedValue([]);
+beforeEach(() => getLatePaymentIncidents.mockResolvedValue([]));
 
 it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
   getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
@@ -67,7 +66,9 @@ it('Admin filtra los turnos por profesional', async () => {
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByRole('option', { name: 'Otra profesional' })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Profesional' }), { target: { value: 'b' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Estado o período' }).value).toBe('UPCOMING');
   expect(getStaffBookings).toHaveBeenCalledWith('b', expect.any(AbortSignal));
 });
 
@@ -117,5 +118,43 @@ it('el colaborador abre sus turnos sin selector de otros profesionales', async (
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Mis turnos profesionales' })).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: 'Profesional' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
+  expect(getStaffBookings).toHaveBeenCalledWith(null, expect.any(AbortSignal));
+});
+
+function thisWeek(hour) {
+  const day = new Date();
+  day.setHours(hour, 0, 0, 0);
+  return day.toISOString();
+}
+
+it('la vista semanal muestra los turnos de esta semana y abre su detalle', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([]);
+  getStaffBookings.mockResolvedValue([
+    { ...first, status: 'CONFIRMED', startsAt: thisWeek(10), endsAt: thisWeek(11) },
+    { ...first, bookingId: 'cancelled', clientName: 'Cliente Cancelada', status: 'CANCELLED_BY_CLIENT',
+      startsAt: thisWeek(12), endsAt: thisWeek(13) },
+  ]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Semana' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(await screen.findByRole('button', { name: /Cliente Uno/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Cliente Uno' });
+  expect(dialog).toHaveTextContent('Depilación');
+  expect(dialog).toHaveTextContent('Turno confirmado');
+  expect(screen.queryByText(/Cliente Cancelada/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('la vista semanal permite moverse entre semanas', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockResolvedValue([]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  await screen.findAllByText('Sin turnos');
+  expect(screen.queryByRole('button', { name: 'Ir a esta semana' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ir a esta semana' }));
+  expect(screen.queryByRole('button', { name: 'Ir a esta semana' })).toBeNull();
 });

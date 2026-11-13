@@ -41,9 +41,6 @@ export default function AccountSectionPage({ section }) {
       </EmptyState>
       <div className="hero-actions">
         <Button to="/packs">Explorar packs</Button>
-        <Button to="/mi-cuenta" variant="secondary">
-          Volver a mi cuenta
-        </Button>
       </div>
     </section>
   );

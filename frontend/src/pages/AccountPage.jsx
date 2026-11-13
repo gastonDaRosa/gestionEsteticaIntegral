@@ -18,8 +18,6 @@ const categories = [
 export default function AccountPage() {
   const { profile, role } = useAuth();
   const name = profile?.firstName;
-  const staffBookingsPath = role === 'ADMIN' || role === 'COLLABORATOR'
-    ? '/admin/turnos' : '/mis-turnos';
   return (
     <>
       <section className="account-hero" aria-labelledby="account-title">
@@ -36,7 +34,7 @@ export default function AccountPage() {
           </p>
           <div className="hero-actions">
             <Button to="/reservar">Nueva reserva</Button>
-            <Button to={staffBookingsPath} variant="secondary">
+            <Button to="/mis-turnos" variant="secondary">
               Ver mis turnos <span aria-hidden="true">→</span>
             </Button>
             {(role === 'ADMIN' || role === 'COLLABORATOR')
@@ -52,7 +50,7 @@ export default function AccountPage() {
         <h2 id="account-shortcuts-title">Tu cuenta</h2>
         <div className="account-shortcuts">
           {shortcuts.map(([to, label, icon]) => (
-            <Link className="account-shortcut" to={to === '/mis-turnos' ? staffBookingsPath : to} key={label}>
+            <Link className="account-shortcut" to={to} key={label}>
               <span className="account-icon" aria-hidden="true">
                 {icon}
               </span>

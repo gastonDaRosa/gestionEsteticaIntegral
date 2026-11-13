@@ -69,13 +69,15 @@ export default function BookingDetailsPage() {
         <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
         <div><dt>Fecha y hora</dt><dd>{formatDateTime(booking.startsAt, 'full')}</dd></div>
         <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
-        <div><dt>Medio de pago</dt><dd>{{ BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago' }[booking.paymentMethod] || 'Cuponera'}</dd></div>
+        <div><dt>Medio de pago</dt><dd>{{ NO_UPFRONT: 'Sin anticipo', BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago' }[booking.paymentMethod] || 'Cuponera'}</dd></div>
         <div><dt>Precio acordado</dt><dd>{money(booking.agreedPrice)}</dd></div>
         <div><dt>Seña acordada</dt><dd>{money(booking.agreedDeposit)}</dd></div>
+        {booking.requestedPaymentAmount != null && <div><dt>Importe elegido</dt><dd>{money(booking.requestedPaymentAmount)}</dd></div>}
         {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{formatDateTime(booking.heldUntil, 'short')}</dd></div>}
       </dl></div>
       {booking.paymentMethod === 'BANK_TRANSFER' && booking.status === 'PENDING_PAYMENT' && <div className="booking-summary">
         <h2>Datos para transferir</h2>
+        {booking.requestedPaymentAmount != null && <p>Importe a transferir: <strong>{money(booking.requestedPaymentAmount)}</strong></p>}
         {bankConfigured ? <><dl>
           <div><dt>Banco</dt><dd>{bankDetails.bankName}</dd></div>
           <div><dt>Titular</dt><dd>{bankDetails.accountHolder}</dd></div>

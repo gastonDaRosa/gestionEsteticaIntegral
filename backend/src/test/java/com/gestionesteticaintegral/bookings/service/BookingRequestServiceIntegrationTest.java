@@ -76,6 +76,7 @@ class BookingRequestServiceIntegrationTest {
     @Autowired TransferReviewService transferReviews;
     @Autowired BookingQueryService bookingQueries;
     @Autowired StaffBookingService staffBookings;
+    @Autowired com.gestionesteticaintegral.payments.service.PaymentConditionsService paymentConditions;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID professionalId, UUID offeringId,
@@ -127,6 +128,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void ownBookingEndpointsDoNotExposeAnotherClientsReservation() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 20, 10, 0));
+        allowCashWithoutDeposit(fixture);
         var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
         var otherClient = newClient();
         var tokens = transactions.execute(status -> List.of(
@@ -196,7 +198,7 @@ class BookingRequestServiceIntegrationTest {
                 .andExpect(jsonPath("$.professionalName").value("Profesional de prueba"))
                 .andExpect(jsonPath("$.price").value(1000.0))
                 .andExpect(jsonPath("$.deposit").value(200.0));
-        requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         mvc.perform(get(url).param("professionalServiceId", fixture.offeringId().toString())
                         .param("startsAt", fixture.startsAt().toString()))
                 .andExpect(status().isConflict())
@@ -205,6 +207,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void professionalOnlySeesAndApprovesOwnPendingCashWhileAdminCanFilterEveryone() throws Exception {
         var first = fixture(LocalDateTime.of(2035, 6, 21, 10, 0));
+        allowCashWithoutDeposit(first);
         var secondOffering = anotherProfessionalFor(first);
         var firstBooking = requests.request(command(first, PaymentMethod.CASH, UUID.randomUUID()));
         var secondBooking = requests.request(new BookingRequestCommand(newClient(),
@@ -295,6 +298,7 @@ class BookingRequestServiceIntegrationTest {
                 now.plusHours(12).plusMinutes(1));
 
         var cash = fixture(LocalDateTime.of(2035, 6, 10, 10, 0));
+        allowCashWithoutDeposit(cash);
         var cashResult = requests.request(command(cash, PaymentMethod.CASH, UUID.randomUUID()));
         assertThat(cashResult.status()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
         assertThat(cashResult.heldUntil()).isBetween(now.plusHours(24).minusMinutes(1),
@@ -303,6 +307,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void retryReturnsOriginalBookingAndReusingKeyWithDifferentInputConflicts() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 11, 10, 0));
+        allowCashWithoutDeposit(fixture);
         long before = bookings.count();
         var key = UUID.randomUUID();
         var command = command(fixture, PaymentMethod.CASH, key);
@@ -318,6 +323,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void sameProfessionalConflictsWhileAnotherProfessionalCanBookInParallel() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 12, 10, 0));
+        allowCashWithoutDeposit(fixture);
         var otherClient = newClient();
         var otherOffering = anotherProfessionalFor(fixture);
         long before = bookings.count();
@@ -335,6 +341,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void failedInsertRollsBackBookingAndItsHold() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 14, 10, 0));
+        allowCashWithoutDeposit(fixture);
         long before = bookings.count();
         try {
             doAnswer(invocation -> {
@@ -352,6 +359,7 @@ class BookingRequestServiceIntegrationTest {
     }
     @Test void simultaneousRequestsForOneProfessionalProduceOneBooking() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 13, 10, 0));
+        allowCashWithoutDeposit(fixture);
         var clientIds = List.of(fixture.clientId(), newClient());
         long before = bookings.count();
         var ready = new CountDownLatch(2);
@@ -387,6 +395,7 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void expiredHoldReleasesTheSlotForAnotherClient() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 22, 10, 0));
+        allowCashWithoutDeposit(fixture);
         var otherClient = newClient();
         long before = bookings.count();
         var first = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
@@ -407,6 +416,7 @@ class BookingRequestServiceIntegrationTest {
     @Test void expireDueHoldsMarksOnlyOverdueBookingsAsExpired() {
         // A: retención vencida
         var overdueFixture = fixture(LocalDateTime.of(2035, 6, 23, 10, 0));
+        allowCashWithoutDeposit(overdueFixture);
         var overdue = requests.request(command(overdueFixture, PaymentMethod.CASH, UUID.randomUUID()));
         transactions.executeWithoutResult(status -> entities
                 .createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
@@ -416,6 +426,7 @@ class BookingRequestServiceIntegrationTest {
 
         // C: retención vigente
         var activeFixture = fixture(LocalDateTime.of(2035, 6, 24, 10, 0));
+        allowCashWithoutDeposit(activeFixture);
         var active = requests.request(command(activeFixture, PaymentMethod.CASH, UUID.randomUUID()));
 
         holdExpiration.expireDueHolds();
@@ -427,6 +438,93 @@ class BookingRequestServiceIntegrationTest {
         var activeBooking = bookings.findById(active.bookingId()).orElseThrow();
         assertThat(activeBooking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
         assertThat(activeBooking.getHeldUntil()).isNotNull();
+    }
+
+    @Test void fullPaymentAndPolicySnapshotSurviveLaterChangesAndRetries(@TempDir java.nio.file.Path directory) {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 2, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        var command = new BookingRequestCommand(fixture.clientId(), fixture.offeringId(), fixture.startsAt(),
+                PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), PaymentChoice.FULL, policy.version());
+        var created = requests.request(command);
+        assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("1000");
+        paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, policy.version()));
+        assertThat(requests.request(command).bookingId()).isEqualTo(created.bookingId());
+        transactions.executeWithoutResult(status -> {
+            var booking = entities.find(Booking.class, created.bookingId());
+            assertThat(booking.getPaymentConditionsSnapshot()).contains("mode=DEPOSIT", "minimum=200");
+            assertThat(booking.getAgreedDeposit()).isEqualByComparingTo("200");
+        });
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        var receipt = transferProofs.upload(owner, created.bookingId(), new MockMultipartFile(
+                "file", "receipt.pdf", "application/pdf", new byte[]{'%', 'P', 'D', 'F', 1}));
+        transactions.executeWithoutResult(status -> {
+            var proof = entities.find(PaymentProof.class, receipt.proofId());
+            assertThat(proof.getPayment().getAmount()).isEqualByComparingTo("1000");
+        });
+    }
+
+    @Test void zeroDepositRequiresAdminApprovalAndStillOccupiesTheSlot() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 3, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        var updated = paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, false, policy.version()));
+        var created = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(), fixture.startsAt(),
+                PaymentMethod.NO_UPFRONT, UUID.randomUUID(), PaymentChoice.DEPOSIT, updated.version()));
+        assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
+        assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isFalse();
+        staffBookings.approveWithoutUpfrontPayment(created.bookingId());
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test void cashIsRejectedWhenTheServiceRequiresADeposit() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 6, 10, 0));
+        assertThatThrownBy(() -> requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID())))
+                .isInstanceOf(BusinessRuleException.class);
+        var policy = paymentConditions.get(fixture.treatmentId());
+        assertThat(policy.cashEnabled()).isFalse();
+        assertThatThrownBy(() -> paymentConditions.update(fixture.treatmentId(),
+                new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(PaymentMode.DEPOSIT,
+                        DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, policy.version())))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test void freeServiceWaitsForAdminAndAnExpiredRequestReleasesItsSlot() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 5, 10, 0));
+        transactions.executeWithoutResult(status -> entities.find(TreatmentService.class, fixture.treatmentId())
+                .updateDetails("Servicio gratuito", 60, BigDecimal.ZERO, BigDecimal.ZERO));
+        var created = requests.request(command(fixture, PaymentMethod.NO_UPFRONT, UUID.randomUUID()));
+        assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
+        assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
+        transactions.executeWithoutResult(status -> entities.createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
+                .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1)).setParameter("id", created.bookingId()).executeUpdate());
+        assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(created.bookingId()))
+                .isInstanceOf(BusinessRuleException.class);
+        holdExpiration.expireDueHolds();
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isTrue();
+    }
+
+    @Test void disabledMethodAndStalePreviewCannotStartANewBooking() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 4, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, policy.version()));
+        assertThatThrownBy(() -> requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID(), PaymentChoice.FULL, policy.version())))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID())))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    private void allowCashWithoutDeposit(Fixture fixture) {
+        transactions.executeWithoutResult(status -> {
+            var treatment = entities.find(TreatmentService.class, fixture.treatmentId());
+            treatment.updateDetails(treatment.getName(), treatment.getDurationMinutes(), treatment.getCurrentPrice(), BigDecimal.ZERO);
+        });
     }
 
     private BookingRequestCommand command(Fixture fixture, PaymentMethod method, UUID key) {

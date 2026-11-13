@@ -97,7 +97,7 @@ class BookingControllerTest {
                 .thenReturn(new BookingPreviewResponse(OFFERING_ID, "Tratamiento",
                         "Leniza", LocalDateTime.of(2035, 6, 8, 10, 0),
                         LocalDateTime.of(2035, 6, 8, 11, 0), 60,
-                        new BigDecimal("1000.00"), new BigDecimal("200.00")));
+                        new BigDecimal("1000.00"), new BigDecimal("200.00"), null));
         mvc.perform(get(URL + "/preview").param("professionalServiceId", OFFERING_ID.toString())
                         .param("startsAt", "2035-06-08T10:00:00"))
                 .andExpect(status().isOk())
@@ -110,7 +110,7 @@ class BookingControllerTest {
         var result = new BookingRequestResult(UUID.randomUUID(), OFFERING_ID,
                 LocalDateTime.of(2035, 6, 8, 10, 0), LocalDateTime.of(2035, 6, 8, 11, 0),
                 BookingStatus.PENDING_CASH_APPROVAL, LocalDateTime.of(2035, 6, 7, 10, 0),
-                new BigDecimal("1000.00"), new BigDecimal("200.00"), PaymentMethod.CASH);
+                new BigDecimal("1000.00"), new BigDecimal("200.00"), PaymentMethod.CASH, new BigDecimal("200.00"));
         when(bookingRequests.request(any())).thenReturn(result);
         var attackerControlled = body().trim().replaceFirst("}$",
                 ",\"clientId\":\"" + UUID.randomUUID() + "\",\"agreedPrice\":1,\"agreedDeposit\":0}");

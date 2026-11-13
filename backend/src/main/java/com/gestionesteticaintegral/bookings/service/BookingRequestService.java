@@ -10,12 +10,12 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentChoice;
 import com.gestionesteticaintegral.domain.UserStatus;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.ClientRepository;
@@ -36,11 +36,7 @@ public class BookingRequestService {
     private final AgendaService agenda;
     private final BankTransferSettingsService transferSettings;
     private final Clock agendaClock;
-
-    @Value("${app.business-rules.online-or-transfer-hold-hours:12}")
-    private int onlineOrTransferHoldHours;
-    @Value("${app.business-rules.cash-approval-hold-hours:24}")
-    private int cashApprovalHoldHours;
+    private final jakarta.persistence.EntityManager entities;
 
     /** The controller must obtain clientId from the authenticated account. */
 
@@ -54,8 +50,6 @@ public class BookingRequestService {
         if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO)
             throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE",
                     "Mercado Pago todavía no está disponible para solicitar reservas");
-        var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
-                ? transferSettings.configuredEntity() : null;
 
         // Lock the client before the idempotency lookup: concurrent retries share this row.
         var client = clients.lockById(command.clientId())
@@ -77,17 +71,29 @@ public class BookingRequestService {
         var offering = offerings.findById(command.professionalServiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Tratamiento y profesional no disponibles"));
         var treatment = offering.getTreatmentService();
+        // Lock and refresh the price/policy together until this request commits.
+        entities.refresh(treatment, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+        if (command.conditionsVersion() != null && command.conditionsVersion() != treatment.getVersion())
+            throw new ConflictException("PAYMENT_CONDITIONS_CHANGED", "Las condiciones cambiaron. Revisá el resumen actualizado");
+        var conditions = treatment.getPaymentConditions();
+        var choice = command.paymentMethod() == PaymentMethod.CASH ? PaymentChoice.FULL
+                : command.paymentChoice() == null ? PaymentChoice.DEPOSIT : command.paymentChoice();
+        var amount = choice == PaymentChoice.FULL ? treatment.getCurrentPrice()
+                : conditions.requiredAmount(treatment.getCurrentPrice());
+        if (command.paymentMethod() == PaymentMethod.CASH
+                && (conditions.requiredAmount(treatment.getCurrentPrice()).signum() > 0 || treatment.getCurrentPrice().signum() == 0)
+                || !conditions.allows(command.paymentMethod(), amount))
+            throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE", "El medio de pago no está habilitado para esta operación");
+        var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
+                ? transferSettings.configuredEntity() : null;
         var endsAt = command.startsAt().plusMinutes(treatment.getDurationMinutes());
 
         // This pessimistic lock is held until the booking insert commits or rolls back.
         agenda.requireAvailableForBooking(offering.getId(), command.startsAt(), endsAt);
 
         var now = LocalDateTime.now(agendaClock).truncatedTo(ChronoUnit.MICROS);
-        int holdHours = command.paymentMethod() == PaymentMethod.CASH
-                ? cashApprovalHoldHours : onlineOrTransferHoldHours;
-        if (holdHours <= 0) {
-            throw new BusinessRuleException("INVALID_HOLD_CONFIG", "El plazo de retención no está configurado");
-        }
+        int holdHours = command.paymentMethod() == PaymentMethod.CASH || command.paymentMethod() == PaymentMethod.NO_UPFRONT
+                ? 24 : 12;
         var heldUntil = now.plusHours(holdHours);
         if (heldUntil.isAfter(command.startsAt())) heldUntil = command.startsAt();
 
@@ -95,10 +101,14 @@ public class BookingRequestService {
                 heldUntil, treatment.getCurrentPrice(), treatment.getCurrentDeposit(),
                 command.paymentMethod(), command.requestKey(), signature, now);
         if (bankSettings != null) booking.captureTransferDetails(bankSettings);
+        booking.capturePaymentConditions(choice, amount, conditions.snapshot(treatment.getCurrentPrice()));
         return BookingRequestResult.from(bookings.saveAndFlush(booking));
     }
 
     private static String signature(BookingRequestCommand command) {
-        return command.professionalServiceId() + "|" + command.startsAt() + "|" + command.paymentMethod();
+        String base = command.professionalServiceId() + "|" + command.startsAt() + "|" + command.paymentMethod();
+        // Preserve signatures of requests made before CU21; new clients also bind their choice and preview version.
+        return command.paymentChoice() == null && command.conditionsVersion() == null ? base
+                : base + "|" + command.paymentChoice() + "|" + command.conditionsVersion();
     }
 }

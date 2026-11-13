@@ -35,7 +35,7 @@ public class AgendaService {
     @Value("${app.business-rules.minimum-booking-advance-days:1}") private int defaultAdvanceDays;
 
     static final List<BookingStatus> ACTIVE = List.of(BookingStatus.PENDING_PAYMENT,
-            BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL,
+            BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.PENDING_ADMIN_APPROVAL,
             BookingStatus.CONFIRMED, BookingStatus.PENDING_ATTENDANCE_CONFIRMATION);
 
     private record Window(LocalDateTime start, LocalDateTime end) { }

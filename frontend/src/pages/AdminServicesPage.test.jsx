@@ -83,6 +83,8 @@ it('edita un servicio sin duplicarlo y permite cancelar', async () => {
   updateService.mockResolvedValue({ ...service, name: 'Facial completo' });
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar Facial' }));
+  expect(screen.queryByLabelText('Seña ($ UYU)')).toBeNull();
+  expect(screen.getByText('La seña y los medios de pago se configuran en Condiciones de pago.')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Facial completo' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Editar servicio' }));
   expect(await screen.findByText('Servicio actualizado correctamente.')).toBeTruthy();

@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
   approveCashBooking,
+  approveWithoutUpfrontBooking,
   approveTransfer,
   fetchTransferProof,
   getStaffBookings,
@@ -184,12 +185,14 @@ export default function AdminPendingPage() {
   }
 
   const transfers = items?.filter(isTransfer) ?? [];
-  const cash = items?.filter((item) => !isTransfer(item)) ?? [];
-  const visible = filter === 'BANK_TRANSFER' ? transfers : filter === 'CASH' ? cash : items;
+  const cash = items?.filter((item) => item.paymentMethod === 'CASH') ?? [];
+  const withoutUpfront = items?.filter((item) => item.paymentMethod === 'NO_UPFRONT') ?? [];
+  const visible = filter === 'BANK_TRANSFER' ? transfers : filter === 'CASH' ? cash : filter === 'NO_UPFRONT' ? withoutUpfront : items;
   const filters = [
     { value: 'ALL', label: 'Todos', count: items?.length ?? 0 },
     ...(isAdmin ? [{ value: 'BANK_TRANSFER', label: 'Transferencias', count: transfers.length }] : []),
     { value: 'CASH', label: 'Efectivo', count: cash.length },
+    ...(isAdmin ? [{ value: 'NO_UPFRONT', label: 'Sin anticipo', count: withoutUpfront.length }] : []),
   ];
 
   return (
@@ -223,7 +226,7 @@ export default function AdminPendingPage() {
                   {deadline && <StatusBadge tone={isUrgent(item.heldUntil) ? 'warning' : 'info'}>{deadline}</StatusBadge>}
                 </div>
                 <p className="pending-card__meta">
-                  <strong>{isTransfer(item) ? 'Transferencia · comprobante recibido' : 'Efectivo en el local'}</strong>
+                  <strong>{isTransfer(item) ? 'Transferencia · comprobante recibido' : item.paymentMethod === 'NO_UPFRONT' ? 'Sin anticipo · requiere aprobación' : 'Efectivo en el local'}</strong>
                   {isAdmin && <span className="admin-muted">Con {item.professionalName}</span>}
                 </p>
                 <div className="admin-actions admin-actions--fill">
@@ -245,7 +248,7 @@ export default function AdminPendingPage() {
       {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}
         showProfessional={isAdmin} onClose={() => setDialog(null)}
         onConfirm={() => resolve(
-          () => (isTransfer(dialog.item) ? approveTransfer(dialog.item.proofId) : approveCashBooking(dialog.item.bookingId)),
+          () => (isTransfer(dialog.item) ? approveTransfer(dialog.item.proofId) : dialog.item.paymentMethod === 'NO_UPFRONT' ? approveWithoutUpfrontBooking(dialog.item.bookingId) : approveCashBooking(dialog.item.bookingId)),
           `Turno de ${dialog.item.clientName} aprobado y confirmado.`,
         )} />}
       {dialog?.type === 'reject' && <RejectDialog item={dialog.item} busy={busy} error={actionError}

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { approveCashBooking, approveTransfer, downloadTransferProof,
-  getStaffBookings } from '../api/bookingsApi.js';
+import {
+  approveWithoutUpfrontBooking,
+  approveCashBooking,
+  approveTransfer,
+  downloadTransferProof,
+  getStaffBookings,
+} from '../api/bookingsApi.js';
 import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
-import { needsAction, statusTone } from '../admin/bookingUtils.js';
+import { statusTone } from '../admin/bookingUtils.js';
 import Toast from './admin/Toast.jsx';
 import ApproveBookingDialog from './admin/ApproveBookingDialog.jsx';
 import { formatDateTime } from '../utils/dateFormat.js';
@@ -14,6 +19,7 @@ const FILTERS = [
   ['UPCOMING', 'Próximos'], ['PAST', 'Pasados'], ['ALL', 'Todos'],
   ['PENDING_PAYMENT', 'Pendiente de comprobante o pago'],
   ['PENDING_TRANSFER_VALIDATION', 'Transferencia en revisión'],
+  ['PENDING_ADMIN_APPROVAL', 'Sin anticipo pendiente de aprobación'],
   ['PENDING_CASH_APPROVAL', 'Efectivo pendiente de aprobación'],
   ['CONFIRMED', 'Confirmados'], ['EXPIRED', 'Vencidos'],
   ['CANCELLED_BY_CLIENT', 'Cancelados por el cliente'],
@@ -24,7 +30,8 @@ const FILTERS = [
 
 function matchesFilter(item, filter, canReviewTransfers) {
   if (filter === 'ALL') return true;
-  if (filter === 'ACTION_REQUIRED') return needsAction(item, canReviewTransfers);
+  if (filter === 'ACTION_REQUIRED') return (canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
+    || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
   if (filter === 'PAST') return new Date(item.endsAt || item.startsAt).getTime() < Date.now();
   if (filter === 'UPCOMING') return new Date(item.startsAt).getTime() >= Date.now()
     && !['EXPIRED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
@@ -71,7 +78,8 @@ export default function StaffPendingBookings({
     setBusy(true);
     setApproveError('');
     try {
-      if (item.status === 'PENDING_CASH_APPROVAL') await approveCashBooking(item.bookingId);
+      if (item.status === 'PENDING_ADMIN_APPROVAL') await approveWithoutUpfrontBooking(item.bookingId);
+      else if (item.status === 'PENDING_CASH_APPROVAL') await approveCashBooking(item.bookingId);
       else await approveTransfer(item.proofId);
       setApproving(null);
       setMessage(`Turno de ${item.clientName} aprobado y confirmado.`);
@@ -108,10 +116,12 @@ export default function StaffPendingBookings({
           onClick={() => downloadTransferProof(item.proofId).catch((cause) => setError(cause.message))}>
           Descargar comprobante
         </button>}
-        {needsAction(item, canReviewTransfers) &&
+        {((canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
+          || (item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers)) &&
           <button className="button button--primary" type="button" disabled={busy}
-            aria-label={`Aprobar turno de ${item.clientName}`} onClick={() => openApproval(item)}>
-            Aprobar turno
+            aria-label={`Aprobar turno de ${item.clientName}`}
+            onClick={() => openApproval(item)}>
+            {busy && approving?.bookingId === item.bookingId ? 'Aprobando…' : 'Aprobar turno'}
           </button>}
       </div>
     </article>)}

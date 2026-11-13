@@ -4,9 +4,12 @@ import { BrowserRouter } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import App from './App.jsx';
+import { restoreSpaPath } from './spaFallback.js';
 import './styles/index.css';
 import './styles/account.css';
 import './styles/auth.css';
+
+restoreSpaPath();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

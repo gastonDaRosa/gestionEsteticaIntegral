@@ -1,10 +1,10 @@
 # Mercado Pago: preparación del webhook de pruebas
 
-Esta guía técnica indica cómo probar la primera integración de reservas: Checkout Pro vía Orders API, React y Spring Boot, cobrando el precio completo. Las compras de cuponeras quedan fuera de alcance. El flujo fue validado con una compra de Prueba acreditada y una simulación oficial firmada. Para repetirlo, cada ejecución local requiere credenciales privadas, una URL HTTPS pública temporal y la configuración del webhook. El recorrido preparado para compartir con otros integrantes está en [guia-pruebas-equipo.md](guia-pruebas-equipo.md).
+Esta guía técnica conserva el procedimiento para probar localmente la primera integración de reservas: Checkout Pro vía Orders API, React y Spring Boot, cobrando el precio completo. Las compras de cuponeras quedan fuera de alcance. El flujo fue validado con una compra de Prueba acreditada y una simulación oficial firmada. El ambiente compartido ya no depende de un túnel: se configura según [despliegue-azure-dev.md](despliegue-azure-dev.md). Para una ejecución exclusivamente local todavía se necesitan credenciales privadas, una URL HTTPS pública temporal y la configuración del webhook.
 
 ## Antes de entrar al panel
 
-1. En la aplicación nueva (número `2564191559710641`) confirmar **Checkout Pro** y «API integrada: Orders».
+1. En la aplicación correspondiente al ambiente confirmar **Checkout Pro** y «API integrada: Orders».
 2. Guardar el **Access Token de Prueba de esa aplicación** en `MP_ACCESS_TOKEN` del `.env` local. No usar el token de la aplicación anterior. No copiar tokens a `.env.example`, Git, issues, capturas ni documentación.
 3. Iniciar el backend con la configuración **Backend: Spring Boot API** o **Full Stack** de `.vscode/launch.json`: esas configuraciones sí cargan `.env` mediante `envFile`. El comando Maven de `.vscode/tasks.json` no carga `.env` automáticamente; si se usa una terminal, exportar antes las variables en la sesión privada.
 4. Obtener una URL HTTPS pública de prueba. La opción más simple es dirigir **un túnel temporal al frontend local en el puerto 5173**: Vite ya reenvía `/api` al backend en `localhost:8080`. Comprobar desde esa URL pública que se abre React y que `/api/v1/webhooks/mercado-pago/orders` llega a Spring Boot. Como alternativa, usar URL pública para el frontend y otra para el backend.
@@ -33,7 +33,7 @@ El túnel es público para quien conozca la URL, por lo que se usa solo durante 
 
 ## Recorrido de prueba de extremo a extremo
 
-1. Levantar PostgreSQL, backend y frontend. Confirmar que Flyway aplicó `V2__mercado_pago_orders.sql` y `V3__booking_payment_rejected.sql`.
+1. Levantar PostgreSQL, backend y frontend. Confirmar que Flyway aplicó `V2__mercado_pago_orders.sql`, `V3__booking_payment_rejected.sql` y `V4__mercado_pago_order_snapshot.sql`.
    Si la base local existente contiene tablas anteriores a Flyway pero no tiene `flyway_schema_history`, el backend no arrancará. Para esta prueba, crear **otra base vacía** en el mismo PostgreSQL y apuntar `POSTGRES_DB` a ella al iniciar Spring Boot; no aplicar `baseline` ni borrar la base habitual sin revisar su esquema y sus datos. En la verificación del 8/11/2026 se usó una base aislada y Flyway aplicó las tres migraciones correctamente.
 2. Ingresar como cliente, elegir un servicio, profesional y horario libre, y seleccionar **Mercado Pago**. Debe crearse una sola reserva `PENDING_PAYMENT` y un pago `PENDING` por el precio completo.
 3. Pulsar **Pagar con Mercado Pago**. La aplicación obtiene una order mediante `POST /v1/orders` y redirige a su `checkout_url`. Repetir el inicio de pago sobre la misma reserva debe reutilizar el ID de order.
@@ -48,6 +48,7 @@ El 9/11/2026 se completó una compra de Prueba por 100 UYU. Mercado Pago acredit
 ## Qué verificaremos en la aplicación
 
 - El backend valida `x-signature` y `x-request-id` con la firma secreta y consulta la orden en Mercado Pago antes de actualizar el pago y la reserva.
+- La Order consultada debe coincidir con la referencia, importe, moneda, `application_id` y `user_id` esperados. Si faltan los identificadores esperados, el backend devuelve `503` para permitir reintento.
 - Una notificación repetida no crea un segundo pago ni confirma dos veces la reserva.
 - El navegador puede volver a las páginas de éxito, pendiente o error, pero ese retorno no confirma por sí solo la reserva.
 - Si el pago se aprueba después del vencimiento de la retención, se confirma la reserva solo si el horario sigue libre; de otro modo se registra la incidencia y se avisa a administración.
@@ -62,11 +63,17 @@ El 9/11/2026 se completó una compra de Prueba por 100 UYU. Mercado Pago acredit
 | URL pública HTTPS | Se prepara al implementar el endpoint o el túnel |
 | Evento Order (Mercado Pago) | Configuración de webhooks > Prueba |
 | Firma secreta del webhook | Se genera al guardar el webhook; `MP_WEBHOOK_SECRET` local |
+| ID de aplicación esperado | Detalles o respuesta de la aplicación de Prueba; `MP_APPLICATION_ID` local |
+| ID del vendedor esperado | Cuenta Vendedor de Prueba; `MP_SELLER_USER_ID` local |
 | URLs de retorno | Se envían al crear cada order en `config.online` |
 
 La Public Key de la captura no se necesita para el flujo inicial de Checkout Pro redirigido. No hace falta proporcionar credenciales de producción para estas pruebas.
 
 **Seguridad:** la captura compartida muestra la contraseña y el código de una cuenta de prueba. No usar esos datos en documentación o repositorio; regenerar la contraseña de esa cuenta si se va a utilizar. El Access Token de la aplicación anterior también quedó visible en una captura: usar únicamente el token nuevo y mantenerlo oculto.
+
+## Conciliación administrativa
+
+Con un token Admin puede reprocesarse una order ya registrada mediante `POST /api/v1/admin/mercado-pago/orders/{orderId}/reconcile`. El endpoint no acepta clientes ni colaboradores y reutiliza el servicio transaccional e idempotente del webhook. Es útil cuando una entrega falló definitivamente, pero no sustituye el monitoreo del webhook ni permite omitir las validaciones remotas.
 
 ## Referencias oficiales
 

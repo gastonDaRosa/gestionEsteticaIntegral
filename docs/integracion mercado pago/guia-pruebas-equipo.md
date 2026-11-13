@@ -4,6 +4,8 @@ Esta guía permite probar reservas con Checkout Pro vía Orders en el entorno **
 
 No pegar tokens, firmas, usuarios, contraseñas ni códigos de verificación en Git, issues, chats o capturas. Los valores reales van solo en el archivo `.env` local, que está excluido por `.gitignore`.
 
+Para la validación compartida utilizar primero el ambiente Azure descrito en [despliegue-azure-dev.md](despliegue-azure-dev.md). Las secciones de túnel de esta guía quedan como alternativa cuando se necesita probar una rama exclusivamente local.
+
 ## 1. Elegir cómo se probará
 
 ### Opción A: usar la aplicación de prueba del equipo
@@ -27,7 +29,7 @@ Una aplicación tiene una URL de webhook de Prueba activa por configuración. Si
 
 No es necesario configurar una Public Key para este checkout redirigido.
 
-## 2. Preparar el repositorio
+## 2. Preparar el repositorio para una prueba local opcional
 
 Se necesitan Java, Node.js, Docker Desktop y `cloudflared`. La instalación del túnel está detallada en [mercado-pago-webhook-pruebas.md](mercado-pago-webhook-pruebas.md#obtener-la-url-https-en-windows).
 
@@ -43,6 +45,9 @@ Si `.env` ya existe, conservarlo y completar solamente estas variables:
 ```dotenv
 MP_ACCESS_TOKEN=<access-token-de-prueba>
 MP_WEBHOOK_SECRET=<firma-del-webhook-de-prueba>
+MP_APPLICATION_ID=<id-de-la-aplicacion-de-prueba>
+MP_SELLER_USER_ID=<id-del-vendedor-de-prueba>
+MP_CURRENCY=UYU
 MP_API_BASE_URL=https://api.mercadopago.com
 MP_RETURN_BASE_URL=https://<host-temporal>.trycloudflare.com
 ```
@@ -115,6 +120,7 @@ En la misma aplicación cuyo Access Token está en `.env`:
 8. Si el formulario de Uruguay rechaza una CI ficticia, seleccionar el tipo de documento **Otro** y usar el valor de prueba indicado por Mercado Pago o aceptado por el formulario.
 9. Confirmar el pago. Mercado Pago debe mostrarlo acreditado y devolver al sitio.
 10. El retorno muestra que el pago se está verificando; no debe confirmar por sí solo el turno.
+    La pantalla consulta el backend cada 2,5 segundos durante aproximadamente 25 segundos. Si la sesión venció, debe llevar a **Ingresar** y, después del acceso, volver a esa misma reserva.
 11. En **Mis turnos** o en el detalle, verificar finalmente:
 
    - reserva `CONFIRMED` / turno confirmado;
@@ -160,14 +166,32 @@ Set-Location backend
 .\mvnw.cmd -q '-Dtest=MercadoPagoWebhookSignatureTest,HttpMercadoPagoOrdersClientTest,BookingRequestServiceIntegrationTest' test
 Set-Location ..\frontend
 npm.cmd test -- --run BookingPage.test.jsx MercadoPagoReturnPage.test.jsx BookingFollowUp.test.jsx
+npm.cmd run lint
 ```
 
-## 9. Diagnóstico rápido
+Para la validación integral ejecutar además `.\mvnw.cmd test` en `backend` y `npm.cmd test -- --run` en `frontend`.
+
+## 9. Reconciliar una Order conocida
+
+Si Mercado Pago acreditó una order pero su webhook no pudo procesarse, un usuario Admin puede invocar:
+
+```text
+POST /api/v1/admin/mercado-pago/orders/{orderId}/reconcile
+Authorization: Bearer <token-admin>
+```
+
+El endpoint vuelve a consultar la Order real y aplica exactamente la misma operación idempotente que el webhook. Un cliente recibe `403`; una falla temporal devuelve `503`; una discrepancia de referencia, importe, moneda, aplicación o vendedor devuelve `422`. No usar este endpoint para forzar una confirmación: si el horario vencido está ocupado, conserva el pago como `APPROVED_BUT_BLOCKED`.
+
+## 10. Diagnóstico rápido
 
 | Resultado | Causa probable | Acción |
 | --- | --- | --- |
 | `401` en Webhooks | Firma equivocada, backend sin reiniciar o Access Token/firma de aplicaciones distintas | Volver a copiar la firma de Prueba, reiniciar Spring y confirmar que se usa la misma app. |
-| `404`/`502` | Túnel cerrado, URL anterior o backend/frontend detenido | Crear otro túnel y actualizar los tres lugares indicados en el paso 3. |
+| `422` en Webhooks | La Order real no coincide con referencia, importe, moneda, aplicación o vendedor registrados | No reintentar a ciegas; revisar configuración y registrar la incidencia. |
+| `503` en Webhooks | Falta configuración esperada, la Order local aún no existe o Mercado Pago no respondió temporalmente | Corregir variables o esperar el reintento automático. |
+| `404` en el webhook Azure | Se desplegó una revisión que no contiene la integración | Publicar la rama correcta y comprobar el endpoint antes de configurar Mercado Pago. |
+| `404`/`502` en una prueba local | Túnel cerrado, URL anterior o backend/frontend detenido | Crear otro túnel y actualizar los tres lugares indicados en el paso 3. |
+| Una ruta profunda muestra el error de Azure Storage | Falta publicar `404.html` o configurarlo como documento de error | Volver a publicar `dist` y aplicar la configuración de [despliegue-azure-dev.md](despliegue-azure-dev.md). |
 | `405` al abrir el webhook | Se abrió con GET desde el navegador | Es normal; la entrega real usa POST. |
 | Mercado Pago indica que una parte es real y otra de prueba | Se usó cuenta personal o comprador incorrecto | Cerrar sesión y entrar con Comprador de prueba de Uruguay. |
 | Vuelve al sitio pero sigue pendiente | El retorno no confirma; falta webhook o consulta de order | Revisar Inicio > Webhooks y los logs de Spring. |

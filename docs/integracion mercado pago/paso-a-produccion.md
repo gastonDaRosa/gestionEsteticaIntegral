@@ -6,7 +6,7 @@ Esta guía indica los cambios necesarios **cuando se decida habilitar cobros rea
 
 1. Publicar el frontend y el backend bajo HTTPS estable. La ruta pública del backend `POST /api/v1/webhooks/mercado-pago/orders` debe ser accesible desde Mercado Pago sin login del cliente; Spring valida la firma. La API autenticada debe permanecer protegida.
 2. Hacer que el frontend llame al backend de producción por `/api/v1` mediante un reverse proxy del mismo origen, o definir `VITE_API_BASE_URL` en el build del frontend. Si son orígenes distintos, definir `CORS_ALLOWED_ORIGINS` con el origen HTTPS exacto del frontend. En desarrollo, `frontend/vite.config.js` reenvía `/api` a `localhost:8080`; esa configuración no es el proxy de producción.
-3. Configurar PostgreSQL de producción y aplicar las migraciones Flyway en orden, en particular `V2__mercado_pago_orders.sql` y `V3__booking_payment_rejected.sql`, antes de aceptar una order. Hacer copia de seguridad y verificar que `spring.jpa.hibernate.ddl-auto=validate` inicia sin cambios manuales de esquema.
+3. Configurar PostgreSQL de producción y aplicar las migraciones Flyway en orden, en particular `V2__mercado_pago_orders.sql`, `V3__booking_payment_rejected.sql` y `V4__mercado_pago_order_snapshot.sql`, antes de aceptar una order. Hacer copia de seguridad y verificar que `spring.jpa.hibernate.ddl-auto=validate` inicia sin cambios manuales de esquema.
 
 ## 2. Cambiar los valores privados en el despliegue del backend
 
@@ -14,11 +14,14 @@ Esta guía indica los cambios necesarios **cuando se decida habilitar cobros rea
 | --- | --- | --- |
 | `MP_ACCESS_TOKEN` | Token de **Prueba** de la aplicación Checkout Pro / Orders | Access Token de **Producción** de la misma aplicación, obtenido en Mercado Pago Developers > Credenciales > Producción. Guardarlo en el gestor de secretos o variables privadas del servidor; nunca en React ni en Git. |
 | `MP_WEBHOOK_SECRET` | Firma de webhook de Prueba | Firma secreta del webhook configurado en **Producción**, guardada como variable privada del backend. |
-| `MP_RETURN_BASE_URL` | URL HTTPS temporal del frontend de prueba | Origen HTTPS estable del frontend de producción, sin barra final, por ejemplo `https://estetica.example`. El backend generará `success_url`, `failure_url` y `pending_url` debajo de ese origen. |
+| `MP_APPLICATION_ID` | Aplicación de Prueba | ID de la aplicación productiva que debe aparecer en la Order consultada. |
+| `MP_SELLER_USER_ID` | Vendedor de Prueba | ID de la cuenta productiva que recibe el cobro. |
+| `MP_CURRENCY` | `UYU` | Moneda contractual del despliegue. Mantener `UYU` salvo una decisión explícita de negocio y migración de datos. |
+| `MP_RETURN_BASE_URL` | `https://esteticafront.z9.web.core.windows.net` en Azure dev | Origen HTTPS estable del frontend de producción, sin barra final, por ejemplo `https://estetica.example`. El backend generará `success_url`, `failure_url` y `pending_url` debajo de ese origen. |
 | `MP_API_BASE_URL` | `https://api.mercadopago.com` | **Mismo valor**; el Access Token determina el entorno. No cambiar a una URL ficticia de sandbox. |
 | `CORS_ALLOWED_ORIGINS` | Origen de desarrollo | Origen HTTPS real del frontend, si se usa un origen separado para la API. |
 
-La Public Key no participa en esta primera integración redirigida. El número de aplicación se usa en el panel, pero no se configura en el backend. Actualizar asimismo las credenciales y secretos generales del despliegue (`POSTGRES_*`, `JWT_SECRET`, Google/SMTP si corresponde) según el entorno de producción; no reutilizar los valores de ejemplo de `.env.example`.
+La Public Key no participa en esta primera integración redirigida. La aplicación y la cuenta vendedora sí se configuran en backend para validar que la Order consultada pertenece al ambiente esperado. Actualizar asimismo las credenciales y secretos generales del despliegue (`POSTGRES_*`, `JWT_SECRET`, Google/SMTP si corresponde) según el entorno de producción; no reutilizar los valores de ejemplo de `.env.example`.
 
 ## 3. Configurar el panel de Mercado Pago
 
@@ -30,9 +33,10 @@ La Public Key no participa en esta primera integración redirigida. El número d
 ## 4. Validar antes de habilitar cobros reales
 
 - Completar primero el [recorrido de Prueba](mercado-pago-webhook-pruebas.md) con orden aprobada, pendiente y rechazada; duplicados, vencimiento y pago tardío.
+- Validar primero el despliegue compartido siguiendo [despliegue-azure-dev.md](despliegue-azure-dev.md); Quick Tunnel no representa la topología productiva.
 - Ejecutar suites backend/frontend y comprobar las migraciones sobre PostgreSQL de preparación. Hacer un despliegue de preparación con la misma topología de proxy y webhook que producción.
 - En producción, realizar una compra controlada de importe pequeño siguiendo la política acordada con la clienta; verificar order, pago, reserva, webhook y panel de Mercado Pago antes de abrir el medio al público. Revisar también las reglas de cancelación y reembolso.
-- Supervisar notificaciones fallidas y conciliar periódicamente órdenes pendientes mediante `GET /v1/orders/{id}`. La aplicación actual depende del webhook y de sus reintentos; **un proceso automático de conciliación aún no está implementado**. La incidencia por pago tardío aparece en el panel Admin, pero el envío de WhatsApp desde la notificación en base requiere el despachador n8n pendiente.
+- Supervisar notificaciones fallidas. Admin dispone de `POST /api/v1/admin/mercado-pago/orders/{orderId}/reconcile` para reprocesar una order conocida con las mismas validaciones del webhook. **La conciliación periódica automática aún no está implementada.** La incidencia por pago tardío aparece en el panel Admin, pero el envío de WhatsApp desde la notificación en base requiere el despachador n8n pendiente.
 
 ## 5. Incidencias y reversión operativa
 

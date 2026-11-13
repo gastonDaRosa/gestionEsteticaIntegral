@@ -15,15 +15,16 @@ import {
   deadlineLabel,
   formatLongDate,
   formatTime,
+  isTransferPending,
   isUrgent,
   needsAction,
 } from '../admin/bookingUtils.js';
+import ApproveBookingDialog from '../components/admin/ApproveBookingDialog.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import FilterChips from '../components/admin/FilterChips.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
-import Icon from '../components/admin/Icon.jsx';
 import Toast from '../components/admin/Toast.jsx';
 
 const OTHER_REASON = 'Otro';
@@ -34,7 +35,7 @@ const REJECT_REASONS = [
   OTHER_REASON,
 ];
 
-const isTransfer = (item) => item.status === 'PENDING_TRANSFER_VALIDATION';
+const isTransfer = isTransferPending;
 
 function bySoonestDeadline(a, b) {
   const deadline = (item) => new Date(item.heldUntil || item.startsAt).getTime();
@@ -44,6 +45,7 @@ function bySoonestDeadline(a, b) {
 const firstName = (name) => name.split(' ')[0];
 const when = (item) => `${item.serviceName} · ${formatLongDate(item.startsAt)} · ${formatTime(item.startsAt)}`;
 
+<<<<<<< feature/sprint-2-Analia
 function ApproveDialog({ item, busy, error, showProfessional, onConfirm, onClose }) {
   return (
     <Dialog title={`¿Aprobar el turno de ${item.clientName}?`} description={when(item)} onClose={onClose} busy={busy}
@@ -68,6 +70,8 @@ function ApproveDialog({ item, busy, error, showProfessional, onConfirm, onClose
   );
 }
 
+=======
+>>>>>>> dev
 function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   const [reason, setReason] = useState(REJECT_REASONS[0]);
   const [detail, setDetail] = useState('');
@@ -268,7 +272,7 @@ export default function AdminPendingPage() {
         })}
       </ul>}
 
-      {dialog?.type === 'approve' && <ApproveDialog item={dialog.item} busy={busy} error={actionError}
+      {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}
         showProfessional={isAdmin} onClose={() => setDialog(null)}
         onConfirm={() => resolve(
           () => (isTransfer(dialog.item) ? approveTransfer(dialog.item.proofId) : dialog.item.paymentMethod === 'NO_UPFRONT' ? approveWithoutUpfrontBooking(dialog.item.bookingId) : approveCashBooking(dialog.item.bookingId)),

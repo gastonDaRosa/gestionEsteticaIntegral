@@ -163,7 +163,6 @@ function DayEditor({ dayIndex, slots, onApply, onClose }) {
 }
 
 function AgendaContent() {
-  const { endSession } = useAuth();
   const [snapshot, setSnapshot] = useState(null);
   const [draft, setDraft] = useState(null);
   const [services, setServices] = useState([]);
@@ -187,12 +186,12 @@ function AgendaContent() {
       setSnapshot(next); setDraft(next.definition); setServices(catalogue); setStale(false);
     }).catch((failure) => {
       if (!active) return;
-      if (failure.status === 401) endSession();
+      // Un 401 lo resuelve httpClient en un solo lugar: cierra la sesión y el panel lleva al ingreso.
       if (failure.status === 403) setDenied(true);
       setError(failure.message || 'No pudimos cargar la agenda.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [attempt, endSession]);
+  }, [attempt]);
 
   function changeDraft(next) { setDraft(next); setNotice(''); setError(''); }
 
@@ -222,7 +221,6 @@ function AgendaContent() {
       setSnapshot(next); setDraft(next.definition); setConfirming(false);
       setNotice('Configuración guardada correctamente.');
     } catch (failure) {
-      if (failure.status === 401) endSession();
       if (failure.status === 403) setDenied(true);
       if (failure.code === 'AGENDA_CHANGED') setStale(true);
       const fields = Object.values(failure.body?.errors || {});

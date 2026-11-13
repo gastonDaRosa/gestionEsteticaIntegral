@@ -18,6 +18,12 @@ export function paymentLabel(method) {
 }
 
 /** Turnos que el personal puede resolver ahora mismo desde la bandeja. */
+/** Transferencia con comprobante subido, esperando que la administración la valide. */
+export function isTransferPending(item) {
+  return item.status === 'PENDING_TRANSFER_VALIDATION';
+}
+
+/** Única regla de "necesita aprobación": la usan Pendientes, Hoy, Historial y el contador del menú. */
 export function needsAction(item, canReviewTransfers) {
   return (canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
     || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));

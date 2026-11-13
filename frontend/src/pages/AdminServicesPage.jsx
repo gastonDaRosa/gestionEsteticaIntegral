@@ -150,8 +150,11 @@ function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose })
 }
 
 function ServicesContent() {
+<<<<<<< feature/sprint-2-Analia
   const { endSession, role } = useAuth();
   const [paymentService, setPaymentService] = useState(null);
+=======
+>>>>>>> dev
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -279,20 +282,13 @@ function ServicesContent() {
       {loadError && (
         <div className="service-feedback admin-alert" role="alert">
           <p>
-            {loadError.status === 401
-              ? 'Tu sesión no es válida. Volvé a ingresar.'
-              : loadError.status === 403
-                ? 'No tenés permisos para administrar servicios.'
-                : 'No se pudieron cargar los servicios.'}
+            {loadError.status === 403
+              ? 'No tenés permisos para administrar servicios.'
+              : 'No se pudieron cargar los servicios.'}
           </p>
           <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
             Reintentar
           </Button>
-          {loadError.status === 401 && (
-            <Button to="/ingresar" onClick={endSession}>
-              Ir a ingresar
-            </Button>
-          )}
         </div>
       )}
       {!loading && !loadError && (

@@ -148,7 +148,7 @@ it('requires reloading after a stale edit and disables further saves', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Recargar agenda' }));
   await waitFor(() => expect(getAgenda).toHaveBeenCalledTimes(2));
 });
-it('retries a loading error and ends the session on unauthorized responses', async () => {
+it('retries a loading error and shows the save error (session expiry is handled by httpClient)', async () => {
   getAgenda.mockRejectedValueOnce({ message: 'Sin conexión' });
   page();
   await screen.findByText('Sin conexión');
@@ -157,7 +157,7 @@ it('retries a loading error and ends the session on unauthorized responses', asy
   saveAgenda.mockRejectedValue({ status: 401, message: 'Sesión vencida' });
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
-  await waitFor(() => expect(endSession).toHaveBeenCalled());
+  expect(await screen.findByText('Sesión vencida')).toBeTruthy();
 });
 
 it('changes the minimum advance with the stepper without going below one day', async () => {

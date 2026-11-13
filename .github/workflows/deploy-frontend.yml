@@ -3,7 +3,7 @@ name: Deploy frontend
 # Publica el frontend en el "static website" de un Storage Account de Azure
 on:
   push:
-    branches: [main]
+    branches: [main,dev]
     paths:
       - "frontend/**"
       - ".github/workflows/deploy-frontend.yml"

@@ -43,7 +43,9 @@ class HttpMercadoPagoOrdersClientTest {
             respond(exchange, 200, """
                     {"id":"ORDTST123","external_reference":"%s","currency":"UYU",
                      "total_amount":"1250.00","total_paid_amount":"1250.00",
-                     "status":"processed","status_detail":"accredited"}
+                     "status":"processed","status_detail":"accredited",
+                     "user_id":"seller-test-123",
+                     "integration_data":{"application_id":"application-test-456"}}
                     """.formatted(bookingId));
         });
         server.start();
@@ -68,6 +70,8 @@ class HttpMercadoPagoOrdersClientTest {
         assertThat(verified.externalReference()).isEqualTo(bookingId.toString());
         assertThat(verified.totalPaidAmount()).isEqualByComparingTo("1250.00");
         assertThat(verified.status()).isEqualTo("processed");
+        assertThat(verified.sellerUserId()).isEqualTo("seller-test-123");
+        assertThat(verified.applicationId()).isEqualTo("application-test-456");
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange,

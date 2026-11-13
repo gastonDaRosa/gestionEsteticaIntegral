@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
@@ -36,6 +37,9 @@ public class MercadoPagoCheckoutService {
     private final MercadoPagoOrdersClient client;
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
+
+    @Value("${app.integrations.mercado-pago.currency:UYU}")
+    private String currency;
 
     public record Checkout(UUID bookingId, String orderId, String checkoutUrl,
             BigDecimal amount, LocalDateTime heldUntil) { }
@@ -91,7 +95,7 @@ public class MercadoPagoCheckoutService {
         var payment = payments.saveAndFlush(Payment.forBooking(
                 booking, PaymentPurpose.FULL, booking.getAgreedPrice(), now));
         var order = orders.saveAndFlush(new MercadoPagoOrder(
-                booking, payment, UUID.randomUUID(), now));
+                booking, payment, UUID.randomUUID(), currency, now));
         return from(order);
     }
 

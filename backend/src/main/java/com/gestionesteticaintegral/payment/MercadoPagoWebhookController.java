@@ -30,12 +30,15 @@ public class MercadoPagoWebhookController {
         if (!signatures.isConfigured()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         if (!signatures.valid(signature, requestId, dataId))
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        if (body == null || !"order".equals(type) || !"order".equals(body.path("type").asText())
+        if (body == null || dataId == null || !"order".equals(type)
+                || !"order".equals(body.path("type").asText())
                 || !dataId.equals(body.path("data").path("id").asText()))
             return ResponseEntity.badRequest().build();
         var outcome = webhooks.process(dataId);
-        return outcome == MercadoPagoWebhookService.Outcome.RETRY_LATER
-                ? ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-                : ResponseEntity.ok().build();
+        return switch (outcome) {
+            case RETRY_LATER -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+            case INVALID -> ResponseEntity.unprocessableEntity().build();
+            case APPLIED, IGNORED -> ResponseEntity.ok().build();
+        };
     }
 }

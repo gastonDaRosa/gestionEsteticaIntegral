@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -21,14 +22,19 @@ class MercadoPagoOrderTest {
         when(payment.getMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
         when(payment.getPurpose()).thenReturn(PaymentPurpose.FULL);
         when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
+        when(payment.getAmount()).thenReturn(new BigDecimal("1250.00"));
 
         UUID key = UUID.randomUUID();
-        MercadoPagoOrder order = new MercadoPagoOrder(booking, payment, key, LocalDateTime.now());
+        MercadoPagoOrder order = new MercadoPagoOrder(
+                booking, payment, key, "UYU", LocalDateTime.now());
         order.recordCheckout("ORDTST-123", "https://www.mercadopago.com.uy/checkout/123");
         order.recordCheckout("ORDTST-123", "https://www.mercadopago.com.uy/checkout/123");
 
         assertThat(order.isReady()).isTrue();
         assertThat(order.getIdempotencyKey()).isEqualTo(key);
+        assertThat(order.getExternalReference()).isEqualTo(booking.getId().toString());
+        assertThat(order.getAmount()).isEqualByComparingTo("1250.00");
+        assertThat(order.getCurrency()).isEqualTo("UYU");
         assertThatThrownBy(() -> order.recordCheckout("ORDTST-456",
                 "https://www.mercadopago.com.uy/checkout/456"))
                 .isInstanceOf(IllegalStateException.class);
@@ -44,9 +50,10 @@ class MercadoPagoOrderTest {
         when(payment.getMethod()).thenReturn(PaymentMethod.BANK_TRANSFER);
         when(payment.getPurpose()).thenReturn(PaymentPurpose.FULL);
         when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
+        when(payment.getAmount()).thenReturn(new BigDecimal("1250.00"));
 
         assertThatThrownBy(() -> new MercadoPagoOrder(
-                booking, payment, UUID.randomUUID(), LocalDateTime.now()))
+                booking, payment, UUID.randomUUID(), "UYU", LocalDateTime.now()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

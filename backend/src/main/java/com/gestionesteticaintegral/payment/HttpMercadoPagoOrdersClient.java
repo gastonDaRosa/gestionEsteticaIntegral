@@ -99,7 +99,8 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
             return new OrderSnapshot(text(response, "id"), text(response, "external_reference"),
                     text(response, "currency"), amount(response, "total_amount"),
                     amount(response, "total_paid_amount"), text(response, "status"),
-                    text(response, "status_detail"));
+                    text(response, "status_detail"), text(response, "user_id"),
+                    nestedText(response, "integration_data", "application_id"));
         } catch (RestClientException | IllegalArgumentException exception) {
             throw new MercadoPagoCommunicationException("No fue posible verificar la orden en Mercado Pago", exception);
         }
@@ -113,5 +114,12 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
     private static BigDecimal amount(Map<String, Object> response, String key) {
         String value = text(response, key);
         return value == null ? null : new BigDecimal(value);
+    }
+
+    private static String nestedText(Map<String, Object> response, String objectKey, String valueKey) {
+        Object nested = response.get(objectKey);
+        if (!(nested instanceof Map<?, ?> values)) return null;
+        Object value = values.get(valueKey);
+        return value == null ? null : value.toString();
     }
 }

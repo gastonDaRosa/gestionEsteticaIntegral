@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.PaymentStatus;
@@ -27,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class MercadoPagoWebhookService {
-    public enum Outcome { APPLIED, IGNORED, RETRY_LATER }
+    public enum Outcome { APPLIED, IGNORED, INVALID, RETRY_LATER }
 
     private final MercadoPagoOrdersClient client;
     private final MercadoPagoOrderRepository orders;
@@ -39,8 +40,20 @@ public class MercadoPagoWebhookService {
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
 
+    @Value("${app.integrations.mercado-pago.application-id:}")
+    private String expectedApplicationId;
+
+    @Value("${app.integrations.mercado-pago.seller-user-id:}")
+    private String expectedSellerUserId;
+
     public Outcome process(String orderId) {
-        var remote = client.get(orderId);
+        if (blank(expectedApplicationId) || blank(expectedSellerUserId)) return Outcome.RETRY_LATER;
+        final MercadoPagoOrdersClient.OrderSnapshot remote;
+        try {
+            remote = client.get(orderId);
+        } catch (MercadoPagoCommunicationException exception) {
+            return Outcome.RETRY_LATER;
+        }
         return Objects.requireNonNull(transactions.execute(status -> apply(orderId, remote)));
     }
 
@@ -53,12 +66,13 @@ public class MercadoPagoWebhookService {
                 .orElseThrow(() -> new IllegalStateException("Order disappeared during payment processing"));
         var payment = local.getPayment();
         if (!orderId.equals(remote.id())
-                || !booking.getId().toString().equals(remote.externalReference())
-                || !"UYU".equals(remote.currency())
+                || !local.getExternalReference().equals(remote.externalReference())
+                || !local.getCurrency().equals(remote.currency())
                 || remote.totalAmount() == null
-                || remote.totalAmount().compareTo(payment.getAmount()) != 0) {
-            throw new IllegalStateException("Mercado Pago order does not match the local booking payment");
-        }
+                || remote.totalAmount().compareTo(local.getAmount()) != 0
+                || !expectedApplicationId.equals(remote.applicationId())
+                || !expectedSellerUserId.equals(remote.sellerUserId()))
+            return Outcome.INVALID;
         if ((payment.getStatus() == PaymentStatus.APPROVED && booking.getStatus() == BookingStatus.CONFIRMED)
                 || payment.getStatus() == PaymentStatus.APPROVED_BUT_BLOCKED
                 || payment.getStatus() == PaymentStatus.REJECTED)
@@ -106,6 +120,10 @@ public class MercadoPagoWebhookService {
             return Outcome.IGNORED;
         }
         return Outcome.IGNORED;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
     private void queueAdminNotice(UUID bookingId) {

@@ -1,6 +1,8 @@
 package com.gestionesteticaintegral.domain;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -54,13 +56,25 @@ public class MercadoPagoOrder {
     private String checkoutUrl;
 
     @NotNull
+    @Column(name = "external_reference", nullable = false, updatable = false, length = 64)
+    private String externalReference;
+
+    @NotNull
+    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 2)
+    private BigDecimal amount;
+
+    @NotNull
+    @Column(name = "currency", nullable = false, updatable = false, length = 3)
+    private String currency;
+
+    @NotNull
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     protected MercadoPagoOrder() { }
 
     public MercadoPagoOrder(Booking booking, Payment payment, UUID idempotencyKey,
-            LocalDateTime createdAt) {
+            String currency, LocalDateTime createdAt) {
         this.booking = Objects.requireNonNull(booking, "Booking is required");
         this.payment = Objects.requireNonNull(payment, "Payment is required");
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "Idempotency key is required");
@@ -72,6 +86,13 @@ public class MercadoPagoOrder {
                 || payment.getStatus() != PaymentStatus.PENDING) {
             throw new IllegalArgumentException("Order requires one pending full-price booking payment");
         }
+        String normalizedCurrency = Objects.requireNonNull(currency, "Currency is required")
+                .trim().toUpperCase(Locale.ROOT);
+        if (!normalizedCurrency.matches("[A-Z]{3}"))
+            throw new IllegalArgumentException("Currency must use a three-letter ISO code");
+        this.externalReference = booking.getId().toString();
+        this.amount = payment.getAmount();
+        this.currency = normalizedCurrency;
     }
 
     public void recordCheckout(String externalOrderId, String checkoutUrl) {
@@ -95,5 +116,8 @@ public class MercadoPagoOrder {
     public UUID getIdempotencyKey() { return idempotencyKey; }
     public String getExternalOrderId() { return externalOrderId; }
     public String getCheckoutUrl() { return checkoutUrl; }
+    public String getExternalReference() { return externalReference; }
+    public BigDecimal getAmount() { return amount; }
+    public String getCurrency() { return currency; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

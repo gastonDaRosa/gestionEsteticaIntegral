@@ -88,3 +88,6 @@ app:
       access-token: ${MP_ACCESS_TOKEN:}
       webhook-secret: ${MP_WEBHOOK_SECRET:}
       return-base-url: ${MP_RETURN_BASE_URL:http://localhost:5173}
+      application-id: ${MP_APPLICATION_ID:}
+      seller-user-id: ${MP_SELLER_USER_ID:}
+      currency: ${MP_CURRENCY:UYU}

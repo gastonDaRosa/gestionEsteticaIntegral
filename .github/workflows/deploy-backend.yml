@@ -3,7 +3,7 @@ name: Deploy backend
 # Despliega cuando llega código del backend a main (o a mano desde la pestaña Actions)
 on:
   push:
-    branches: [main]
+    branches: [main,dev]
     paths:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"

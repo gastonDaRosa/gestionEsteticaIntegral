@@ -62,6 +62,7 @@ import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.DepositType;
 import com.gestionesteticaintegral.domain.Notification;
 import com.gestionesteticaintegral.domain.PaymentChoice;
+import com.gestionesteticaintegral.domain.PaymentConditions;
 import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.PaymentMode;
 import com.gestionesteticaintegral.domain.PaymentProof;

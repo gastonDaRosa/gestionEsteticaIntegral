@@ -1,66 +1,96 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
-import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
-import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
-import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
-
-import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
-import com.gestionesteticaintegral.payments.service.TransferProofService;
-import com.gestionesteticaintegral.payments.service.TransferReviewService;
-
-import com.gestionesteticaintegral.TestcontainersConfiguration;
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.BookingRepository;
-import com.gestionesteticaintegral.repository.PaymentRepository;
-import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
-import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
-import com.gestionesteticaintegral.repository.NotificationRepository;
-import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
-import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
-import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
-import com.gestionesteticaintegral.payment.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.Booking;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.Client;
+import com.gestionesteticaintegral.domain.DepositType;
+import com.gestionesteticaintegral.domain.Notification;
+import com.gestionesteticaintegral.domain.PaymentChoice;
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentMode;
+import com.gestionesteticaintegral.domain.PaymentProof;
+import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.Professional;
+import com.gestionesteticaintegral.domain.ProfessionalAvailability;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.RegistrationSource;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
+import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
+import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payment.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
+import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
+import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payments.service.TransferProofService;
+import com.gestionesteticaintegral.payments.service.TransferReviewService;
+import com.gestionesteticaintegral.repository.AuditLogRepository;
+import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
+import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.repository.NotificationRepository;
+import com.gestionesteticaintegral.repository.PaymentRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import jakarta.persistence.EntityManager;
@@ -75,6 +105,7 @@ import jakarta.persistence.EntityManager;
 @Import(TestcontainersConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
+    @Autowired AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
     @Autowired BookingHoldExpirationService holdExpiration;
     @Autowired MockMvc mvc;
@@ -806,6 +837,15 @@ class BookingRequestServiceIntegrationTest {
         var activeBooking = bookings.findById(active.bookingId()).orElseThrow();
         assertThat(activeBooking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
         assertThat(activeBooking.getHeldUntil()).isNotNull();
+
+                // CU44 paso 5: la liberación queda registrada en audit_logs
+        assertThat(auditLogs.findByEntityId(overdue.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:EXPIRE");
+            assertThat(log.getPreviousState()).isEqualTo("PENDING_CASH_APPROVAL");
+            assertThat(log.getNewState()).isEqualTo("EXPIRED");
+            assertThat(log.getActorUser()).isNull();
+        });
+        assertThat(auditLogs.findByEntityId(active.bookingId())).isEmpty();
     }
 
     @Test

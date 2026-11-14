@@ -3,9 +3,10 @@ package com.gestionesteticaintegral.bookings.service;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.domain.AuditLog;
 import com.gestionesteticaintegral.domain.BookingStatus;
@@ -13,9 +14,11 @@ import com.gestionesteticaintegral.repository.AuditLogRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BookingHoldExpirationService {
     static final List<BookingStatus> EXPIRABLE = List.of(BookingStatus.PENDING_PAYMENT,
             BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.PENDING_ADMIN_APPROVAL);
@@ -23,18 +26,32 @@ public class BookingHoldExpirationService {
     private final AuditLogRepository auditLogs;
     private final BookingRepository bookings;
     private final Clock agendaClock;
+    private final TransactionTemplate transactions;
 
-    @Transactional
     public int expireDueHolds() {
         var now = LocalDateTime.now(agendaClock);
-        var expired = bookings.lockExpiredHolds(now, EXPIRABLE);
-        for (var booking : expired) {
-            var previous = booking.getStatus().name();
-            booking.expire(now);
-
-            auditLogs.save(new AuditLog(null, "Booking:EXPIRE", booking.getId(),
-            previous, booking.getStatus().name(), agendaClock.instant()));
+        int count = 0;
+        for (var id : bookings.findExpiredHoldIds(now, EXPIRABLE)) {
+            try {
+                if (Boolean.TRUE.equals(transactions.execute(status -> expireOne(id, now)))) count++;
+            } catch (RuntimeException e) {
+                log.warn("Could not expire booking hold {}", id, e);
+            }
         }
-        return expired.size();
+        return count;
+    }
+
+    private boolean expireOne(UUID id, LocalDateTime now) {
+        var booking = bookings.lockById(id).orElse(null);
+        if (booking == null || !EXPIRABLE.contains(booking.getStatus())
+                || booking.getHeldUntil() == null || booking.getHeldUntil().isAfter(now)) {
+            return false;   // A1: otro proceso ya la resolvió
+        }
+        var previous = booking.getStatus().name();
+        booking.expire(now);
+
+        auditLogs.save(new AuditLog(null, "Booking:EXPIRE", booking.getId(),
+            previous, booking.getStatus().name(), agendaClock.instant()));
+        return true;
     }
 }

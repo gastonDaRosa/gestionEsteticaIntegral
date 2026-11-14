@@ -826,6 +826,7 @@ class BookingRequestServiceIntegrationTest {
         var active = requests.request(command(activeFixture, PaymentMethod.CASH, UUID.randomUUID()));
 
         holdExpiration.expireDueHolds();
+        holdExpiration.expireDueHolds();
 
         var expiredBooking = bookings.findById(overdue.bookingId()).orElseThrow();
         assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
@@ -847,7 +848,27 @@ class BookingRequestServiceIntegrationTest {
         });
         assertThat(auditLogs.findByEntityId(active.bookingId())).isEmpty();
     }
+    @Test
+    void oneFailingBookingDoesNotBlockTheOtherExpirations() {
+        var badFixture = fixture(LocalDateTime.of(2035, 7, 24, 10, 0));
+        allowCashWithoutDeposit(badFixture);
+        var bad = requests.request(command(badFixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var goodFixture = fixture(LocalDateTime.of(2035, 7, 25, 10, 0));
+        allowCashWithoutDeposit(goodFixture);
+        var good = requests.request(command(goodFixture, PaymentMethod.CASH, UUID.randomUUID()));
+        expireHold(bad.bookingId());
+        expireHold(good.bookingId());
+        doThrow(new IllegalStateException("simulated failure")).when(bookings).lockById(bad.bookingId());
 
+        holdExpiration.expireDueHolds();
+
+        assertThat(bookings.findById(bad.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+        assertThat(auditLogs.findByEntityId(bad.bookingId())).isEmpty();
+        assertThat(bookings.findById(good.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.EXPIRED);
+        assertThat(auditLogs.findByEntityId(good.bookingId())).hasSize(1);
+    }
     @Test
     void expireDueHoldsNeverTouchesConfirmedBookings() {
         // A: retención vencida

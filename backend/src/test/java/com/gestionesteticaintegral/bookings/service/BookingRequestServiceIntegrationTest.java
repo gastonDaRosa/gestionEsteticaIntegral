@@ -839,7 +839,7 @@ class BookingRequestServiceIntegrationTest {
         assertThat(activeBooking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
         assertThat(activeBooking.getHeldUntil()).isNotNull();
 
-                // CU44 paso 5: la liberación queda registrada en audit_logs
+        // CU44 paso 5: la liberación queda registrada en audit_logs
         assertThat(auditLogs.findByEntityId(overdue.bookingId())).singleElement().satisfies(log -> {
             assertThat(log.getEntity()).isEqualTo("Booking:EXPIRE");
             assertThat(log.getPreviousState()).isEqualTo("PENDING_CASH_APPROVAL");
@@ -848,6 +848,7 @@ class BookingRequestServiceIntegrationTest {
         });
         assertThat(auditLogs.findByEntityId(active.bookingId())).isEmpty();
     }
+
     @Test
     void oneFailingBookingDoesNotBlockTheOtherExpirations() {
         var badFixture = fixture(LocalDateTime.of(2035, 7, 24, 10, 0));
@@ -869,6 +870,7 @@ class BookingRequestServiceIntegrationTest {
                 .isEqualTo(BookingStatus.EXPIRED);
         assertThat(auditLogs.findByEntityId(good.bookingId())).hasSize(1);
     }
+
     @Test
     void expireDueHoldsNeverTouchesConfirmedBookings() {
         // A: retención vencida

@@ -51,7 +51,7 @@ public class BookingHoldExpirationService {
         booking.expire(now);
 
         auditLogs.save(new AuditLog(null, "Booking:EXPIRE", booking.getId(),
-            previous, booking.getStatus().name(), agendaClock.instant()));
+                previous, booking.getStatus().name(), agendaClock.instant()));
         return true;
     }
 }

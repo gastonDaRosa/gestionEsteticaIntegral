@@ -51,7 +51,7 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
       || (draft.depositType === 'PERCENTAGE' ? value <= 0 || value > 100 : value > Number(current.price)))) {
       setError('La seña debe estar entre 0 y el precio; el porcentaje debe ser mayor que 0 y hasta 100.'); return;
     }
-    if (requiredAmount > 0 && !draft.transferEnabled) {
+    if (requiredAmount > 0 && !draft.transferEnabled && !draft.mercadoPagoEnabled) {
       setError('Seleccioná al menos un medio de pago.'); return;
     }
     setError(''); setReviewing(true);
@@ -65,7 +65,8 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
         paymentMode: draft.paymentMode,
         depositType: draft.paymentMode === 'DEPOSIT' ? draft.depositType : null,
         depositValue: draft.paymentMode === 'DEPOSIT' ? String(draft.depositValue) : null,
-        transferEnabled: draft.transferEnabled, cashEnabled: draft.cashEnabled, version: current.version,
+        transferEnabled: draft.transferEnabled, cashEnabled: draft.cashEnabled,
+        mercadoPagoEnabled: draft.mercadoPagoEnabled, version: current.version,
       });
       onSaved(result);
     } catch (cause) {
@@ -120,14 +121,18 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
         <label className="booking-method"><input type="checkbox" checked={draft.cashEnabled}
           disabled={draft.paymentMode !== 'DEPOSIT' || draft.depositType !== 'FIXED_AMOUNT' || Number(draft.depositValue) !== 0 || Number(current.price) === 0}
           onChange={(event) => change('cashEnabled', event.target.checked)} /> Efectivo al asistir — solo para servicios que aceptan reserva sin seña</label>
-        <label className="booking-method"><input type="checkbox" disabled checked={false} readOnly /> Mercado Pago — Próximamente</label>
+        <label className="booking-method"><input type="checkbox" checked={draft.mercadoPagoEnabled}
+          disabled={Number(current.price) <= 0 || !current.mercadoPagoAvailable}
+          onChange={(event) => change('mercadoPagoEnabled', event.target.checked)} /> Mercado Pago</label>
         </div>
         {!current.transferAvailable && <p>Configurá los datos bancarios en Pagos antes de habilitar transferencias.</p>}
+        {!current.mercadoPagoAvailable && <p>Mercado Pago no está configurado en el backend. Contactá a soporte para habilitar esta integración.</p>}
         </div>
       </fieldset> : <div className="admin-summary" aria-label="Resumen de condiciones">
         <p><strong>{draft.paymentMode === 'FULL_PAYMENT' ? 'Pago total' : 'Seña'}: {money(requiredAmount)}</strong></p>
         {draft.depositType === 'PERCENTAGE' && draft.paymentMode === 'DEPOSIT' && <p>{draft.depositValue}% del precio vigente.</p>}
-        <p>Transferencia: {draft.transferEnabled ? 'habilitada' : 'deshabilitada'}. Efectivo: {draft.cashEnabled ? 'habilitado' : 'deshabilitado'}.</p>
+        <p>Transferencia: {draft.transferEnabled ? 'habilitada' : 'deshabilitada'}. Efectivo: {draft.cashEnabled ? 'habilitado' : 'deshabilitado'}.
+          {' '}Mercado Pago: {draft.mercadoPagoEnabled ? 'habilitado' : 'deshabilitado'}.</p>
         <p>Los medios deshabilitados seguirán disponibles para procesar las operaciones que ya los usaban.</p>
       </div>}
       <p className="admin-warning">Los cambios se aplicarán únicamente a nuevas operaciones. Las reservas y pagos iniciados conservarán sus condiciones.</p>

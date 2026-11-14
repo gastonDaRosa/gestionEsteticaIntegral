@@ -9,7 +9,7 @@ class PaymentConditionsTest {
 
     @Test void percentageUsesTwoDecimalsAndHalfUpRounding() {
         var terms = new PaymentConditions(PaymentMode.DEPOSIT, DepositType.PERCENTAGE,
-                new BigDecimal("15"), true, false, PRICE);
+                new BigDecimal("15"), true, false, false, PRICE);
         assertThat(terms.requiredAmount(PRICE)).isEqualByComparingTo("185.18");
     }
     @Test void zeroDepositAllowsOnlyAnAdministrativeRequestUntilTheClientChoosesFullPayment() {
@@ -20,10 +20,10 @@ class PaymentConditionsTest {
         assertThat(terms.allows(PaymentMethod.MERCADO_PAGO, PRICE)).isFalse();
     }
     @Test void totalAlwaysFollowsCurrentPrice() {
-        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, true, true, PRICE);
+        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, true, true, false, PRICE);
         assertThat(terms.requiredAmount(new BigDecimal("2000"))).isEqualByComparingTo("2000");
         assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
-                DepositType.FIXED_AMOUNT, BigDecimal.ZERO, true, true, PRICE)).isInstanceOf(IllegalArgumentException.class);
+                DepositType.FIXED_AMOUNT, BigDecimal.ZERO, true, true, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void invalidAmountsPercentagesAndMissingMethodsAreRejected() {
         for (String value : new String[]{"-1", "1234.51", "1.001"}) {
@@ -32,20 +32,30 @@ class PaymentConditionsTest {
         }
         for (String value : new String[]{"0", "100.01", "-1"}) {
             assertThatThrownBy(() -> new PaymentConditions(PaymentMode.DEPOSIT, DepositType.PERCENTAGE,
-                    new BigDecimal(value), true, true, PRICE)).isInstanceOf(IllegalArgumentException.class);
+                    new BigDecimal(value), true, true, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
         }
         assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
-                null, null, false, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
+                null, null, false, false, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void freeServicesCanRequestAdministrativeApprovalWithoutAPaymentMethod() {
-        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, false, false, BigDecimal.ZERO);
+        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, false, false, false, BigDecimal.ZERO);
         assertThat(terms.allows(PaymentMethod.NO_UPFRONT, BigDecimal.ZERO)).isTrue();
         assertThatThrownBy(() -> terms.requiredAmount(PRICE)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void mercadoPagoCanBeTheOnlyMethodForPositivePricesAndIsIncludedInSnapshot() {
+        var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null,
+                false, false, true, PRICE);
+
+        assertThat(terms.isMercadoPagoEnabled()).isTrue();
+        assertThat(terms.allows(PaymentMethod.MERCADO_PAGO, PRICE)).isTrue();
+        assertThat(terms.snapshot(PRICE)).contains("mercadoPago=true");
+        assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null,
+                false, false, true, BigDecimal.ZERO)).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void configuredPercentageRecalculatesWithPriceAndCannotBeOverwrittenByCatalogDeposit() {
         var service = new TreatmentService("Facial", 60, PRICE, new BigDecimal("200"));
         service.configurePaymentConditions(new PaymentConditions(PaymentMode.DEPOSIT,
-                DepositType.PERCENTAGE, new BigDecimal("20"), true, true, PRICE));
+                DepositType.PERCENTAGE, new BigDecimal("20"), true, true, false, PRICE));
         service.updateDetails("Facial", 60, new BigDecimal("1000"), service.getCurrentDeposit());
         assertThat(service.getCurrentDeposit()).isEqualByComparingTo("200");
         assertThatThrownBy(() -> service.updateDetails("Facial", 60, new BigDecimal("1000"), BigDecimal.TEN))

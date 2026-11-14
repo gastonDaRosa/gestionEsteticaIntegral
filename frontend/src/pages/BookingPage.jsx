@@ -84,10 +84,20 @@ export default function BookingPage() {
         if (controller.signal.aborted) return;
         setPreview(data);
         const terms = data.paymentConditions;
-        setPaymentChoice(terms?.paymentMode === 'FULL_PAYMENT' ? 'FULL' : 'DEPOSIT');
-        setPaymentMethod(Number(data.deposit) === 0 ? 'NO_UPFRONT'
-          : !terms ? 'CASH'
-          : terms?.transferEnabled && terms?.transferAvailable ? 'BANK_TRANSFER' : '');
+        const mercadoPagoEnabled = terms?.mercadoPagoEnabled === true
+          && terms?.mercadoPagoAvailable === true && Number(data.price) > 0;
+        const alternativePaymentEnabled = terms?.transferEnabled === true
+          && terms?.transferAvailable === true
+          || terms?.cashEnabled === true && Number(data.deposit) === 0 && Number(data.price) > 0;
+        if (mercadoPagoEnabled && !alternativePaymentEnabled) {
+          setPaymentChoice('FULL');
+          setPaymentMethod('MERCADO_PAGO');
+        } else {
+          setPaymentChoice(terms?.paymentMode === 'FULL_PAYMENT' ? 'FULL' : 'DEPOSIT');
+          setPaymentMethod(Number(data.deposit) === 0 ? 'NO_UPFRONT'
+            : !terms ? 'CASH'
+            : terms?.transferEnabled && terms?.transferAvailable ? 'BANK_TRANSFER' : '');
+        }
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -175,7 +185,7 @@ export default function BookingPage() {
   const terms = preview?.paymentConditions;
   const amount = paymentChoice === 'FULL' ? Number(preview?.price) : Number(preview?.deposit);
   const availableMethods = METHODS.filter((method) => method.value === 'MERCADO_PAGO'
-    ? Number(preview?.price) > 0
+    ? terms?.mercadoPagoEnabled === true && terms?.mercadoPagoAvailable === true && Number(preview?.price) > 0
     : method.value === 'NO_UPFRONT' ? amount === 0
       : amount > 0 && (method.value === 'CASH' ? (!terms || (terms.cashEnabled && Number(preview.deposit) === 0 && Number(preview.price) > 0))
         : terms?.transferEnabled !== false && terms?.transferAvailable !== false));
@@ -184,7 +194,12 @@ export default function BookingPage() {
   function choosePaymentChoice(value) {
     setPaymentChoice(value); requestKey.current = null; setSubmitError('');
     const nextAmount = value === 'FULL' ? Number(preview.price) : Number(preview.deposit);
-    setPaymentMethod(nextAmount === 0 ? 'NO_UPFRONT'
+    const mercadoPagoEnabled = terms?.mercadoPagoEnabled === true
+      && terms?.mercadoPagoAvailable === true && Number(preview.price) > 0;
+    const alternativePaymentEnabled = terms?.transferEnabled === true && terms?.transferAvailable === true
+      || terms?.cashEnabled === true && Number(preview.deposit) === 0 && Number(preview.price) > 0;
+    setPaymentMethod(value === 'FULL' && mercadoPagoEnabled && !alternativePaymentEnabled ? 'MERCADO_PAGO'
+      : nextAmount === 0 ? 'NO_UPFRONT'
       : !terms || (terms.cashEnabled && Number(preview.deposit) === 0 && Number(preview.price) > 0) ? 'CASH'
       : terms?.transferEnabled && terms?.transferAvailable ? 'BANK_TRANSFER' : '');
   }

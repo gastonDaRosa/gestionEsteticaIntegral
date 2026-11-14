@@ -4,6 +4,7 @@ import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
 
 import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ public class BookingRequestService {
     private final ProfessionalServiceRepository offerings;
     private final AgendaService agenda;
     private final BankTransferSettingsService transferSettings;
+    private final MercadoPagoOrdersClient mercadoPago;
     private final Clock agendaClock;
     private final jakarta.persistence.EntityManager entities;
 
@@ -82,9 +84,13 @@ public class BookingRequestService {
             throw new BusinessRuleException("INVALID_ONLINE_AMOUNT",
                     "El tratamiento debe tener un precio positivo para pagar con Mercado Pago");
         }
-        if (command.paymentMethod() != PaymentMethod.MERCADO_PAGO && (command.paymentMethod() == PaymentMethod.CASH
-                && (conditions.requiredAmount(treatment.getCurrentPrice()).signum() > 0 || treatment.getCurrentPrice().signum() == 0)
-                || !conditions.allows(command.paymentMethod(), amount)))
+        if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO && !mercadoPago.isConfigured())
+            throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
+                    "Mercado Pago no está configurado para recibir pagos");
+        if ((command.paymentMethod() == PaymentMethod.CASH
+                && (conditions.requiredAmount(treatment.getCurrentPrice()).signum() > 0
+                        || treatment.getCurrentPrice().signum() == 0))
+                || !conditions.allows(command.paymentMethod(), amount))
             throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE", "El medio de pago no está habilitado para esta operación");
         var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
                 ? transferSettings.configuredEntity() : null;

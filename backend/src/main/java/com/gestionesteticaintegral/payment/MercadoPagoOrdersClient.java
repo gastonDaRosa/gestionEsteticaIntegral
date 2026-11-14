@@ -19,4 +19,6 @@ public interface MercadoPagoOrdersClient {
     CreatedOrder create(CreateOrder command);
 
     OrderSnapshot get(String orderId);
+
+    boolean isConfigured();
 }

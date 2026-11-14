@@ -62,6 +62,7 @@ import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.DepositType;
 import com.gestionesteticaintegral.domain.Notification;
 import com.gestionesteticaintegral.domain.PaymentChoice;
+import com.gestionesteticaintegral.domain.PaymentConditions;
 import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.PaymentMode;
 import com.gestionesteticaintegral.domain.PaymentProof;
@@ -136,6 +137,7 @@ class BookingRequestServiceIntegrationTest {
     @BeforeEach void configureBankTransfer() {
         transferSettings.update(new BankTransferSettingsDetails(true,
                 "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
+        when(mercadoPagoClient.isConfigured()).thenReturn(true);
     }
 
     @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
@@ -635,8 +637,11 @@ class BookingRequestServiceIntegrationTest {
 
         transactions.executeWithoutResult(status -> {
             var treatment = entities.find(TreatmentService.class, online.treatmentId());
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, new BigDecimal("300.00"),
+                    true, false, true, treatment.getCurrentPrice()));
             treatment.updateDetails(treatment.getName(), 60,
-                    new BigDecimal("1500.00"), new BigDecimal("300.00"));
+                    new BigDecimal("1500.00"), treatment.getCurrentDeposit());
             entities.flush();
         });
         var stored = bookings.findById(result.bookingId()).orElseThrow();
@@ -950,7 +955,7 @@ class BookingRequestServiceIntegrationTest {
         var created = requests.request(command);
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("1000");
         paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
-                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, policy.version()));
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, false, policy.version()));
         assertThat(requests.request(command).bookingId()).isEqualTo(created.bookingId());
         transactions.executeWithoutResult(status -> {
             var booking = entities.find(Booking.class, created.bookingId());
@@ -971,7 +976,7 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 7, 3, 10, 0));
         var policy = paymentConditions.get(fixture.treatmentId());
         var updated = paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
-                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, false, policy.version()));
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, false, false, policy.version()));
         var created = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(), fixture.startsAt(),
                 PaymentMethod.NO_UPFRONT, UUID.randomUUID(), PaymentChoice.DEPOSIT, updated.version()));
         assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
@@ -990,14 +995,19 @@ class BookingRequestServiceIntegrationTest {
         assertThat(policy.cashEnabled()).isFalse();
         assertThatThrownBy(() -> paymentConditions.update(fixture.treatmentId(),
                 new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(PaymentMode.DEPOSIT,
-                        DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, policy.version())))
+                        DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, false, policy.version())))
                 .isInstanceOf(BusinessRuleException.class);
     }
 
     @Test void freeServiceWaitsForAdminAndAnExpiredRequestReleasesItsSlot() {
         var fixture = fixture(LocalDateTime.of(2035, 7, 5, 10, 0));
-        transactions.executeWithoutResult(status -> entities.find(TreatmentService.class, fixture.treatmentId())
-                .updateDetails("Servicio gratuito", 60, BigDecimal.ZERO, BigDecimal.ZERO));
+        transactions.executeWithoutResult(status -> {
+            var treatment = entities.find(TreatmentService.class, fixture.treatmentId());
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO,
+                    true, false, false, treatment.getCurrentPrice()));
+            treatment.updateDetails("Servicio gratuito", 60, BigDecimal.ZERO, BigDecimal.ZERO);
+        });
         var created = requests.request(command(fixture, PaymentMethod.NO_UPFRONT, UUID.randomUUID()));
         assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
@@ -1015,18 +1025,39 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 7, 4, 10, 0));
         var policy = paymentConditions.get(fixture.treatmentId());
         paymentConditions.update(fixture.treatmentId(), new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(
-                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, policy.version()));
+                PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO, false, true, false, policy.version()));
         assertThatThrownBy(() -> requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
                 fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID(), PaymentChoice.FULL, policy.version())))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID())))
                 .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("no está habilitado");
+    }
+
+    @Test void mercadoPagoRequiresConfiguredIntegrationAndPositivePrice() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 5, 10, 0));
+        when(mercadoPagoClient.isConfigured()).thenReturn(false);
+        assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("no está configurado");
+
+        var free = fixture(LocalDateTime.of(2035, 7, 6, 10, 0), BigDecimal.ZERO, BigDecimal.ZERO);
+        when(mercadoPagoClient.isConfigured()).thenReturn(true);
+        assertThatThrownBy(() -> requests.request(command(free, PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("precio positivo");
     }
 
     private void allowCashWithoutDeposit(Fixture fixture) {
         transactions.executeWithoutResult(status -> {
             var treatment = entities.find(TreatmentService.class, fixture.treatmentId());
-            treatment.updateDetails(treatment.getName(), treatment.getDurationMinutes(), treatment.getCurrentPrice(), BigDecimal.ZERO);
+            var current = treatment.getPaymentConditions();
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO,
+                    current.isTransferEnabled(), true, current.isMercadoPagoEnabled(),
+                    treatment.getCurrentPrice()));
         });
     }
 
@@ -1036,6 +1067,10 @@ class BookingRequestServiceIntegrationTest {
     }
 
     private Fixture fixture(LocalDateTime start) {
+        return fixture(start, new BigDecimal("1000.00"), new BigDecimal("200.00"));
+    }
+
+    private Fixture fixture(LocalDateTime start, BigDecimal price, BigDecimal deposit) {
         return transactions.execute(status -> {
             if (agenda.get().version() < 0) {
                 var hours = java.util.stream.IntStream.rangeClosed(1, 7)
@@ -1050,7 +1085,10 @@ class BookingRequestServiceIntegrationTest {
             var professional = new Professional(user, "Profesional de prueba");
             entities.persist(professional);
             var treatment = new TreatmentService("Tratamiento de prueba", 60,
-                    new BigDecimal("1000.00"), new BigDecimal("200.00"));
+                    price, deposit);
+            if (price.signum() > 0) treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit,
+                    true, false, true, price));
             treatment.publish();
             entities.persist(treatment);
             var offering = new ProfessionalService(professional, treatment, AvailabilityMode.GENERAL);

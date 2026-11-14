@@ -35,7 +35,7 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
 
     @Override
     public CreatedOrder create(CreateOrder command) {
-        if (accessToken == null || accessToken.isBlank()) {
+        if (!isConfigured()) {
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
                     "Mercado Pago no está configurado para recibir pagos");
         }
@@ -84,10 +84,11 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
 
     @Override
     public OrderSnapshot get(String orderId) {
-        if (accessToken == null || accessToken.isBlank()) {
+        if (!isConfigured()) {
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
                     "Mercado Pago no está configurado para consultar pagos");
         }
+
         if (orderId == null || !orderId.matches("[A-Za-z0-9_-]{1,150}"))
             throw new IllegalArgumentException("Invalid Mercado Pago order ID");
         try {
@@ -104,6 +105,11 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
         } catch (RestClientException | IllegalArgumentException exception) {
             throw new MercadoPagoCommunicationException("No fue posible verificar la orden en Mercado Pago", exception);
         }
+    }
+
+    @Override
+    public boolean isConfigured() {
+        return accessToken != null && !accessToken.isBlank();
     }
 
     private static String text(Map<String, Object> response, String key) {

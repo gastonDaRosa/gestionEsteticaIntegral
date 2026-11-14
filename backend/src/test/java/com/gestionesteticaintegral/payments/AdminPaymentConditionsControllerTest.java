@@ -28,7 +28,7 @@ class AdminPaymentConditionsControllerTest {
     private static final String URL = "/api/v1/admin/services/" + SERVICE + "/payment-conditions";
     private static final String DATA = """
             {"paymentMode":"DEPOSIT","depositType":"FIXED_AMOUNT","depositValue":0,
-             "transferEnabled":false,"cashEnabled":false,"version":0}
+             "transferEnabled":false,"cashEnabled":false,"mercadoPagoEnabled":false,"version":0}
             """;
     @Autowired MockMvc mvc;
     @MockitoBean PaymentConditionsService conditions;

@@ -808,6 +808,77 @@ class BookingRequestServiceIntegrationTest {
         assertThat(activeBooking.getHeldUntil()).isNotNull();
     }
 
+    @Test
+    void expireDueHoldsNeverTouchesConfirmedBookings() {
+        // A: retención vencida
+        var fixture = fixture(LocalDateTime.of(2035, 7, 20, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+
+        expireHold(created.bookingId());
+        holdExpiration.expireDueHolds();
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    void expiredCashHoldCannotBeApproved() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 21, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId()))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("CASH_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+    }
+
+    @Test
+    void expiredTransferHoldRejectsNewProof() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 22, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void expiredTransferHoldCannotBeApproved(@TempDir java.nio.file.Path directory) {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 23, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        var receipt = transferProofs.upload(owner, created.bookingId(), png);
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> transferReviews.approve(receipt.proofId()))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(transferReviews.pending()).extracting(TransferReviewPending::proofId)
+                .contains(receipt.proofId());
+    }
+
     @Test void fullPaymentAndPolicySnapshotSurviveLaterChangesAndRetries(@TempDir java.nio.file.Path directory) {
         var fixture = fixture(LocalDateTime.of(2035, 7, 2, 10, 0));
         var policy = paymentConditions.get(fixture.treatmentId());
@@ -870,7 +941,8 @@ class BookingRequestServiceIntegrationTest {
         transactions.executeWithoutResult(status -> entities.createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
                 .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1)).setParameter("id", created.bookingId()).executeUpdate());
         assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(created.bookingId()))
-                .isInstanceOf(BusinessRuleException.class);
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("APPROVAL_HOLD_EXPIRED"));
         holdExpiration.expireDueHolds();
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isTrue();

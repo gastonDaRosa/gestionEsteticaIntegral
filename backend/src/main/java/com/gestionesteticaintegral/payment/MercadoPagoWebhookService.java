@@ -2,25 +2,27 @@ package com.gestionesteticaintegral.payment;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import java.util.Objects;
+import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.beans.factory.annotation.Value;
 
+import com.gestionesteticaintegral.bookings.service.AgendaService;
+import com.gestionesteticaintegral.bookings.service.BookingConfirmationService;
 import com.gestionesteticaintegral.domain.BookingStatus;
-import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.ConfirmationSource;
 import com.gestionesteticaintegral.domain.LatePaymentIncident;
 import com.gestionesteticaintegral.domain.Notification;
+import com.gestionesteticaintegral.domain.PaymentStatus;
 import com.gestionesteticaintegral.domain.Role;
-import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
 import com.gestionesteticaintegral.repository.NotificationRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
-import org.springframework.data.domain.Pageable;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +41,7 @@ public class MercadoPagoWebhookService {
     private final UserRepository users;
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
+    private final BookingConfirmationService confirmations;
 
     @Value("${app.integrations.mercado-pago.application-id:}")
     private String expectedApplicationId;
@@ -86,8 +89,10 @@ public class MercadoPagoWebhookService {
             var now = LocalDateTime.now(agendaClock);
             if (booking.getStatus() == BookingStatus.PENDING_PAYMENT
                     && booking.getHeldUntil() != null && now.isBefore(booking.getHeldUntil())) {
+
+                // CU45 -> CU46: pago acreditado con retención vigente (actor null = sistema)
+                confirmations.confirm(booking.getId(), ConfirmationSource.APPROVED_ONLINE_PAYMENT, null);
                 payment.approve(now, orderId);
-                booking.confirm();
                 return Outcome.APPLIED;
             }
             if (booking.getStatus() == BookingStatus.PENDING_PAYMENT

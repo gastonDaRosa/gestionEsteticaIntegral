@@ -538,7 +538,7 @@ class BookingRequestServiceIntegrationTest {
                 .extracting(StaffBookingPending::proofId).contains(receipt.proofId());
         assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
                 .isInstanceOf(BusinessRuleException.class);
-        transferReviews.approve(receipt.proofId());
+        transferReviews.approve(UUID.randomUUID(), receipt.proofId());
         assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
                 .isEqualTo(BookingStatus.CONFIRMED);
     }
@@ -937,9 +937,9 @@ class BookingRequestServiceIntegrationTest {
 
         expireHold(created.bookingId());
 
-        assertThatThrownBy(() -> transferReviews.approve(receipt.proofId()))
+        assertThatThrownBy(() -> transferReviews.approve(UUID.randomUUID(), receipt.proofId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
 
         var booking = bookings.findById(created.bookingId()).orElseThrow();
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);

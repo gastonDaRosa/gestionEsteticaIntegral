@@ -1,7 +1,5 @@
 package com.gestionesteticaintegral.payments.service;
 
-import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,10 +11,14 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gestionesteticaintegral.bookings.service.BookingConfirmationService;
 import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.ConfirmationSource;
 import com.gestionesteticaintegral.domain.PaymentProof;
 import com.gestionesteticaintegral.domain.PaymentProofStatus;
+import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.repository.PaymentProofRepository;
+import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
@@ -27,6 +29,8 @@ import lombok.RequiredArgsConstructor;
 public class TransferReviewService {
     private final PaymentProofRepository proofs;
     private final Clock agendaClock;
+    private final BookingConfirmationService confirmations;
+    private final UserRepository users;
 
     @Transactional(readOnly = true)
     public List<TransferReviewPending> pending() {
@@ -45,19 +49,19 @@ public class TransferReviewService {
     }
 
     @Transactional
-    public void approve(UUID proofId) {
+    public void approve(UUID userId, UUID proofId) {
         var proof = lock(proofId);
         var booking = proof.getPayment().getBooking();
         if (proof.getReviewStatus() != PaymentProofStatus.PENDING
                 || booking.getStatus() != BookingStatus.PENDING_TRANSFER_VALIDATION)
-            throw new BusinessRuleException("TRANSFER_NOT_PENDING", "La transferencia ya no estÃ¡ pendiente");
+            throw new BusinessRuleException("TRANSFER_NOT_PENDING", "La transferencia ya no está pendiente");
+
+        var actor = users.findById(userId).orElse(null);
+        confirmations.confirm(booking.getId(), ConfirmationSource.VALIDATED_TRANSFER, actor);
+
         var now = LocalDateTime.now(agendaClock);
-        if (booking.getHeldUntil() == null || !now.isBefore(booking.getHeldUntil()))
-            throw new BusinessRuleException("TRANSFER_HOLD_EXPIRED",
-                    "El plazo de reserva venciÃ³. RevisÃ¡ manualmente la disponibilidad antes de resolver el pago");
         proof.getPayment().approve(now, null);
         proof.accept(now);
-        booking.confirm();
     }
 
     @Transactional
@@ -66,9 +70,9 @@ public class TransferReviewService {
         var booking = proof.getPayment().getBooking();
         if (proof.getReviewStatus() != PaymentProofStatus.PENDING
                 || booking.getStatus() != BookingStatus.PENDING_TRANSFER_VALIDATION)
-            throw new BusinessRuleException("TRANSFER_NOT_PENDING", "La transferencia ya no estÃ¡ pendiente");
+            throw new BusinessRuleException("TRANSFER_NOT_PENDING", "La transferencia ya no está pendiente");
         if (reason == null || reason.isBlank() || reason.trim().length() > 500)
-            throw new BusinessRuleException("REJECTION_REASON_REQUIRED", "IndicÃ¡ el motivo del rechazo");
+            throw new BusinessRuleException("REJECTION_REASON_REQUIRED", "Indicá el motivo del rechazo");
         var now = LocalDateTime.now(agendaClock);
         proof.getPayment().reject(reason);
         proof.reject(now);

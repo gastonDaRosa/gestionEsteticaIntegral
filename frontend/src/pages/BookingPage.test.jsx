@@ -90,7 +90,10 @@ it('envía la selección y muestra reserva pendiente, no confirmada', async () =
 });
 
 it('crea la reserva pendiente por el precio completo y abre Checkout Pro', async () => {
-  getBookingPreview.mockResolvedValue(preview);
+  getBookingPreview.mockResolvedValue({ ...preview, paymentConditions: {
+    paymentMode: 'DEPOSIT', mercadoPagoEnabled: true, mercadoPagoAvailable: true,
+    transferEnabled: false, transferAvailable: true, cashEnabled: false, version: 3,
+  } });
   requestBooking.mockResolvedValue({ ...result,
     paymentMethod: 'MERCADO_PAGO', status: 'PENDING_PAYMENT' });
   startMercadoPagoCheckout.mockResolvedValue({
@@ -98,16 +101,34 @@ it('crea la reserva pendiente por el precio completo y abre Checkout Pro', async
   });
   renderPage();
   await screen.findByText('Facial');
-  fireEvent.click(screen.getByRole('radio', { name: /Mercado Pago/ }));
+  expect(screen.getByRole('radio', { name: /Mercado Pago/ })).toBeChecked();
   expect(screen.getByText(/pago del precio completo/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Continuar a Mercado Pago' }));
   await waitFor(() => expect(redirectToMercadoPago).toHaveBeenCalledWith(
     'https://www.mercadopago.com.uy/checkout/test'));
   expect(requestBooking).toHaveBeenCalledWith(
     { professionalServiceId: offeringId, startsAt: preview.startsAt },
-    'MERCADO_PAGO', expect.any(String), 'FULL', undefined);
+    'MERCADO_PAGO', expect.any(String), 'FULL', 3);
   expect(startMercadoPagoCheckout).toHaveBeenCalledWith(result.bookingId);
   expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
+});
+
+it('oculta Mercado Pago aunque el precio sea positivo si no está habilitado para el tratamiento', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, paymentConditions: {
+    mercadoPagoEnabled: false, mercadoPagoAvailable: true, transferEnabled: false, transferAvailable: false,
+  } });
+  renderPage();
+  await screen.findByText('Facial');
+  expect(screen.queryByRole('radio', { name: /Mercado Pago/ })).toBeNull();
+});
+
+it('oculta Mercado Pago para precio cero aunque esté habilitado y configurado', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, price: 0, deposit: 0, paymentConditions: {
+    mercadoPagoEnabled: true, mercadoPagoAvailable: true, transferEnabled: false, transferAvailable: false,
+  } });
+  renderPage();
+  await screen.findByText('Facial');
+  expect(screen.queryByRole('radio', { name: /Mercado Pago/ })).toBeNull();
 });
 
 it('permite elegir el total y respeta los medios habilitados', async () => {

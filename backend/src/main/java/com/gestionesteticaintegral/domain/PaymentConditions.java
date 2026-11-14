@@ -20,11 +20,13 @@ public class PaymentConditions {
     private boolean transferEnabled;
     @Column(name = "cash_enabled", nullable = false)
     private boolean cashEnabled;
+    @Column(name = "mercado_pago_enabled", nullable = false)
+    private boolean mercadoPagoEnabled;
 
     protected PaymentConditions() { }
 
     public PaymentConditions(PaymentMode mode, DepositType type, BigDecimal value,
-            boolean transferEnabled, boolean cashEnabled, BigDecimal price) {
+            boolean transferEnabled, boolean cashEnabled, boolean mercadoPagoEnabled, BigDecimal price) {
         this.mode = Objects.requireNonNull(mode, "La modalidad es obligatoria");
         if (mode == PaymentMode.FULL_PAYMENT && (type != null || value != null))
             throw new IllegalArgumentException("El pago total no admite valores de seña");
@@ -41,11 +43,13 @@ public class PaymentConditions {
         this.depositValue = value;
         this.transferEnabled = transferEnabled;
         this.cashEnabled = cashEnabled;
+        this.mercadoPagoEnabled = mercadoPagoEnabled;
         requiredAmount(price);
     }
 
     public static PaymentConditions initial(BigDecimal deposit, BigDecimal price) {
-        return new PaymentConditions(PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit, true, true, price);
+        return new PaymentConditions(PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit,
+                true, true, false, price);
     }
 
     public BigDecimal requiredAmount(BigDecimal price) {
@@ -56,8 +60,10 @@ public class PaymentConditions {
                 : depositValue;
         if (price.signum() < 0 || amount.compareTo(price) > 0)
             throw new IllegalArgumentException("La seña no puede superar el precio");
-        if (amount.signum() > 0 && !transferEnabled && !cashEnabled)
-            throw new IllegalArgumentException("Seleccioná al menos un medio de pago");
+        if (mercadoPagoEnabled && price.signum() <= 0)
+            throw new IllegalArgumentException("Mercado Pago requiere un precio positivo");
+        if (amount.signum() > 0 && !transferEnabled && !mercadoPagoEnabled)
+            throw new IllegalArgumentException("Habilitá transferencia o Mercado Pago para recibir el pago");
         if (mode == PaymentMode.DEPOSIT && depositType == DepositType.PERCENTAGE
                 && price.signum() > 0 && amount.signum() == 0)
             throw new IllegalArgumentException("El porcentaje produce una seña menor a un centésimo");
@@ -69,7 +75,7 @@ public class PaymentConditions {
             case BANK_TRANSFER -> transferEnabled && amount.signum() > 0;
             case CASH -> cashEnabled && amount.signum() > 0;
             case NO_UPFRONT -> amount.signum() == 0;
-            case MERCADO_PAGO -> false;
+            case MERCADO_PAGO -> mercadoPagoEnabled && amount.signum() > 0;
         };
     }
 
@@ -77,6 +83,7 @@ public class PaymentConditions {
         return "mode=" + mode + ";type=" + depositType + ";value=" + depositValue
                 + ";price=" + price + ";minimum=" + requiredAmount(price)
                 + ";transfer=" + transferEnabled + ";cash=" + cashEnabled
+                + ";mercadoPago=" + mercadoPagoEnabled
                 + ";paymentHoldHours=12;approvalHoldHours=24";
     }
     public PaymentMode getMode() { return mode; }
@@ -84,4 +91,5 @@ public class PaymentConditions {
     public BigDecimal getDepositValue() { return depositValue; }
     public boolean isTransferEnabled() { return transferEnabled; }
     public boolean isCashEnabled() { return cashEnabled; }
+    public boolean isMercadoPagoEnabled() { return mercadoPagoEnabled; }
 }

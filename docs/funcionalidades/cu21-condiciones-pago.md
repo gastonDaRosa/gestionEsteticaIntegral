@@ -8,8 +8,8 @@ colores y adaptación móvil del panel existente. Primero se edita, luego se rev
 un resumen y finalmente se confirma; volver a editar o cancelar no guarda datos.
 
 Esta entrega cubre servicios. Las cuponeras quedan fuera del alcance acordado.
-Mercado Pago permanece pendiente de una subtarea de integración: no puede
-habilitarse ni seleccionarse para nuevas solicitudes.
+Mercado Pago puede habilitarse por servicio cuando el backend tiene configurada
+la integración Checkout Pro vía Orders.
 
 Reglas acordadas que precisan la especificación original:
 
@@ -32,8 +32,11 @@ Reglas acordadas que precisan la especificación original:
   aprobar efectivo o solicitudes sin anticipo. Nunca se supera el inicio del turno.
   La revisión de un comprobante presentado conserva el plazo de validación del
   flujo de transferencias existente.
-- Si el importe requerido es positivo debe habilitarse transferencia, mientras
-  Mercado Pago siga pendiente de integración. El efectivo no sustituye ese anticipo.
+- Si el importe requerido es positivo debe habilitarse transferencia o Mercado
+  Pago. El efectivo no sustituye ese anticipo.
+- Mercado Pago solo puede habilitarse con precio positivo y con la integración
+  configurada en el backend. Siempre cobra el precio completo, incluso si el
+  servicio admite una seña.
 - Los porcentajes se calculan sobre el precio vigente y se redondean a dos
   decimales con HALF_UP. Se rechazan porcentajes que, con precio positivo,
   produzcan una seña inferior a un centésimo.
@@ -45,8 +48,10 @@ Reglas acordadas que precisan la especificación original:
 En la interfaz administrativa, la modalidad se muestra como **Seña**, con la
 aclaración de que $0 permite solicitar sin anticipo. Editar servicio no incluye
 el campo de seña: se administra desde Condiciones de pago. El alta conserva ese
-campo para definir el importe inicial. Mercado Pago se muestra deshabilitado
-como **Próximamente**; sigue oculto al cliente.
+campo para definir el importe inicial. El checkbox de Mercado Pago se deshabilita
+si el precio no es positivo o si la integración del backend no está configurada.
+El cliente solo ve Mercado Pago cuando está habilitado para ese servicio y la
+integración está disponible.
 
 Los plazos y la revisión de transferencias se documentan aquí; el diálogo de
 configuración no muestra ese bloque informativo.
@@ -66,6 +71,10 @@ medios habilitados y versión en `services`, además de
 con su importe original, incluido 0; se conserva su disponibilidad anterior de
 transferencia/efectivo, aunque la transferencia solamente se ofrece si hay datos
 bancarios. Una confirmación administrativa revalida la disponibilidad bancaria.
+
+La migración `V7__enable_mercado_pago_per_service.sql` agrega el permiso por
+servicio con valor inicial `false`; las migraciones V1–V6 no se modifican. El
+snapshot de cada revisión registra este permiso junto con los demás términos.
 
 La migración agrega una revisión inicial sin usuario atribuible. Las posteriores
 guardan el identificador del usuario autenticado, fecha/hora, versión y una copia
@@ -95,7 +104,7 @@ Todas las rutas incluyen el prefijo `/api/v1` agregado por `WebConfig`.
 
 | Método | Ruta | Acceso y resultado |
 | --- | --- | --- |
-| GET | `/admin/services/{id}/payment-conditions` | ADMIN; configuración vigente, importe calculado, disponibilidad bancaria y versión |
+| GET | `/admin/services/{id}/payment-conditions` | ADMIN; configuración vigente, importe calculado, disponibilidad bancaria, disponibilidad de Mercado Pago y versión |
 | PUT | `/admin/services/{id}/payment-conditions` | ADMIN; valida y guarda atómicamente |
 | GET | `/admin/services/{id}/payment-conditions/history` | ADMIN; historial de cambios |
 | GET | `/bookings/preview` | Resumen público de un turno; incluye condiciones comerciales y medios disponibles |
@@ -111,12 +120,16 @@ Ejemplo de actualización:
   "depositValue": "25.00",
   "transferEnabled": true,
   "cashEnabled": false,
+  "mercadoPagoEnabled": false,
   "version": 3
 }
 ```
 
 Para pago total usar `paymentMode: "FULL_PAYMENT"`, `depositType: null` y
 `depositValue: null`. Para seña 0 usar `DEPOSIT`, `FIXED_AMOUNT` y `"0.00"`.
+La respuesta agrega `mercadoPagoEnabled` (permiso del tratamiento) y
+`mercadoPagoAvailable` (solo indica si la integración está configurada en el
+backend; nunca incluye credenciales).
 
 El POST de reservas agrega `paymentChoice` (`DEPOSIT` o `FULL`) y
 `conditionsVersion` obtenido del resumen. `paymentMethod: "NO_UPFRONT"` solamente
@@ -129,23 +142,31 @@ Errores: 400 para DTO inválido, 401 sin sesión, 403 sin permisos, 404 si no ex
 inconsistentes, servicio inactivo o medio no disponible. Los errores técnicos
 devuelven el mensaje genérico existente y se registran en los logs.
 
-## Validación y recorrido manual
+## Validación y recorrido manual de Mercado Pago
 
-1. Iniciar PostgreSQL y backend siguiendo el README; Flyway aplica V3 sin borrar
-   datos. No editar V1 ni V2 ni ejecutar un reinicio de la base.
-2. Ingresar como ADMIN, abrir Servicios y configurar una seña fija, un porcentaje
-   y pago total. Revisar, volver a editar, cancelar y guardar.
-3. Comprobar que la transferencia no pueda habilitarse sin banco y que no se
-   pueda guardar una condición positiva sin medios admitidos.
-4. Abrir dos formularios del mismo servicio y guardar ambos: el segundo debe
-   pedir recargar, sin sobrescribir el primero.
-5. Reservar pagando seña y luego total. Verificar el importe en detalle y en el
-   comprobante. Cambiar las condiciones y comprobar que la reserva previa
-   mantiene los importes y continúa admitiendo su comprobante.
-6. Configurar seña 0 y reservar sin pagar; repetir con precio 0. Deben aparecer en
-   Pendientes como **Sin anticipo** y confirmarse únicamente al aprobar ADMIN.
-7. Verificar que el colaborador no pueda configurar las condiciones ni aprobar
-   solicitudes sin anticipo y que la retención vencida libere el horario.
+1. Iniciar sesión como Admin.
+2. Ir a `/admin/servicios`.
+3. Abrir **Condiciones de pago** de un tratamiento con precio positivo.
+4. Activar Mercado Pago y guardar.
+5. Recargar y comprobar que continúa activo.
+6. Iniciar sesión como Cliente.
+7. Seleccionar ese tratamiento, profesional, fecha y horario.
+8. Ver Mercado Pago como medio disponible.
+9. Seleccionarlo y comprobar que aparece **Continuar a Mercado Pago**.
+10. Confirmar que el backend crea la reserva pendiente y devuelve el checkout.
+11. Deshabilitarlo desde Admin y comprobar que deja de mostrarse al cliente.
+
+Si la integración no está configurada, el checkbox debe permanecer deshabilitado
+y el backend debe rechazar tanto el intento de habilitarlo como una reserva
+manipulada. También verificar el precio cero, el pago completo mediante Mercado
+Pago aunque el servicio use modalidad de seña, y que transferencia y efectivo
+conserven su comportamiento.
+
+Para el resto de condiciones de pago: iniciar PostgreSQL y backend según el
+README; comprobar que transferencia requiere datos bancarios, que un importe
+positivo requiere transferencia o Mercado Pago, que los conflictos de versión
+obligan a recargar, y que se mantienen las reservas sin anticipo, aprobaciones y
+retenciones vigentes.
 
 Pruebas automatizadas: `PaymentConditionsTest`,
 `AdminPaymentConditionsControllerTest`, `PaymentConditionsIntegrationTest` y
@@ -165,8 +186,9 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-La integración real de Mercado Pago debe implementarse en una subtarea posterior
-con credenciales, confirmación válida del proveedor y pruebas de sus callbacks.
+No guardar credenciales en el código ni enviarlas al frontend. Configurar los
+secretos únicamente en el backend mediante las variables de entorno documentadas
+en la guía de integración Mercado Pago.
 
 ## Evidencia de validación — 13/11/2026
 

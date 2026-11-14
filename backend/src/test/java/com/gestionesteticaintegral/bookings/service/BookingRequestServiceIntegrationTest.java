@@ -892,6 +892,27 @@ class BookingRequestServiceIntegrationTest {
     }
 
     @Test
+    void cashApprovalIsAuditedOnceEvenIfRepeated() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 26, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+
+        // CU46 paso 6: la confirmación queda registrada una sola vez (A3, RN6)
+        assertThat(auditLogs.findByEntityId(created.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:CONFIRM");
+            assertThat(log.getPreviousState()).isEqualTo("PENDING_CASH_APPROVAL");
+            assertThat(log.getNewState()).isEqualTo("CONFIRMED:APPROVED_CASH");
+            assertThat(log.getActorUser()).isNull();
+        });
+    }
+
+    @Test
     void expiredCashHoldCannotBeApproved() {
         var fixture = fixture(LocalDateTime.of(2035, 7, 21, 10, 0));
         allowCashWithoutDeposit(fixture);

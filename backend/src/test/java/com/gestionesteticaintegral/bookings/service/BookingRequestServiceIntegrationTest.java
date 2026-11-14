@@ -605,8 +605,11 @@ class BookingRequestServiceIntegrationTest {
 
         transactions.executeWithoutResult(status -> {
             var treatment = entities.find(TreatmentService.class, online.treatmentId());
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, new BigDecimal("300.00"),
+                    true, false, true, treatment.getCurrentPrice()));
             treatment.updateDetails(treatment.getName(), 60,
-                    new BigDecimal("1500.00"), new BigDecimal("300.00"));
+                    new BigDecimal("1500.00"), treatment.getCurrentDeposit());
             entities.flush();
         });
         var stored = bookings.findById(result.bookingId()).orElseThrow();
@@ -863,8 +866,13 @@ class BookingRequestServiceIntegrationTest {
 
     @Test void freeServiceWaitsForAdminAndAnExpiredRequestReleasesItsSlot() {
         var fixture = fixture(LocalDateTime.of(2035, 7, 5, 10, 0));
-        transactions.executeWithoutResult(status -> entities.find(TreatmentService.class, fixture.treatmentId())
-                .updateDetails("Servicio gratuito", 60, BigDecimal.ZERO, BigDecimal.ZERO));
+        transactions.executeWithoutResult(status -> {
+            var treatment = entities.find(TreatmentService.class, fixture.treatmentId());
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO,
+                    true, false, false, treatment.getCurrentPrice()));
+            treatment.updateDetails("Servicio gratuito", 60, BigDecimal.ZERO, BigDecimal.ZERO);
+        });
         var created = requests.request(command(fixture, PaymentMethod.NO_UPFRONT, UUID.randomUUID()));
         assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
@@ -909,7 +917,11 @@ class BookingRequestServiceIntegrationTest {
     private void allowCashWithoutDeposit(Fixture fixture) {
         transactions.executeWithoutResult(status -> {
             var treatment = entities.find(TreatmentService.class, fixture.treatmentId());
-            treatment.updateDetails(treatment.getName(), treatment.getDurationMinutes(), treatment.getCurrentPrice(), BigDecimal.ZERO);
+            var current = treatment.getPaymentConditions();
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, BigDecimal.ZERO,
+                    current.isTransferEnabled(), true, current.isMercadoPagoEnabled(),
+                    treatment.getCurrentPrice()));
         });
     }
 

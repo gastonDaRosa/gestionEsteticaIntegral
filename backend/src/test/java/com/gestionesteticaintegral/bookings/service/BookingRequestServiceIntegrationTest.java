@@ -901,7 +901,7 @@ class BookingRequestServiceIntegrationTest {
 
         assertThatThrownBy(() -> staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("CASH_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
 
         var booking = bookings.findById(created.bookingId()).orElseThrow();
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
@@ -982,7 +982,7 @@ class BookingRequestServiceIntegrationTest {
         assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isFalse();
-        staffBookings.approveWithoutUpfrontPayment(created.bookingId());
+        staffBookings.approveWithoutUpfrontPayment(UUID.randomUUID(), created.bookingId());
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CONFIRMED);
     }
 
@@ -1013,9 +1013,9 @@ class BookingRequestServiceIntegrationTest {
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
         transactions.executeWithoutResult(status -> entities.createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
                 .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1)).setParameter("id", created.bookingId()).executeUpdate());
-        assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(created.bookingId()))
+        assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(UUID.randomUUID(), created.bookingId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("APPROVAL_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
         holdExpiration.expireDueHolds();
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isTrue();

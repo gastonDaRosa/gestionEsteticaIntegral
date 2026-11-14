@@ -1,9 +1,5 @@
 package com.gestionesteticaintegral.bookings.controller;
 
-import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
-
-import com.gestionesteticaintegral.bookings.service.StaffBookingService;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -18,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
+import com.gestionesteticaintegral.bookings.service.StaffBookingService;
 import com.gestionesteticaintegral.domain.Role;
 
 import lombok.RequiredArgsConstructor;
@@ -50,8 +48,8 @@ public class StaffBookingController {
 
     @PostMapping("/{bookingId}/approve-without-upfront")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> approveWithoutUpfront(@PathVariable UUID bookingId) {
-        bookings.approveWithoutUpfrontPayment(bookingId);
+    public ResponseEntity<Void> approveWithoutUpfront(@AuthenticationPrincipal UUID userId, @PathVariable UUID bookingId) {
+        bookings.approveWithoutUpfrontPayment(userId, bookingId);
         return ResponseEntity.noContent().build();
     }
 

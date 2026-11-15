@@ -6,7 +6,7 @@
   "files.eol": "\n",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
-  "editor.formatOnSave": true,
+  "editor.formatOnSave": false,
   "editor.rulers": [100, 120],
   "editor.bracketPairColorization.enabled": true,
   "editor.guides.bracketPairs": "active",
@@ -39,10 +39,7 @@
   "eslint.workingDirectories": [
     { "directory": "./frontend", "changeProcessCWD": true }
   ],
-  "eslint.validate": [
-    "javascript",
-    "javascriptreact"
-  ],
+  "eslint.validate": ["javascript", "javascriptreact"],
   "[javascript]": {
     "editor.tabSize": 2,
     "editor.insertSpaces": true,

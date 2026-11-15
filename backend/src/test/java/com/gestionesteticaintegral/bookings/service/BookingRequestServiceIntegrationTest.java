@@ -1,66 +1,97 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
-import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
-import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
-import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
-
-import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
-import com.gestionesteticaintegral.payments.service.TransferProofService;
-import com.gestionesteticaintegral.payments.service.TransferReviewService;
-
-import com.gestionesteticaintegral.TestcontainersConfiguration;
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.BookingRepository;
-import com.gestionesteticaintegral.repository.PaymentRepository;
-import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
-import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
-import com.gestionesteticaintegral.repository.NotificationRepository;
-import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
-import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
-import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
-import com.gestionesteticaintegral.payment.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.Booking;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.Client;
+import com.gestionesteticaintegral.domain.DepositType;
+import com.gestionesteticaintegral.domain.Notification;
+import com.gestionesteticaintegral.domain.PaymentChoice;
+import com.gestionesteticaintegral.domain.PaymentConditions;
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentMode;
+import com.gestionesteticaintegral.domain.PaymentProof;
+import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.Professional;
+import com.gestionesteticaintegral.domain.ProfessionalAvailability;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.RegistrationSource;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
+import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
+import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payment.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
+import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
+import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payments.service.TransferProofService;
+import com.gestionesteticaintegral.payments.service.TransferReviewService;
+import com.gestionesteticaintegral.repository.AuditLogRepository;
+import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
+import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.repository.NotificationRepository;
+import com.gestionesteticaintegral.repository.PaymentRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import jakarta.persistence.EntityManager;
@@ -75,6 +106,7 @@ import jakarta.persistence.EntityManager;
 @Import(TestcontainersConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
+    @Autowired AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
     @Autowired BookingHoldExpirationService holdExpiration;
     @Autowired MockMvc mvc;
@@ -799,6 +831,7 @@ class BookingRequestServiceIntegrationTest {
         var active = requests.request(command(activeFixture, PaymentMethod.CASH, UUID.randomUUID()));
 
         holdExpiration.expireDueHolds();
+        holdExpiration.expireDueHolds();
 
         var expiredBooking = bookings.findById(overdue.bookingId()).orElseThrow();
         assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
@@ -810,6 +843,108 @@ class BookingRequestServiceIntegrationTest {
         var activeBooking = bookings.findById(active.bookingId()).orElseThrow();
         assertThat(activeBooking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
         assertThat(activeBooking.getHeldUntil()).isNotNull();
+
+        // CU44 paso 5: la liberación queda registrada en audit_logs
+        assertThat(auditLogs.findByEntityId(overdue.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:EXPIRE");
+            assertThat(log.getPreviousState()).isEqualTo("PENDING_CASH_APPROVAL");
+            assertThat(log.getNewState()).isEqualTo("EXPIRED");
+            assertThat(log.getActorUser()).isNull();
+        });
+        assertThat(auditLogs.findByEntityId(active.bookingId())).isEmpty();
+    }
+
+    @Test
+    void oneFailingBookingDoesNotBlockTheOtherExpirations() {
+        var badFixture = fixture(LocalDateTime.of(2035, 7, 24, 10, 0));
+        allowCashWithoutDeposit(badFixture);
+        var bad = requests.request(command(badFixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var goodFixture = fixture(LocalDateTime.of(2035, 7, 25, 10, 0));
+        allowCashWithoutDeposit(goodFixture);
+        var good = requests.request(command(goodFixture, PaymentMethod.CASH, UUID.randomUUID()));
+        expireHold(bad.bookingId());
+        expireHold(good.bookingId());
+        doThrow(new IllegalStateException("simulated failure")).when(bookings).lockById(bad.bookingId());
+
+        holdExpiration.expireDueHolds();
+
+        assertThat(bookings.findById(bad.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+        assertThat(auditLogs.findByEntityId(bad.bookingId())).isEmpty();
+        assertThat(bookings.findById(good.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.EXPIRED);
+        assertThat(auditLogs.findByEntityId(good.bookingId())).hasSize(1);
+    }
+
+    @Test
+    void expireDueHoldsNeverTouchesConfirmedBookings() {
+        // A: retención vencida
+        var fixture = fixture(LocalDateTime.of(2035, 7, 20, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+
+        expireHold(created.bookingId());
+        holdExpiration.expireDueHolds();
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    void expiredCashHoldCannotBeApproved() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 21, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId()))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("CASH_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+    }
+
+    @Test
+    void expiredTransferHoldRejectsNewProof() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 22, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void expiredTransferHoldCannotBeApproved(@TempDir java.nio.file.Path directory) {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 23, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var png = new MockMultipartFile("file", "receipt.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        var receipt = transferProofs.upload(owner, created.bookingId(), png);
+
+        expireHold(created.bookingId());
+
+        assertThatThrownBy(() -> transferReviews.approve(receipt.proofId()))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+
+        var booking = bookings.findById(created.bookingId()).orElseThrow();
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(transferReviews.pending()).extracting(TransferReviewPending::proofId)
+                .contains(receipt.proofId());
     }
 
     @Test void fullPaymentAndPolicySnapshotSurviveLaterChangesAndRetries(@TempDir java.nio.file.Path directory) {
@@ -879,7 +1014,8 @@ class BookingRequestServiceIntegrationTest {
         transactions.executeWithoutResult(status -> entities.createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
                 .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1)).setParameter("id", created.bookingId()).executeUpdate());
         assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(created.bookingId()))
-                .isInstanceOf(BusinessRuleException.class);
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("APPROVAL_HOLD_EXPIRED"));
         holdExpiration.expireDueHolds();
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isTrue();

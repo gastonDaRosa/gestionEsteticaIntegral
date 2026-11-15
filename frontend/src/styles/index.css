@@ -519,3 +519,6 @@ h2 {
 }
 .pwa-update span { flex: 1 1 12rem; font-weight: 700; }
 @media (max-width: 999px) { .pwa-update { bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+
+/* Referencias cortas (número de reserva): mismo formato en el sitio y en el panel. */
+.mono { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }

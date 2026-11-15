@@ -7,6 +7,7 @@ import {
   downloadTransferProof,
   getStaffBookings,
 } from '../api/bookingsApi.js';
+import { bookingReference } from '../booking/bookingState.js';
 import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
 import { statusTone } from '../admin/bookingUtils.js';
@@ -107,7 +108,7 @@ export default function StaffPendingBookings({
     {visible?.map((item) => <article className="booking-list-item" key={item.bookingId}>
       <div>
         <h3>{item.clientName} · {item.serviceName}</h3>
-        <p>{item.professionalName} · {formatDateTime(item.startsAt)}</p>
+        <p>{item.professionalName} · {formatDateTime(item.startsAt)} · Reserva <span className="mono">{bookingReference(item.bookingId)}</span></p>
         <StatusBadge tone={statusTone(item.status)}>{bookingStatusInfo(item)[0]}</StatusBadge>
         {item.heldUntil && <p>Plazo: {formatDateTime(item.heldUntil, 'short')}</p>}
       </div>

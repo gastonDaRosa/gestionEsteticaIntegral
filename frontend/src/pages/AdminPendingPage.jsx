@@ -19,6 +19,7 @@ import {
   isUrgent,
   needsAction,
 } from '../admin/bookingUtils.js';
+import { bookingReference } from '../booking/bookingState.js';
 import ApproveBookingDialog from '../components/admin/ApproveBookingDialog.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -227,7 +228,9 @@ export default function AdminPendingPage() {
                 </div>
                 <p className="pending-card__meta">
                   <strong>{isTransfer(item) ? 'Transferencia · comprobante recibido' : item.paymentMethod === 'NO_UPFRONT' ? 'Sin anticipo · requiere aprobación' : 'Efectivo en el local'}</strong>
-                  {isAdmin && <span className="admin-muted">Con {item.professionalName}</span>}
+                  <span className="admin-muted">
+                    {isAdmin && `Con ${item.professionalName} · `}Reserva <span className="mono">{bookingReference(item.bookingId)}</span>
+                  </span>
                 </p>
                 <div className="admin-actions admin-actions--fill">
                   {isTransfer(item) && <>

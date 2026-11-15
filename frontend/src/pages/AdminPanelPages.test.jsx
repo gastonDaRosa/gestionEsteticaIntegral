@@ -57,6 +57,14 @@ it('Pendientes ordena por plazo y aprueba con confirmación en un modal', async 
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('Pendientes muestra la misma referencia corta que ve la clienta', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValueOnce([{ ...cash, bookingId: '0190ccb4-7a2e-4f00-8000-000000000001' }]);
+  renderInPanel(<AdminPendingPage />);
+  const card = await screen.findByRole('article', { name: 'Turno de Ana Pérez' });
+  expect(card).toHaveTextContent('Reserva 0190CCB4');
+});
+
 it('Pendientes distingue y aprueba reservas sin anticipo', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   const item = { ...cash, bookingId: 'free-1', paymentMethod: 'NO_UPFRONT', status: 'PENDING_ADMIN_APPROVAL' };

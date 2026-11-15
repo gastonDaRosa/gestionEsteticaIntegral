@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { listProfessionals } from '../api/professionalsApi.js';
 import { getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js';
+import { bookingReference } from '../booking/bookingState.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
@@ -51,6 +52,7 @@ function BookingDetail({ item, isAdmin, onClose }) {
         <div><dt>Horario</dt><dd>{formatRange(item)}</dd></div>
         <div><dt>Profesional</dt><dd>{item.professionalName}</dd></div>
         <div><dt>Pago</dt><dd>{paymentLabel(item.paymentMethod)}</dd></div>
+        <div><dt>Reserva</dt><dd className="mono">{bookingReference(item.bookingId)}</dd></div>
         {deadline && <div><dt>Plazo</dt><dd>{deadline}</dd></div>}
       </dl>
     </Dialog>
@@ -182,7 +184,7 @@ export default function AdminBookingsPage() {
       {incidents.map((incident) => <p key={incident.id}>
         {incident.clientName} · {incident.serviceName} · ${Number(incident.amount).toLocaleString('es-UY')}
         {incident.clientPhone && <> · Contacto: {incident.clientPhone}</>}
-        {' · '}{incident.reason} (reserva {incident.bookingId})
+        {' · '}{incident.reason} (reserva <span className="mono">{bookingReference(incident.bookingId)}</span>)
       </p>)}
     </section>}
     {error && <p role="alert" className="admin-alert">{error}</p>}

@@ -17,14 +17,15 @@ Desde 960 px, las tres pantallas de reserva pasan a dos columnas (clase `split-l
 
 | Módulo | Responsabilidad |
 | --- | --- |
-| `booking/paymentOptions.js` | Arma las opciones de pago válidas a partir de las condiciones del tratamiento. Mismas reglas que valida el backend. |
-| `booking/availability.js` | "Cualquiera", filtro por profesional y agrupación por franja. |
-| `booking/bookingState.js` | Familia de color del estado, pasos, próximos/anteriores y código corto de reserva. |
-| `hooks/useDaysAvailability.js` | Disponibilidad de varios días. Hoy hace un pedido por día; si se agrega un endpoint por rango, solo cambia este hook. |
-| `catalog/serviceDisplay.js` | Resumen del servicio, búsqueda y color de la miniatura. |
-| `components/navigation/siteLinks.js` | Enlaces visibles. Las secciones sin contenido (packs, cuponeras, FAQ, orientación, nosotros) siguen como rutas pero no se muestran hasta que estén listas. |
+| `features/booking/paymentOptions.js` | Arma las opciones de pago válidas a partir de las condiciones del tratamiento. Mismas reglas que valida el backend. |
+| `features/booking/availability.js` | "Cualquiera", filtro por profesional y agrupación por franja. |
+| `features/booking/bookingStatus.js` | Única tabla de estados: texto, color en el sitio y color en el panel. |
+| `features/booking/bookingState.js` | Pasos, próximos/anteriores y código corto de reserva. |
+| `features/booking/hooks/useDaysAvailability.js` | Disponibilidad de varios días. Hoy hace un pedido por día; si se agrega un endpoint por rango, solo cambia este hook. |
+| `features/catalog/serviceDisplay.js` | Resumen del servicio, búsqueda y color de la miniatura. |
+| `features/site/navigation/siteLinks.js` | Enlaces visibles. Las secciones sin contenido (packs, cuponeras, FAQ, orientación, nosotros) siguen como rutas pero no se muestran hasta que estén listas. |
 
-Las pantallas solo combinan estos módulos con componentes de `components/client/`, así que las reglas se prueban sin renderizar.
+Las pantallas solo combinan estos módulos con los componentes de cada `features/*/components/` y de `components/ui/`, así que las reglas se prueban sin renderizar.
 
 ## Cambio en el backend
 

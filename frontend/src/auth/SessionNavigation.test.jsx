@@ -7,10 +7,10 @@ import { authenticateWithGoogle } from '../api/authApi.js';
 import { authResponse } from '../test/fixtures/auth.js';
 
 vi.mock('../api/authApi.js', () => ({ authenticateWithGoogle: vi.fn() }));
-vi.mock('../hooks/useMyBookings.js', () => ({
+vi.mock('../features/booking/hooks/useMyBookings.js', () => ({
   default: () => ({ bookings: [], error: '', reload: vi.fn() }),
 }));
-vi.mock('../hooks/usePublicServices.js', () => ({
+vi.mock('../features/catalog/hooks/usePublicServices.js', () => ({
   default: () => ({ services: [], error: false, retry: vi.fn() }),
 }));
 vi.mock('@react-oauth/google', () => ({

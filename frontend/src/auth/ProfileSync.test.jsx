@@ -7,10 +7,10 @@ import { getProfile } from '../api/profileApi.js';
 import { ApiError } from '../api/httpClient.js';
 
 vi.mock('../api/profileApi.js', () => ({ getProfile: vi.fn() }));
-vi.mock('../hooks/useMyBookings.js', () => ({
+vi.mock('../features/booking/hooks/useMyBookings.js', () => ({
   default: () => ({ bookings: [], error: '', reload: vi.fn() }),
 }));
-vi.mock('../hooks/usePublicServices.js', () => ({
+vi.mock('../features/catalog/hooks/usePublicServices.js', () => ({
   default: () => ({ services: [], error: false, retry: vi.fn() }),
 }));
 vi.mock('@react-oauth/google', () => ({

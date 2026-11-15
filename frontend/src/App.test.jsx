@@ -5,10 +5,10 @@ import App from './App.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 
 vi.mock('./auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
-vi.mock('./hooks/useMyBookings.js', () => ({
+vi.mock('./features/booking/hooks/useMyBookings.js', () => ({
   default: () => ({ bookings: [], error: '', reload: vi.fn() }),
 }));
-vi.mock('./hooks/usePublicServices.js', () => ({
+vi.mock('./features/catalog/hooks/usePublicServices.js', () => ({
   default: () => ({ services: [], error: false, retry: vi.fn() }),
 }));
 

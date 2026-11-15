@@ -2,9 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext.jsx';
-import AdminLayout from '../layouts/AdminLayout.jsx';
-import AdminLoginPage from '../pages/AdminLoginPage.jsx';
-import AccountPage from '../pages/AccountPage.jsx';
+import AdminLayout from '../features/admin/AdminLayout.jsx';
+import AdminLoginPage from '../features/admin/pages/AdminLoginPage.jsx';
+import AccountPage from '../features/account/pages/AccountPage.jsx';
 
 vi.mock('./AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('@react-oauth/google', () => ({ GoogleLogin: () => <button>Continuar con Google</button> }));

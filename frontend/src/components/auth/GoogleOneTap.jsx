@@ -3,6 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../api/authApi.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
+// Páginas que ya muestran el botón de Google. Google admite una sola configuración activa por
+// página: si el aviso y el botón conviven, el último en inicializarse se queda con el ingreso.
+const PAGES_WITH_GOOGLE_BUTTON = ['/ingresar', '/registrarse'];
+
 /**
  * Aviso de Google en la esquina de la página para quien ya tiene sesión de Google en el navegador.
  * No abre ventanas. Si la cuenta es nueva, lleva a /registrarse para pedir el consentimiento.
@@ -13,7 +17,7 @@ export default function GoogleOneTap() {
   const location = useLocation();
 
   useGoogleOneTapLogin({
-    disabled: isAuthenticated,
+    disabled: isAuthenticated || PAGES_WITH_GOOGLE_BUTTON.includes(location.pathname),
     use_fedcm_for_prompt: true,
     onSuccess: async ({ credential }) => {
       try {

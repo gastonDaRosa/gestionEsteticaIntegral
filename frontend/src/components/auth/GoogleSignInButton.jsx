@@ -24,7 +24,7 @@ export default function GoogleSignInButton({ mode = 'signin', returnTo, allowReg
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [slot, slotWidth] = useElementWidth(320);
-  const buttonWidth = Math.min(Math.max(slotWidth, MIN_WIDTH), MAX_WIDTH);
+  const buttonWidth = slotWidth && Math.min(Math.max(slotWidth, MIN_WIDTH), MAX_WIDTH);
 
   async function send(credential, consentAccepted) {
     setLoading(true);
@@ -83,7 +83,7 @@ export default function GoogleSignInButton({ mode = 'signin', returnTo, allowReg
     <div className="google-signin">
       {/* El botón ocupa el ancho del formulario para alinearse con los demás botones. */}
       <div ref={slot} className="google-signin__slot" aria-busy={loading}>
-        <GoogleLogin
+        {buttonWidth && <GoogleLogin
           onSuccess={({ credential }) => send(credential, false)}
           onError={() => setError('Google no pudo completar el ingreso.')}
           text={mode === 'signup' ? 'signup_with' : 'continue_with'}
@@ -93,7 +93,7 @@ export default function GoogleSignInButton({ mode = 'signin', returnTo, allowReg
           width={String(buttonWidth)}
           // En Chrome (también en Android) muestra la hoja nativa de cuentas en vez de abrir una pestaña.
           use_fedcm_for_button
-        />
+        />}
       </div>
       {loading && <p aria-live="polite">Ingresando…</p>}
       {error && (

@@ -1,6 +1,6 @@
 // Archivo .ics para que la clienta agregue el turno a su calendario (Google, Apple, Outlook).
 // Las horas del turno son de Uruguay; se escriben con TZID para que el calendario las ubique bien.
-import { BUSINESS_TIME_ZONE } from './businessDate.js';
+import { BUSINESS_TIME_ZONE } from './dates.js';
 
 const stamp = (localDateTime) => localDateTime.slice(0, 19).replace(/[-:]/g, '');
 const escapeText = (text) => String(text || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');

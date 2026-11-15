@@ -1,4 +1,4 @@
-import { bookingStatusInfo } from './bookingStatusInfo.js';
+import { bookingStatusInfo } from '../booking/bookingStatus.js';
 
 export default function BookingStatus({ booking }) {
   const [title, description] = bookingStatusInfo(booking);

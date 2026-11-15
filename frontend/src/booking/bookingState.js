@@ -1,31 +1,8 @@
-// Cómo se presenta el estado de una reserva a la clienta: color, pasos y qué falta hacer.
-// Los textos de cada estado siguen en components/bookingStatusInfo.js (compartido con el panel).
+// Cómo se presenta una reserva a la clienta: pasos, qué falta hacer y referencia corta.
+// Los textos y colores de cada estado están en bookingStatus.js (compartido con el panel).
+import { bookingTone, TONES } from './bookingStatus.js';
 
-/** Familias visuales de estado. */
-export const TONES = Object.freeze({
-  ACTION: 'action', // falta algo de la clienta (pagar, subir comprobante)
-  WAITING: 'waiting', // espera a la estética
-  OK: 'ok', // confirmado o realizado
-  CLOSED: 'closed', // vencido, cancelado, rechazado o inasistencia
-});
-
-const CLOSED_STATUSES = new Set([
-  'EXPIRED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS', 'NO_SHOW',
-]);
-const WAITING_STATUSES = new Set([
-  'PENDING_ADMIN_APPROVAL', 'PENDING_TRANSFER_VALIDATION', 'PENDING_CASH_APPROVAL',
-  'PENDING_ATTENDANCE_CONFIRMATION',
-]);
-
-export function bookingTone(booking) {
-  if (booking?.paymentStatus === 'REJECTED' || booking?.paymentStatus === 'APPROVED_BUT_BLOCKED') {
-    return TONES.CLOSED;
-  }
-  if (booking?.status === 'PENDING_PAYMENT') return TONES.ACTION;
-  if (WAITING_STATUSES.has(booking?.status)) return TONES.WAITING;
-  if (CLOSED_STATUSES.has(booking?.status)) return TONES.CLOSED;
-  return TONES.OK;
-}
+export { bookingTone, TONES };
 
 /** La clienta tiene que hacer algo antes de que venza la retención del horario. */
 export function needsClientAction(booking, now = Date.now()) {

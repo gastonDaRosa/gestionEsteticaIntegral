@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { dateParts } from '../../utils/businessDate.js';
+import { dateParts } from '../../utils/dates.js';
 import StatusChip from './StatusChip.jsx';
 
 /** Fila de "Mis turnos": fecha como bloque, servicio, hora y estado. */

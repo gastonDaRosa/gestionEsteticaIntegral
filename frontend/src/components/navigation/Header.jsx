@@ -9,28 +9,12 @@ import { clientLinks, visitorLinks } from './siteLinks.js';
 const publicLinks = visitorLinks.map((link) => [link.to, link.label]);
 // El perfil queda en el menú de la cuenta; en el celular está en la barra inferior.
 const accountLinks = clientLinks.filter((link) => link.to !== '/mi-perfil').map((link) => [link.to, link.label]);
-const adminLinks = [
-  ['/admin', 'Resumen'], ['/admin/servicios', 'Servicios'],
-  ['/admin/profesionales', 'Profesionales'], ['/admin/agenda', 'Disponibilidad'],
-  ['/admin/transferencias', 'Transferencias'], ['/admin/turnos', 'Turnos'],
-  ['/admin/usuarios', 'Usuarios y roles'],
-];
-export default function Header({ area = 'public' }) {
-  const { isAuthenticated, profile, role, permissions = [], endSession } = useAuth();
+// Cabecera del sitio público. El panel tiene su propia barra en layouts/AdminLayout.jsx.
+export default function Header() {
+  const { isAuthenticated, profile, role, endSession } = useAuth();
   const isStaff = role === 'ADMIN' || role === 'COLLABORATOR';
-  const collaboratorLinks = [
-    ['/admin', 'Inicio panel'],
-    ...(permissions.includes('MANAGE_SERVICES') ? [['/admin/servicios', 'Servicios']] : []),
-    ...(permissions.includes('MANAGE_AGENDA') ? [['/admin/agenda', 'Disponibilidad']] : []),
-    ['/admin/turnos', 'Mis turnos'],
-    ['/admin/profesionales', 'Mis horarios'],
-  ];
-  const links = area === 'admin'
-    ? role === 'ADMIN' ? adminLinks : collaboratorLinks
-    : isAuthenticated
-    ? accountLinks
-    : [...publicLinks, ['/ingresar', 'Ingresar']];
-  const hasQuickLink = area === 'admin' || (isAuthenticated && role === 'CUSTOMER');
+  const links = isAuthenticated ? accountLinks : [...publicLinks, ['/ingresar', 'Ingresar']];
+  const hasQuickLink = isAuthenticated && role === 'CUSTOMER';
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const accountMenu = useRef(null);
@@ -47,11 +31,11 @@ export default function Header({ area = 'public' }) {
   }
 
   return (
-    <header className={`site-header${area === 'admin' ? ' site-header--panel' : ''}${role === 'ADMIN' ? ' site-header--admin'
+    <header className={`site-header${role === 'ADMIN' ? ' site-header--admin'
       : role === 'COLLABORATOR' ? ' site-header--collaborator' : ''}`} onKeyDown={handleEscape}>
       <div className="container header-content">
         <Link
-          to={area === 'admin' ? '/admin' : '/'}
+          to="/"
           className="brand"
           onClick={() => setMenuOpen(false)}
           aria-label="Estética y Salud, inicio"
@@ -72,9 +56,6 @@ export default function Header({ area = 'public' }) {
         {hasQuickLink && <NavLink className="header-quick-link" to={links[0][0]} end>
           {links[0][1]}
         </NavLink>}
-        {/* <Button to="/registrarse" className="header-register" onClick={() => setMenuOpen(false)}>
-          Registrarse
-        </Button> */}
         {isAuthenticated ? (
           <details ref={accountMenu} className="account-menu header-register">
             <summary>
@@ -116,24 +97,22 @@ export default function Header({ area = 'public' }) {
           type="button"
           className="menu-toggle"
           aria-expanded={menuOpen}
-          aria-controls={area === 'admin' ? 'admin-navigation' : 'public-navigation'}
+          aria-controls="public-navigation"
           aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
           onClick={() => setMenuOpen(!menuOpen)}
         >
           <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
         </button>
         <nav
-          id={area === 'admin' ? 'admin-navigation' : 'public-navigation'}
+          id="public-navigation"
           className={`public-navigation${menuOpen ? ' is-open' : ''}`}
-          aria-label={area === 'admin' ? 'Navegación administrativa' : 'Navegación principal'}
+          aria-label="Navegación principal"
         >
-          {area === 'admin' && <NavLink className="header-menu-home" to={links[0][0]}
-            end onClick={() => setMenuOpen(false)}>{links[0][1]}</NavLink>}
           {(hasQuickLink ? links.slice(1) : links).map(([to, label]) => (
             <NavLink
               key={to}
               to={to}
-              end={to === '/' || to === '/mi-cuenta' || to === '/admin'}
+              end={to === '/' || to === '/mi-cuenta'}
               onClick={() => setMenuOpen(false)}
             >
               {label}

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import Toast from './Toast.jsx';
-import { formatTime } from '../../admin/bookingUtils.js';
+import { formatTime } from '../../utils/dates.js';
 
 it('anuncia el aviso y lo cierra solo a los 5 segundos', () => {
   vi.useFakeTimers();

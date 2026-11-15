@@ -4,7 +4,7 @@ import { getPublicService, getServiceProfessionals } from '../api/catalogApi.js'
 import { getBookingPreview } from '../api/bookingsApi.js';
 import { ANY_PROFESSIONAL, slotKey, visibleSlots } from '../booking/availability.js';
 import useDaysAvailability from '../hooks/useDaysAvailability.js';
-import { addDays, businessDate, shortAppointment } from '../utils/businessDate.js';
+import { addDays, businessDate, shortAppointment } from '../utils/dates.js';
 import Button from '../components/ui/Button.jsx';
 import ChoiceChips from '../components/client/ChoiceChips.jsx';
 import DayStrip from '../components/client/DayStrip.jsx';

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { formatDateTime, formatTime } from './dateFormat.js';
+import { formatDateTime, formatTime } from './dates.js';
 
 it('muestra las horas en formato 24 h', () => {
   expect(formatTime('2035-06-08T15:05:00')).toBe('15:05');

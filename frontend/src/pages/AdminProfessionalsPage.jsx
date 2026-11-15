@@ -12,7 +12,7 @@ import {
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import ProfessionalOfferingCard from '../components/ProfessionalOfferingCard.jsx';
-import { currentLocalDate } from '../localDateTime.js';
+import { businessDate } from '../utils/dates.js';
 import useConfirm from '../admin/useConfirm.js';
 import '../styles/admin-professionals.css';
 
@@ -75,7 +75,7 @@ function ProfessionalConfiguration({ isAdmin }) {
   }
 
   const selected = professionals.find((item) => item.id === selectedId);
-  const currentDefaultDate = currentLocalDate();
+  const currentDefaultDate = businessDate();
   const availableServices = services.filter((service) => service.status === 'PUBLISHED'
     && !selected?.services.some((offering) => offering.serviceId === service.id && offering.enabled));
 

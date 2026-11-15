@@ -13,9 +13,7 @@ import {
   addDays,
   capitalize,
   deadlineLabel,
-  formatLongDate,
   formatRange,
-  formatTime,
   isActive,
   isSameDay,
   needsAction,
@@ -25,6 +23,7 @@ import {
   statusLabel,
   statusTone,
 } from '../admin/bookingUtils.js';
+import { formatLongDate, formatTime } from '../utils/dates.js';
 import '../styles/booking.css';
 
 const dayName = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric' });
@@ -45,7 +44,7 @@ function BookingDetail({ item, isAdmin, onClose }) {
       footer={needsAction(item, isAdmin)
         ? <Link className="button button--primary" to="/admin/pendientes">Resolver en Pendientes</Link>
         : null}>
-      <StatusBadge tone={statusTone(item.status)}>{statusLabel(item)}</StatusBadge>
+      <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
       <dl className="admin-summary">
         <div><dt>Servicio</dt><dd>{item.serviceName}</dd></div>
         <div><dt>Día</dt><dd>{capitalize(formatLongDate(item.startsAt))}</dd></div>
@@ -114,7 +113,7 @@ function WeekView({ professionalId, isAdmin }) {
               {items.length === 0 ? <p className="week-day__empty">Sin turnos</p> : <ul>
                 {items.map((item) => (
                   <li key={item.bookingId}>
-                    <button type="button" className={`agenda-slot agenda-slot--${statusTone(item.status)}`}
+                    <button type="button" className={`agenda-slot agenda-slot--${statusTone(item)}`}
                       onClick={() => setSelected(item)}>
                       <strong>{formatTime(item.startsAt)} {item.clientName}</strong>
                       <span>{item.serviceName}{showProfessional ? ` · ${item.professionalName}` : ''}</span>

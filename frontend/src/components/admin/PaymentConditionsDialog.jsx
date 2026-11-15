@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getPaymentConditions, getPaymentConditionsHistory, savePaymentConditions } from '../../api/paymentConditionsApi.js';
 import Dialog from './Dialog.jsx';
 import Button from '../ui/Button.jsx';
-import { formatDateTime } from '../../utils/dateFormat.js';
+import { formatDateTime } from '../../utils/dates.js';
 import { percentageAmount } from '../../utils/paymentAmounts.js';
 
 const money = (value) => Number.isFinite(Number(value))

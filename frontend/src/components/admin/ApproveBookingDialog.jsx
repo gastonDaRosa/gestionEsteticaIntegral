@@ -1,7 +1,8 @@
 import Button from '../ui/Button.jsx';
 import Dialog from './Dialog.jsx';
 import Icon from '../ui/Icon.jsx';
-import { formatLongDate, formatTime, isTransferPending } from '../../admin/bookingUtils.js';
+import { isTransferPending } from '../../admin/bookingUtils.js';
+import { formatLongDate, formatTime } from '../../utils/dates.js';
 
 const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 

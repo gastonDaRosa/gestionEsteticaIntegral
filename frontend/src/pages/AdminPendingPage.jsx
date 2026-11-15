@@ -13,12 +13,11 @@ import {
 import {
   capitalize,
   deadlineLabel,
-  formatLongDate,
-  formatTime,
   isTransferPending,
   isUrgent,
   needsAction,
 } from '../admin/bookingUtils.js';
+import { formatLongDate, formatTime } from '../utils/dates.js';
 import { bookingReference } from '../booking/bookingState.js';
 import ApproveBookingDialog from '../components/admin/ApproveBookingDialog.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';

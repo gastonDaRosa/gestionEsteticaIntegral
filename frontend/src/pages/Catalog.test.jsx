@@ -6,7 +6,7 @@ import CatalogDetailPage from './CatalogDetailPage.jsx';
 import { getPublicService, getPublicServices, getServiceAvailability,
   getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview, requestBooking } from '../api/bookingsApi.js';
-import { addDays, businessDate } from '../utils/businessDate.js';
+import { addDays, businessDate } from '../utils/dates.js';
 
 vi.mock('../api/catalogApi.js', () => ({
   getPublicService: vi.fn(), getPublicServices: vi.fn(), getServiceAvailability: vi.fn(),

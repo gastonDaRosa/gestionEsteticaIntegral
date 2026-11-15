@@ -8,12 +8,11 @@ import {
   getStaffBookings,
 } from '../api/bookingsApi.js';
 import { bookingReference } from '../booking/bookingState.js';
-import { bookingStatusInfo } from './bookingStatusInfo.js';
 import StatusBadge from './admin/StatusBadge.jsx';
-import { statusTone } from '../admin/bookingUtils.js';
+import { statusLabel, statusTone } from '../booking/bookingStatus.js';
 import Toast from './admin/Toast.jsx';
 import ApproveBookingDialog from './admin/ApproveBookingDialog.jsx';
-import { formatDateTime } from '../utils/dateFormat.js';
+import { formatDateTime } from '../utils/dates.js';
 
 const FILTERS = [
   ['ACTION_REQUIRED', 'Pendientes de aprobación'],
@@ -109,7 +108,7 @@ export default function StaffPendingBookings({
       <div>
         <h3>{item.clientName} · {item.serviceName}</h3>
         <p>{item.professionalName} · {formatDateTime(item.startsAt)} · Reserva <span className="mono">{bookingReference(item.bookingId)}</span></p>
-        <StatusBadge tone={statusTone(item.status)}>{bookingStatusInfo(item)[0]}</StatusBadge>
+        <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
         {item.heldUntil && <p>Plazo: {formatDateTime(item.heldUntil, 'short')}</p>}
       </div>
       <div className="booking-pending-actions">

@@ -1,5 +1,6 @@
-import { bookingStatusInfo } from '../components/bookingStatusInfo.js';
-import { formatTime } from '../utils/dateFormat.js';
+// Los textos y colores de cada estado viven en booking/bookingStatus.js.
+export { statusLabel, statusTone } from '../booking/bookingStatus.js';
+import { formatTime } from '../utils/dates.js';
 
 // Utilidades compartidas por Hoy, Pendientes y Agenda. Las fechas llegan como
 // LocalDateTime sin zona ("2035-06-08T10:00:00") y se interpretan en hora local.
@@ -61,14 +62,6 @@ export function sortByStart(items) {
   return [...items].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 }
 
-const longDate = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric', month: 'long' });
-const shortDate = new Intl.DateTimeFormat('es-UY', { weekday: 'short', day: 'numeric', month: 'numeric' });
-
-export const formatLongDate = (value) => longDate.format(new Date(value));
-export const formatShortDate = (value) => shortDate.format(new Date(value));
-
-export { formatTime };
-
 export function formatRange(item) {
   return item.endsAt ? `${formatTime(item.startsAt)} a ${formatTime(item.endsAt)}` : formatTime(item.startsAt);
 }
@@ -92,15 +85,3 @@ export function isUrgent(heldUntil, now = Date.now()) {
   return Boolean(heldUntil) && new Date(heldUntil).getTime() - now < 3 * 60 * 60 * 1000;
 }
 
-/** Tono visual del estado. El texto del estado siempre acompaña al color. */
-export function statusTone(status) {
-  if (['PENDING_ADMIN_APPROVAL', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION', 'PENDING_PAYMENT',
-    'PENDING_ATTENDANCE_CONFIRMATION'].includes(status)) return 'warning';
-  if (status === 'CONFIRMED') return 'success';
-  if (status === 'NO_SHOW' || status === 'CANCELLED_BY_BUSINESS') return 'danger';
-  return 'neutral';
-}
-
-export function statusLabel(item) {
-  return bookingStatusInfo(item)[0];
-}

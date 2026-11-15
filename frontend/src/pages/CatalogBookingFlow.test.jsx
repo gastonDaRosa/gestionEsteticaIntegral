@@ -8,7 +8,7 @@ import { getPublicService, getPublicServices, getServiceAvailability,
   getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview } from '../api/bookingsApi.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { addDays, businessDate } from '../utils/businessDate.js';
+import { addDays, businessDate } from '../utils/dates.js';
 
 vi.mock('../api/catalogApi.js', () => ({
   getServiceAvailability: vi.fn(), getServiceProfessionals: vi.fn(),

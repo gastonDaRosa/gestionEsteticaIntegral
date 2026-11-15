@@ -4,7 +4,7 @@ import { getBankTransferSettings, getBookingPreview, requestBooking, startMercad
 import { redirectToMercadoPago } from '../api/mercadoPagoRedirect.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { buildPaymentOptions, defaultPaymentOption, PAYMENT_METHODS } from '../booking/paymentOptions.js';
-import { longAppointment } from '../utils/businessDate.js';
+import { longAppointment } from '../utils/dates.js';
 import { formatMoneyShort } from '../utils/money.js';
 import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';

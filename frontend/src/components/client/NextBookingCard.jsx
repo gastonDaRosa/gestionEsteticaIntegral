@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { needsClientAction } from '../../booking/bookingState.js';
 import { remainingTime } from '../../utils/remainingTime.js';
-import { shortAppointment } from '../../utils/businessDate.js';
+import { shortAppointment } from '../../utils/dates.js';
 import StatusChip from './StatusChip.jsx';
 
 const isOnline = (booking) => booking.paymentMethod === 'MERCADO_PAGO';

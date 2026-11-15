@@ -1,4 +1,8 @@
-// Fechas del negocio: siempre en hora de Uruguay, sin importar la zona del navegador.
+// Fechas y horas de toda la app, en un solo lugar.
+// - Fechas del negocio (AAAA-MM-DD y LocalDateTime sin zona): siempre en hora de Uruguay.
+// - Formatos para mostrar: horas en 24 h ("14:30"), como se usa en Uruguay, sin depender
+//   de la configuración regional del navegador.
+
 export const BUSINESS_TIME_ZONE = 'America/Montevideo';
 
 /** Fecha ISO (AAAA-MM-DD) de hoy en Montevideo, desplazada `offset` días. */
@@ -45,3 +49,30 @@ export function longAppointment(localDateTime) {
   const { weekdayLong, day, monthLong } = dateParts(localDateTime);
   return `${weekdayLong} ${day} de ${monthLong} · ${localDateTime.slice(11, 16)}`;
 }
+
+// Formatos para mostrar valores que llegan del backend.
+const LOCALE = 'es-UY';
+const H24 = { hourCycle: 'h23' };
+
+const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', ...H24 });
+const dateTimeFormats = {
+  full: new Intl.DateTimeFormat(LOCALE, { dateStyle: 'full', timeStyle: 'short', ...H24 }),
+  long: new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long', timeStyle: 'short', ...H24 }),
+  short: new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'short', ...H24 }),
+};
+
+/** Hora en 24 h, por ejemplo "09:00". */
+export const formatTime = (value) => time.format(new Date(value));
+
+/** Fecha y hora en 24 h. style: 'full' | 'long' | 'short'. */
+export function formatDateTime(value, style = 'long') {
+  return dateTimeFormats[style].format(new Date(value));
+}
+
+const longDate = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDate = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'numeric' });
+
+/** "lunes, 16 de noviembre". */
+export const formatLongDate = (value) => longDate.format(new Date(value));
+/** "lun, 16/11". */
+export const formatShortDate = (value) => shortDate.format(new Date(value));

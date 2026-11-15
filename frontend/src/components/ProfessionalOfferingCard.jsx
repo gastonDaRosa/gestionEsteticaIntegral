@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Button from './ui/Button.jsx';
-import { currentLocalDate } from '../localDateTime.js';
+import { businessDate } from '../utils/dates.js';
 import useConfirm from '../admin/useConfirm.js';
 import {
   addServiceDatedWindow, addServiceWeeklyWindow,
@@ -19,7 +19,7 @@ const modeNames = {
 function emptyDraft() {
   return {
     weekday: '1', weekOfMonth: '1', date: '', startTime: '', endTime: '',
-    effectiveFrom: currentLocalDate(), effectiveUntil: '',
+    effectiveFrom: businessDate(), effectiveUntil: '',
   };
 }
 

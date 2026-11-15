@@ -5,9 +5,7 @@ import { getStaffBookings } from '../api/bookingsApi.js';
 import {
   capitalize,
   deadlineLabel,
-  formatLongDate,
   formatRange,
-  formatTime,
   isActive,
   isSameDay,
   needsAction,
@@ -15,6 +13,7 @@ import {
   statusLabel,
   statusTone,
 } from '../admin/bookingUtils.js';
+import { formatLongDate, formatTime } from '../utils/dates.js';
 import Icon from '../components/ui/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 
@@ -50,7 +49,7 @@ function NextBooking({ item, showProfessional, now }) {
         <p><strong>{item.clientName}</strong></p>
         <p className="admin-muted">{item.serviceName}{showProfessional ? ` · con ${item.professionalName}` : ''}</p>
       </div>
-      <StatusBadge tone={statusTone(item.status)}>{statusLabel(item)}</StatusBadge>
+      <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
     </section>
   );
 }
@@ -117,7 +116,7 @@ export default function AdminHomePage() {
                     {item.serviceName}{showProfessional ? ` · ${item.professionalName}` : ''}
                   </span>
                 </span>
-                <StatusBadge tone={statusTone(item.status)}>{statusLabel(item)}</StatusBadge>
+                <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
               </li>
             ))}
           </ul>}

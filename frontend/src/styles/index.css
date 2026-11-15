@@ -132,7 +132,6 @@ h2 {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-.site-header--panel { position: relative; }
 .site-header--admin { background: #39265f; color: #fff; border-bottom-color: #39265f; }
 .site-header--collaborator { background: #ddd0f3; color: #29263e; border-bottom-color: #c8b4e8; }
 .header-quick-link {
@@ -237,7 +236,6 @@ h2 {
 .public-navigation a.active {
   font-weight: 700;
 }
-.site-header--panel .header-menu-home { display: none; }
 .home-hero {
   background: var(--color-primary-light);
 }
@@ -450,36 +448,6 @@ h2 {
 @media (max-width: 999px) {
   .menu-toggle { order: 1; }
   .header-register { order: 2; }
-}
-@media (max-width: 1499px) {
-  .site-header--panel .menu-toggle { display: grid; order: 1; }
-  .site-header--panel .header-register { order: 2; }
-  .site-header--panel .public-navigation {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 30;
-    width: 100%;
-    padding: 0.75rem max(1rem, calc((100vw - 1600px) / 2));
-    border-radius: 0;
-    box-shadow: 0 12px 24px #29263e33;
-    white-space: normal;
-  }
-  .site-header--admin.site-header--panel .public-navigation { background: #39265f; }
-  .site-header--collaborator.site-header--panel .public-navigation { background: #ddd0f3; }
-  .site-header--panel .public-navigation.is-open {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.25rem;
-  }
-}
-@media (max-width: 600px) {
-  .site-header--panel .header-quick-link { display: none; }
-  .site-header--panel .public-navigation.is-open .header-menu-home { display: flex; }
 }
 @media (max-width: 420px) {
   .account-brand-copy { display: none; }

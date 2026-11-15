@@ -22,7 +22,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-      <div className="container client-page home-body">
+      <div className="container home-body">
         <ServicePreview title="Tratamientos" limit={4} />
         <section className="how-it-works" aria-labelledby="how-title">
           <h2 id="how-title">Cómo reservar</h2>

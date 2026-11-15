@@ -149,7 +149,10 @@ export default function BookingDetailsPage() {
   const pending = booking?.status === 'PENDING_PAYMENT';
   const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
-  return <section className="container page-section client-page">
+  const hasPaymentStep = pending
+    && (booking.paymentMethod === 'MERCADO_PAGO' || booking.paymentMethod === 'BANK_TRANSFER');
+
+  return <section className={`container page-section client-page${hasPaymentStep ? ' client-page--wide' : ''}`}>
     <Link className="back-link" to="/mis-turnos"><Icon name="chevronLeft" size={16} />Mis turnos</Link>
     {error && <div className="notice notice--error" role="alert">{error}</div>}
     {!error && !booking && <p role="status">Cargando reserva…</p>}
@@ -157,36 +160,39 @@ export default function BookingDetailsPage() {
       {state?.justBooked && <p className="notice notice--success" role="status">
         Listo, te guardamos el horario. {pending ? 'Falta un paso para confirmarlo.' : 'Te avisamos cuando quede confirmado.'}
       </p>}
-      <header className="detail-header">
-        <h1>{booking.serviceName}</h1>
-        <p className="detail-header__when">{longAppointment(booking.startsAt)}</p>
-        <p className="detail-header__meta">con {booking.professionalName}</p>
-      </header>
+      {/* En la PC el paso de pago va a la derecha; en el celular queda debajo del estado. */}
+      <div className={hasPaymentStep ? 'detail-grid' : 'detail-stack'}>
+        <header className="detail-header">
+          <h1>{booking.serviceName}</h1>
+          <p className="detail-header__when">{longAppointment(booking.startsAt)}</p>
+          <p className="detail-header__meta">con {booking.professionalName}</p>
+        </header>
 
-      <BookingProgress steps={bookingSteps(booking)} />
-      <div className="status-panel" role="status">
-        <StatusChip booking={booking} />
-        <p>{statusDescription}</p>
-      </div>
+        <BookingProgress steps={bookingSteps(booking)} />
+        <div className="status-panel" role="status">
+          <StatusChip booking={booking} />
+          <p>{statusDescription}</p>
+        </div>
 
-      {pending && booking.paymentMethod === 'MERCADO_PAGO'
-        && <MercadoPagoStep booking={booking} initialError={state?.checkoutError} now={now} />}
-      {pending && booking.paymentMethod === 'BANK_TRANSFER'
-        && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
+        {pending && booking.paymentMethod === 'MERCADO_PAGO'
+          && <MercadoPagoStep booking={booking} initialError={state?.checkoutError} now={now} />}
+        {pending && booking.paymentMethod === 'BANK_TRANSFER'
+          && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
 
-      <dl className="detail-facts">
-        <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>
-        <div><dt>Precio</dt><dd>{formatMoney(booking.agreedPrice)}</dd></div>
-        {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
-        <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
-      </dl>
+        <dl className="detail-facts">
+          <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>
+          <div><dt>Precio</dt><dd>{formatMoney(booking.agreedPrice)}</dd></div>
+          {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
+          <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
+        </dl>
 
-      <div className="detail-links">
-        {booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED') && <button type="button"
-          className="text-button" onClick={() => downloadBookingCalendar(booking)}>
-          <Icon name="calendarPlus" size={18} />Agregar al calendario</button>}
-        {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
-          <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
+        <div className="detail-links">
+          {booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED') && <button type="button"
+            className="text-button" onClick={() => downloadBookingCalendar(booking)}>
+            <Icon name="calendarPlus" size={18} />Agregar al calendario</button>}
+          {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
+            <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
+        </div>
       </div>
     </>}
   </section>;

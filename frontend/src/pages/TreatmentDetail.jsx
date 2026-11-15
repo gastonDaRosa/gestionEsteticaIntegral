@@ -134,58 +134,63 @@ export default function TreatmentDetail({ id }) {
   const chips = [{ value: ANY_PROFESSIONAL, label: 'Cualquiera' },
     ...professionals.map((option) => ({ value: option.professionalServiceId, label: option.name }))];
 
-  return <>
-    <header className="treatment-header">
-      <ServiceThumb service={service} />
-      <div>
-        <h1>{service.name}</h1>
-        <p className="treatment-header__facts">{serviceFacts(service)}</p>
-      </div>
-    </header>
-    {service.description && <p className="treatment-description">{service.description}</p>}
-    {service.conditions && <details className="treatment-conditions">
-      <summary>Condiciones del servicio</summary>
-      <p>{service.conditions}</p>
-    </details>}
+  // En la PC: información del tratamiento a la izquierda, día y hora a la derecha.
+  return <div className="split-layout">
+    <div className="split-layout__aside">
+      <header className="treatment-header">
+        <ServiceThumb service={service} />
+        <div>
+          <h1>{service.name}</h1>
+          <p className="treatment-header__facts">{serviceFacts(service)}</p>
+        </div>
+      </header>
+      {service.description && <p className="treatment-description">{service.description}</p>}
+      {service.conditions && <details className="treatment-conditions">
+        <summary>Condiciones del servicio</summary>
+        <p>{service.conditions}</p>
+      </details>}
+    </div>
 
-    {professionals.length === 0 ? (
-      <div className="notice">
-        <p>Este tratamiento todavía no tiene profesionales disponibles para reservar.</p>
-      </div>
-    ) : (
-      <section className="booking-step" aria-labelledby="schedule-title">
-        <h2 id="schedule-title" className="visually-hidden">Elegí día y hora</h2>
-        {professionals.length > 1 && <>
-          <span className="section-label" id="professional-label">Con quién</span>
-          <ChoiceChips label="Profesional" options={chips} value={professional}
-            onChange={chooseProfessional} disabled={verifying} />
-        </>}
-        <DayStrip dates={dates} days={days} selected={activeDate} onSelect={chooseDate}
-          countFor={countFor} onPrevious={() => changePage(-1)} onNext={() => changePage(1)}
-          canGoBack={offset > 0} canGoForward={offset + DAYS_PER_PAGE <= MAX_DAYS_AHEAD} />
+    <div className="split-layout__main">
+      {professionals.length === 0 ? (
+        <div className="notice">
+          <p>Este tratamiento todavía no tiene profesionales disponibles para reservar.</p>
+        </div>
+      ) : (
+        <section className="booking-step" aria-labelledby="schedule-title">
+          <h2 id="schedule-title" className="visually-hidden">Elegí día y hora</h2>
+          {professionals.length > 1 && <>
+            <span className="section-label" id="professional-label">Con quién</span>
+            <ChoiceChips label="Profesional" options={chips} value={professional}
+              onChange={chooseProfessional} disabled={verifying} />
+          </>}
+          <DayStrip dates={dates} days={days} selected={activeDate} onSelect={chooseDate}
+            countFor={countFor} onPrevious={() => changePage(-1)} onNext={() => changePage(1)}
+            canGoBack={offset > 0} canGoForward={offset + DAYS_PER_PAGE <= MAX_DAYS_AHEAD} />
 
-        {slotMessage && <p className="notice notice--warning" role="alert">{slotMessage}</p>}
-        {anyDayFailed && !serviceRemoved && <div className="notice notice--error" role="alert">
-          <p>No pudimos consultar algunos días.</p>
-          <Button variant="secondary" onClick={retry}>Reintentar</Button>
-        </div>}
-        {(!activeDay || activeDay.status === 'loading') && <p role="status">Buscando horarios…</p>}
-        {activeDay?.status === 'ready' && (slots.length ? (
-          <SlotPicker slots={slots} selectedKey={selected && slotKey(selected)} disabled={verifying}
-            onSelect={setSelected} />
-        ) : (
-          <p className="empty-hint">No quedan horarios este día. {firstAvailable
-            ? 'Probá con un día marcado con un punto.' : 'Mirá los días siguientes.'}</p>
-        ))}
-        <p className="fine-print">Horarios de Uruguay. El horario se reserva recién cuando confirmás en el paso siguiente.</p>
-      </section>
-    )}
+          {slotMessage && <p className="notice notice--warning" role="alert">{slotMessage}</p>}
+          {anyDayFailed && !serviceRemoved && <div className="notice notice--error" role="alert">
+            <p>No pudimos consultar algunos días.</p>
+            <Button variant="secondary" onClick={retry}>Reintentar</Button>
+          </div>}
+          {(!activeDay || activeDay.status === 'loading') && <p role="status">Buscando horarios…</p>}
+          {activeDay?.status === 'ready' && (slots.length ? (
+            <SlotPicker slots={slots} selectedKey={selected && slotKey(selected)} disabled={verifying}
+              onSelect={setSelected} />
+          ) : (
+            <p className="empty-hint">No quedan horarios este día. {firstAvailable
+              ? 'Probá con un día marcado con un punto.' : 'Mirá los días siguientes.'}</p>
+          ))}
+          <p className="fine-print">Horarios de Uruguay. El horario se reserva recién cuando confirmás en el paso siguiente.</p>
+        </section>
+      )}
 
-    {professionals.length > 0 && <StickyActionBar label="Horario elegido"
-      title={selected ? shortAppointment(selected.startsAt) : 'Elegí un horario'}
-      detail={selected ? 'con ' + selected.professionalName : serviceFacts(service)}>
-      <button type="button" className="button button--primary" disabled={!selected || verifying}
-        onClick={continueToBooking}>{verifying ? 'Verificando…' : 'Continuar'}</button>
-    </StickyActionBar>}
-  </>;
+      {professionals.length > 0 && <StickyActionBar label="Horario elegido"
+        title={selected ? shortAppointment(selected.startsAt) : 'Elegí un horario'}
+        detail={selected ? 'con ' + selected.professionalName : serviceFacts(service)}>
+        <button type="button" className="button button--primary" disabled={!selected || verifying}
+          onClick={continueToBooking}>{verifying ? 'Verificando…' : 'Continuar'}</button>
+      </StickyActionBar>}
+    </div>
+  </div>;
 }

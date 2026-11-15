@@ -8,7 +8,7 @@ export default function CatalogDetailPage({ kind }) {
   const isPack = kind === 'pack';
   const { id } = useParams();
   return (
-    <section className="container page-section client-page">
+    <section className={`container page-section client-page${isPack ? '' : ' client-page--wide'}`}>
       <Link className="back-link" to={isPack ? '/packs' : '/tratamientos'}>
         <Icon name="chevronLeft" size={16} />
         {isPack ? 'Volver a packs' : 'Volver a tratamientos'}

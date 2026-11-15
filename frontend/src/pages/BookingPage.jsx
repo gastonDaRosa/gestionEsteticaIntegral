@@ -166,7 +166,7 @@ export default function BookingPage() {
   }
 
   return (
-    <section className="container page-section client-page">
+    <section className="container page-section client-page client-page--wide">
       <PageHeading title="Confirmá tu turno" description="Revisá los datos y elegí cómo pagar." />
       {loadingPreview && <p role="status">Consultando el horario…</p>}
       {previewError && <div className="notice notice--error" role="alert">
@@ -178,8 +178,8 @@ export default function BookingPage() {
         </div>
       </div>}
 
-      {preview && <form className="booking-confirm" onSubmit={submit}>
-        <section className="summary-card" aria-labelledby="summary-title">
+      {preview && <form className="booking-confirm split-layout" onSubmit={submit}>
+        <section className="summary-card split-layout__aside" aria-labelledby="summary-title">
           <h2 id="summary-title" className="visually-hidden">Resumen del turno</h2>
           <p className="summary-card__service">{preview.serviceName}</p>
           <p className="summary-card__when">{longAppointment(preview.startsAt)}</p>
@@ -189,31 +189,33 @@ export default function BookingPage() {
             onClick={() => navigate(-1)}>Cambiar horario</button>}
         </section>
 
-        {options.length > 0 ? (
-          <PaymentOptionList options={options} value={option?.id} onChange={chooseOption}
-            unavailable={unavailable} disabled={submitting || !isAuthenticated} />
-        ) : (
-          <p className="notice notice--warning" role="alert">Este turno no tiene formas de pago disponibles en este momento. Escribile a la estética para reservarlo.</p>
-        )}
-        {option && <p className="fine-print">{nextStepNote(option.method)}</p>}
-
-        {submitError && <div className="notice notice--error" role="alert">
-          <p>{submitError}</p>
-          {submitError.includes('sesión') && <Link to={signInUrl}>Ingresar nuevamente</Link>}
-        </div>}
-
-        <StickyActionBar label="Total de la reserva"
-          title={option ? (option.dueNow > 0 ? `${formatMoneyShort(option.dueNow)} ahora` : 'Sin pago previo') : ''}
-          detail={option && (option.dueLater > 0
-            ? `${formatMoneyShort(option.dueLater)} el día del turno` : 'Nada más el día del turno')}>
-          {isAuthenticated ? (
-            <button className="button button--primary" type="submit" disabled={!canSubmit}>
-              {submitting ? 'Reservando…' : option?.method === MERCADO_PAGO ? 'Reservar y pagar' : 'Reservar turno'}
-            </button>
+        <div className="split-layout__main">
+          {options.length > 0 ? (
+            <PaymentOptionList options={options} value={option?.id} onChange={chooseOption}
+              unavailable={unavailable} disabled={submitting || !isAuthenticated} />
           ) : (
-            <Button to={signInUrl}>Ingresar para reservar</Button>
+            <p className="notice notice--warning" role="alert">Este turno no tiene formas de pago disponibles en este momento. Escribile a la estética para reservarlo.</p>
           )}
-        </StickyActionBar>
+          {option && <p className="fine-print">{nextStepNote(option.method)}</p>}
+
+          {submitError && <div className="notice notice--error" role="alert">
+            <p>{submitError}</p>
+            {submitError.includes('sesión') && <Link to={signInUrl}>Ingresar nuevamente</Link>}
+          </div>}
+
+          <StickyActionBar label="Total de la reserva"
+            title={option ? (option.dueNow > 0 ? `${formatMoneyShort(option.dueNow)} ahora` : 'Sin pago previo') : ''}
+            detail={option && (option.dueLater > 0
+              ? `${formatMoneyShort(option.dueLater)} el día del turno` : 'Nada más el día del turno')}>
+            {isAuthenticated ? (
+              <button className="button button--primary" type="submit" disabled={!canSubmit}>
+                {submitting ? 'Reservando…' : option?.method === MERCADO_PAGO ? 'Reservar y pagar' : 'Reservar turno'}
+              </button>
+            ) : (
+              <Button to={signInUrl}>Ingresar para reservar</Button>
+            )}
+          </StickyActionBar>
+        </div>
       </form>}
     </section>
   );

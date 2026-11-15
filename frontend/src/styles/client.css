@@ -474,7 +474,12 @@ fieldset:disabled .payment-option { cursor: default; }
 .repeat-card span { font-size: 0.8125rem; color: var(--color-muted); }
 
 /* ---------- Inicio público ---------- */
-.home-body { gap: 2rem; padding-block: 2rem 3rem; }
+.home-body { display: grid; gap: 2rem; padding-block: 2rem 3rem; }
+.home-body > * { min-width: 0; }
+.detail-grid,
+.detail-stack { display: grid; gap: var(--client-gap); }
+.detail-grid > *,
+.detail-stack > * { min-width: 0; }
 .how-it-works ol { list-style: none; counter-reset: step; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.75rem; }
 .how-it-works li { counter-increment: step; display: grid; grid-template-columns: 2.25rem 1fr; column-gap: 0.75rem; }
 .how-it-works li::before {
@@ -523,6 +528,34 @@ fieldset:disabled .payment-option { cursor: default; }
   .client-bottom-nav__icon { display: grid; place-items: center; width: 56px; height: 28px; border-radius: 999px; }
   .client-bottom-nav a.active { color: var(--color-text); font-weight: 700; }
   .client-bottom-nav a.active .client-bottom-nav__icon { background: var(--color-primary-container); color: var(--color-panel); }
+}
+
+/* PC: las pantallas de reserva pasan a dos columnas; el resto queda en una columna legible. */
+@media (min-width: 960px) {
+  .client-page--wide { max-width: 1120px; }
+  .split-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 1.25rem 3rem;
+    align-items: start;
+  }
+  .split-layout__aside { position: sticky; top: 1.5rem; display: grid; gap: var(--client-gap); }
+  .split-layout__main { display: grid; gap: var(--client-gap); min-width: 0; }
+  .detail-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-auto-flow: row dense;
+    column-gap: 3rem;
+    align-items: start;
+  }
+  .detail-grid > * { grid-column: 1; }
+  .detail-grid > :is(.detail-card, .notice) { grid-column: 2; grid-row: 1 / span 6; }
+  .home-body {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: 3rem;
+    align-items: start;
+  }
+  .home-body .service-preview { grid-row: span 2; }
+  .home-body .service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 760px) {

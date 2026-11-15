@@ -9,6 +9,10 @@ Rediseño mobile first de las pantallas que usa la clienta: inicio, tratamientos
 3. **Confirmar y pagar** (`/reservar`): una sola pregunta de pago. Cada opción combina medio e importe (por ejemplo, "Seña por transferencia bancaria"). Una barra fija muestra cuánto se paga ahora y cuánto el día del turno.
 4. **Tu turno** (`/mis-turnos/:id`): pasos Solicitado → Pago/Aprobación → Confirmado, plazo con cuenta regresiva, datos bancarios para copiar, subida del comprobante, agregar al calendario y WhatsApp (si está configurado).
 
+## En la PC
+
+Desde 960 px, las tres pantallas de reserva pasan a dos columnas (clase `split-layout` / `detail-grid`): a la izquierda el tratamiento o el resumen del turno, a la derecha la acción (día y hora, forma de pago, transferencia y comprobante). El orden del HTML sigue siendo el del celular, así que el lector de pantalla y el celular no cambian. Las listas (tratamientos, Mis turnos, inicio con sesión) quedan en una columna de 720 px para que se lean cómodas; el inicio público alinea el título con la lista de tratamientos.
+
 ## Dónde está la lógica
 
 | Módulo | Responsabilidad |

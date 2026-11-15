@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { getStaffBookings } from '../api/bookingsApi.js';
+import useApi from '../hooks/useApi.js';
 import {
   capitalize,
   deadlineLabel,
@@ -54,24 +54,15 @@ function NextBooking({ item, showProfessional, now }) {
   );
 }
 
+const loadAllBookings = (signal) => getStaffBookings(null, signal);
+
 export default function AdminHomePage() {
   const { role, profile } = useAuth();
   const isAdmin = role === 'ADMIN';
-  const [bookings, setBookings] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const { data, error: loadError, reload } = useApi(loadAllBookings, { keepData: true });
+  const bookings = data && (Array.isArray(data) ? data : []);
+  const error = loadError ? loadError.message || 'No pudimos cargar los turnos de hoy.' : '';
   const now = Date.now();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    getStaffBookings(null, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setBookings(Array.isArray(data) ? data : []); })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause.message || 'No pudimos cargar los turnos de hoy.');
-      });
-    return () => controller.abort();
-  }, [attempt]);
 
   const today = sortByStart((bookings ?? []).filter((item) => isActive(item) && isSameDay(item.startsAt, now)));
   const pending = (bookings ?? []).filter((item) => needsAction(item, isAdmin));
@@ -89,7 +80,7 @@ export default function AdminHomePage() {
       </div>
       {error && <div role="alert" className="admin-alert">
         <p>{error}</p>
-        <button type="button" className="button button--secondary" onClick={() => setAttempt((value) => value + 1)}>
+        <button type="button" className="button button--secondary" onClick={reload}>
           Reintentar
         </button>
       </div>}

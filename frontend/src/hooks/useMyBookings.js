@@ -1,23 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
 import { getMyBookings } from '../api/bookingsApi.js';
+import useApi from './useApi.js';
 
-/** Reservas de la clienta con estado de carga y error. bookings es null mientras carga. */
+/** Reservas de la clienta. bookings es null mientras carga; al reintentar se conservan las anteriores. */
 export default function useMyBookings() {
-  const [bookings, setBookings] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    getMyBookings(controller.signal).then((data) => {
-      if (!controller.signal.aborted) setBookings(data);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('No pudimos cargar tus turnos.');
-    });
-    return () => controller.abort();
-  }, [attempt]);
-
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { bookings, error, reload };
+  const { data, error, reload } = useApi(getMyBookings, { keepData: true });
+  return { bookings: data, error: error ? 'No pudimos cargar tus turnos.' : '', reload };
 }

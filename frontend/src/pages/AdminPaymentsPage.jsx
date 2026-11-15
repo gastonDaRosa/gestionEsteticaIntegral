@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { getBankTransferSettings, saveBankTransferSettings } from '../api/bookingsApi.js';
+import useApi from '../hooks/useApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import Toast from '../components/admin/Toast.jsx';
@@ -15,18 +16,10 @@ const FIELDS = [
 ];
 
 function PaymentsContent() {
-  const [details, setDetails] = useState(null);
-  const [loadError, setLoadError] = useState('');
+  const { data: details, error: loadFailure, setData: setDetails } = useApi(getBankTransferSettings);
+  const loadError = loadFailure ? 'No pudimos cargar la configuración bancaria.' : '';
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getBankTransferSettings(controller.signal).then(setDetails).catch(() => {
-      if (!controller.signal.aborted) setLoadError('No pudimos cargar la configuración bancaria.');
-    });
-    return () => controller.abort();
-  }, []);
 
   async function save(event) {
     event.preventDefault();

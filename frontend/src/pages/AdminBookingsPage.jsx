@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { listProfessionals } from '../api/professionalsApi.js';
 import { getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js';
 import { bookingReference } from '../booking/bookingState.js';
+import useApi from '../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
@@ -60,21 +61,11 @@ function BookingDetail({ item, isAdmin, onClose }) {
 
 function WeekView({ professionalId, isAdmin }) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
-  const [bookings, setBookings] = useState(null);
-  const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setBookings(null);
-    setError('');
-    getStaffBookings(professionalId, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setBookings(Array.isArray(data) ? data : []); })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause.message || 'No pudimos cargar la agenda.');
-      });
-    return () => controller.abort();
-  }, [professionalId]);
+  const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
+  const { data, error: loadError } = useApi(loadBookings);
+  const bookings = data && (Array.isArray(data) ? data : []);
+  const error = loadError ? loadError.message || 'No pudimos cargar la agenda.' : '';
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const active = sortByStart((bookings ?? []).filter(isActive));
@@ -139,23 +130,14 @@ function WeekView({ professionalId, isAdmin }) {
 export default function AdminBookingsPage() {
   const { role } = useAuth();
   const isAdmin = role === 'ADMIN';
-  const [professionals, setProfessionals] = useState(null);
   const [selectedId, setSelectedId] = useState('');
   const [view, setView] = useState('WEEK');
-  const [error, setError] = useState('');
-  const [incidents, setIncidents] = useState([]);
-
-  useEffect(() => {
-    if (!isAdmin) return undefined;
-    const controller = new AbortController();
-    listProfessionals(controller.signal).then(setProfessionals).catch(() => {
-      if (!controller.signal.aborted) setError('No pudimos cargar los profesionales.');
-    });
-    getLatePaymentIncidents(controller.signal).then(setIncidents).catch(() => {
-      if (!controller.signal.aborted) setError('No pudimos cargar las incidencias de pago.');
-    });
-    return () => controller.abort();
-  }, [isAdmin]);
+  // Filtro por profesional e incidencias de pago: solo para la administradora.
+  const { data: professionals, error: professionalsError } = useApi(listProfessionals, { enabled: isAdmin });
+  const { data: incidentData, error: incidentsError } = useApi(getLatePaymentIncidents, { enabled: isAdmin });
+  const incidents = incidentData ?? [];
+  const error = incidentsError ? 'No pudimos cargar las incidencias de pago.'
+    : professionalsError ? 'No pudimos cargar los profesionales.' : '';
 
   const professionalId = isAdmin ? selectedId || null : null;
 

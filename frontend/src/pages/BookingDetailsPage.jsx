@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { getBankTransferSettings, getMyBooking, startMercadoPagoCheckout, uploadTransferProof } from '../api/bookingsApi.js';
 import { redirectToMercadoPago } from '../api/mercadoPagoRedirect.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { bookingReference, bookingSteps, isHoldExpired } from '../booking/bookingState.js';
 import { whatsappLink } from '../config/contact.js';
+import useApi from '../hooks/useApi.js';
 import useNow from '../hooks/useNow.js';
 import { dateParts, longAppointment } from '../utils/dates.js';
 import { downloadBookingCalendar } from '../utils/calendar.js';
@@ -115,29 +116,16 @@ export default function BookingDetailsPage() {
   const { bookingId } = useParams();
   const { state } = useLocation();
   const now = useNow();
-  const [booking, setBooking] = useState(null);
-  const [settings, setSettings] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getMyBooking(bookingId, controller.signal).then(setBooking).catch((cause) => {
-      if (!controller.signal.aborted) setError(cause.status === 404
-        ? 'No encontramos esta reserva en tu cuenta.' : 'No pudimos cargar esta reserva.');
-    });
-    return () => controller.abort();
-  }, [bookingId]);
+  const loadBooking = useCallback((signal) => getMyBooking(bookingId, signal), [bookingId]);
+  const { data: booking, error: loadError, setData: setBooking } = useApi(loadBooking);
+  const error = loadError && (loadError.status === 404
+    ? 'No encontramos esta reserva en tu cuenta.' : 'No pudimos cargar esta reserva.');
 
   const needsBankSettings = booking?.paymentMethod === 'BANK_TRANSFER'
     && booking.status === 'PENDING_PAYMENT' && !booking.transferDetails;
-  useEffect(() => {
-    if (!needsBankSettings) return undefined;
-    const controller = new AbortController();
-    getBankTransferSettings(controller.signal).then(setSettings).catch(() => {
-      if (!controller.signal.aborted) setSettings({ configured: false });
-    });
-    return () => controller.abort();
-  }, [needsBankSettings]);
+  const bank = useApi(getBankTransferSettings, { enabled: needsBankSettings });
+  // Si no se pueden consultar, se muestran como "todavía no disponibles".
+  const settings = bank.error ? { configured: false } : bank.data;
 
   async function reload() {
     // El estado nuevo ("Transferencia en revisión") ya le cuenta a la clienta que llegó.

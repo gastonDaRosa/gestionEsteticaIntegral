@@ -9,6 +9,7 @@ import { formatMoneyShort } from '../utils/money.js';
 import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
+import useApi from '../hooks/useApi.js';
 import PaymentOptionList from '../components/client/PaymentOptionList.jsx';
 import StickyActionBar from '../components/client/StickyActionBar.jsx';
 
@@ -49,8 +50,6 @@ export default function BookingPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [optionId, setOptionId] = useState('');
-  const [bankSettings, setBankSettings] = useState(null);
-  const [bankError, setBankError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const requestKey = useRef(null);
@@ -83,16 +82,10 @@ export default function BookingPage() {
   const options = useMemo(() => buildPaymentOptions(preview), [preview]);
   const offersTransfer = options.some((option) => option.method === BANK_TRANSFER);
 
-  useEffect(() => {
-    if (!offersTransfer || !isAuthenticated) return undefined;
-    const controller = new AbortController();
-    setBankSettings(null);
-    setBankError(false);
-    getBankTransferSettings(controller.signal).then(setBankSettings).catch(() => {
-      if (!controller.signal.aborted) setBankError(true);
-    });
-    return () => controller.abort();
-  }, [offersTransfer, isAuthenticated]);
+  const bank = useApi(getBankTransferSettings, { enabled: offersTransfer && isAuthenticated });
+  const bankSettings = bank.data;
+  const bankError = Boolean(bank.error);
+  const setBankSettings = bank.setData;
 
   const transferReason = bankError ? 'No pudimos consultar los datos bancarios. Elegí otra forma de pago o reintentá más tarde.'
     : bankSettings && !bankSettings.configured ? 'La estética todavía no cargó sus datos bancarios.' : '';

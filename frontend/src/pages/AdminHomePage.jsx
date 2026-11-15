@@ -15,7 +15,7 @@ import {
   statusLabel,
   statusTone,
 } from '../admin/bookingUtils.js';
-import Icon from '../components/admin/Icon.jsx';
+import Icon from '../components/ui/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 
 function PendingAlert({ pending }) {

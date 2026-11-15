@@ -6,7 +6,7 @@ import { listServices } from '../api/servicesApi.js';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
-import Icon from '../components/admin/Icon.jsx';
+import Icon from '../components/ui/Icon.jsx';
 import '../styles/admin-agenda.css';
 import Toast from '../components/admin/Toast.jsx';
 

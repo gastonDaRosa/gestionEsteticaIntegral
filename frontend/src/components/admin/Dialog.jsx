@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import Icon from './Icon.jsx';
+import Icon from '../ui/Icon.jsx';
 
 /**
  * Modal accesible sobre la etiqueta nativa <dialog>: showModal() deja el resto de la

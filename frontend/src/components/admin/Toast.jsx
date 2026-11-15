@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import Icon from './Icon.jsx';
+import Icon from '../ui/Icon.jsx';
 
 /**
  * Aviso breve de confirmación ("Turno aprobado"). Se anuncia a lectores de pantalla

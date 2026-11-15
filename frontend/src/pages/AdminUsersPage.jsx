@@ -13,7 +13,7 @@ import PageHeading from '../components/ui/PageHeading.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import FilterChips from '../components/admin/FilterChips.jsx';
-import Icon from '../components/admin/Icon.jsx';
+import Icon from '../components/ui/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 import Toast from '../components/admin/Toast.jsx';
 

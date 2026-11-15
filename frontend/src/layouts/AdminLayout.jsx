@@ -4,7 +4,7 @@ import usePageNavigation from '../hooks/usePageNavigation.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { adminNavigation } from '../admin/adminNavigation.js';
 import usePendingCount from '../admin/usePendingCount.js';
-import Icon from '../components/admin/Icon.jsx';
+import Icon from '../components/ui/Icon.jsx';
 import logo from '../assets/logo.png';
 import '../styles/admin-panel.css';
 import ErrorBoundary from '../components/ui/ErrorBoundary.jsx';

@@ -20,11 +20,16 @@ const PATHS = {
   check: 'M5 12l5 5 9-10',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
   share: 'M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  chat: 'M4 5h16v11H9l-5 4z',
+  calendarPlus: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5',
+  bookings: 'M5 4h14v17H5zM9 9h6M9 13h6M9 17h3',
+  alert: 'M12 3l10 18H2zM12 10v4M12 17.5v.5',
 };
 
 export default function Icon({ name, size = 20 }) {
   return (
-    <svg className="admin-icon" width={size} height={size} viewBox="0 0 24 24" fill="none"
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
       aria-hidden="true" focusable="false">
       <path d={PATHS[name]} />

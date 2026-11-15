@@ -6,7 +6,7 @@ import { getLatePaymentIncidents, getStaffBookings } from '../api/bookingsApi.js
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../components/ui/PageHeading.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
-import Icon from '../components/admin/Icon.jsx';
+import Icon from '../components/ui/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 import {
   addDays,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Icon from '../admin/Icon.jsx';
+import Icon from '../ui/Icon.jsx';
 import { shouldShowIosInstallHint } from './installHintUtils.js';
 
 const DISMISSED_KEY = 'installHintDismissed';

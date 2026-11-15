@@ -1,3 +1,4 @@
+// @ts-check
 // Opciones de pago que ve la clienta al confirmar un turno.
 //
 // El backend recibe dos datos separados: el medio (paymentMethod) y cuánto se paga por
@@ -64,6 +65,7 @@ function methodsForAmount(terms, price, deposit) {
 /**
  * Lista de opciones válidas para el resumen de reserva, en el orden en que se muestran.
  * Reglas iguales a las que valida el backend al crear la reserva.
+ * @param {import('../api/types.js').BookingPreview | null} preview
  */
 export function buildPaymentOptions(preview) {
   if (!preview) return [];
@@ -97,6 +99,8 @@ export function buildPaymentOptions(preview) {
 /**
  * Opción marcada al abrir la pantalla: la del modo de pago del tratamiento (seña o total)
  * que no sea Mercado Pago; Mercado Pago solo queda preseleccionado si es la única opción.
+ * @param {ReturnType<typeof buildPaymentOptions>} options
+ * @param {import('../api/types.js').BookingPreview | null} preview
  */
 export function defaultPaymentOption(options, preview) {
   if (!options.length) return null;

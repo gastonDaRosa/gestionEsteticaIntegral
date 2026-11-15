@@ -1,10 +1,26 @@
+// @ts-check
 import { apiFetch, apiRequest } from './httpClient.js';
 
+/**
+ * @param {string} professionalServiceId
+ * @param {string} startsAt
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').BookingPreview>}
+ */
 export function getBookingPreview(professionalServiceId, startsAt, signal) {
   const query = new URLSearchParams({ professionalServiceId, startsAt });
   return apiRequest('/bookings/preview?' + query, { signal });
 }
 
+/**
+ * Pide la reserva. La clave de idempotencia evita duplicarla si se reintenta.
+ * @param {{ professionalServiceId: string, startsAt: string }} selection
+ * @param {import('./types.js').PaymentMethod} paymentMethod
+ * @param {string} requestKey
+ * @param {import('./types.js').PaymentChoice} [paymentChoice]
+ * @param {number} [conditionsVersion]
+ * @returns {Promise<import('./types.js').BookingRequestResult>}
+ */
 export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion) {
   return apiRequest('/bookings', {
     method: 'POST',
@@ -19,48 +35,83 @@ export function requestBooking(selection, paymentMethod, requestKey, paymentChoi
   });
 }
 
+/**
+ * @param {string} bookingId
+ * @returns {Promise<import('./types.js').MercadoPagoCheckout>}
+ */
 export function startMercadoPagoCheckout(bookingId) {
   return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/mercado-pago/checkout', {
     method: 'POST',
   });
 }
 
+/** @param {AbortSignal} [signal] */
 export function getLatePaymentIncidents(signal) {
   return apiRequest('/admin/payment-incidents', { signal });
 }
 
+/**
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').MyBooking[]>}
+ */
 export function getMyBookings(signal) {
   return apiRequest('/bookings/mine', { signal });
 }
 
+/**
+ * @param {string} bookingId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').MyBooking>}
+ */
 export function getMyBooking(bookingId, signal) {
   return apiRequest('/bookings/' + encodeURIComponent(bookingId), { signal });
 }
 
+/**
+ * @param {string | null} professionalId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').StaffBooking[]>}
+ */
 export function getPendingStaffBookings(professionalId, signal) {
   const query = professionalId ? '?professionalId=' + encodeURIComponent(professionalId) : '';
   return apiRequest('/staff/bookings/pending' + query, { signal });
 }
 
+/**
+ * @param {string | null} professionalId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').StaffBooking[]>}
+ */
 export function getStaffBookings(professionalId, signal) {
   const query = professionalId ? '?professionalId=' + encodeURIComponent(professionalId) : '';
   return apiRequest('/staff/bookings' + query, { signal });
 }
 
+/** @param {string} bookingId */
 export function approveCashBooking(bookingId) {
   return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-cash', {
     method: 'POST',
   });
 }
 
+/**
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').BankTransferSettings>}
+ */
 export function getBankTransferSettings(signal) {
   return apiRequest('/bank-transfer-settings', { signal });
 }
 
+/** @param {Omit<import('./types.js').BankTransferSettings, 'configured'>} details */
 export function saveBankTransferSettings(details) {
   return apiRequest('/bank-transfer-settings', { method: 'PUT', body: JSON.stringify(details) });
 }
 
+/**
+ * @param {string} bookingId
+ * @param {File} file
+ * @returns {Promise<import('./types.js').TransferProofReceipt>}
+ */
 export function uploadTransferProof(bookingId, file) {
   const body = new FormData();
   body.append('file', file);
@@ -73,10 +124,15 @@ export function getPendingTransfers() {
   return apiRequest('/admin/transfers/pending');
 }
 
+/** @param {string} proofId */
 export function approveTransfer(proofId) {
   return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/approve', { method: 'POST' });
 }
 
+/**
+ * @param {string} proofId
+ * @param {string} reason
+ */
 export function rejectTransfer(proofId, reason) {
   return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/reject', {
     method: 'POST', body: JSON.stringify({ reason }),
@@ -85,6 +141,7 @@ export function rejectTransfer(proofId, reason) {
 
 /** Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. */
 // Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
+/** @param {string} proofId */
 export async function fetchTransferProof(proofId) {
   const response = await apiFetch('/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
     timeoutMs: 60000,
@@ -92,11 +149,16 @@ export async function fetchTransferProof(proofId) {
   return response.blob();
 }
 
+/**
+ * @param {string} proofId
+ * @param {string} type tipo MIME del archivo
+ */
 export function proofFileName(proofId, type) {
   return 'comprobante-' + proofId + (type === 'application/pdf' ? '.pdf'
     : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg');
 }
 
+/** @param {string} proofId */
 export async function downloadTransferProof(proofId) {
   const blob = await fetchTransferProof(proofId);
   const url = URL.createObjectURL(blob);
@@ -107,5 +169,6 @@ export async function downloadTransferProof(proofId) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+/** @param {string} bookingId */
 export const approveWithoutUpfrontBooking = (bookingId) =>
   apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-without-upfront', { method: 'POST' });

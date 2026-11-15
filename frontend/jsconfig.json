@@ -1,0 +1,19 @@
+{
+  // Chequeo de tipos con JSDoc, sin pasar a TypeScript: `npm run typecheck`.
+  // Solo se revisan los archivos que empiezan con `// @ts-check` (api/ y las reglas puras).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src/api", "src/booking", "src/utils", "src/hooks/useApi.js"],
+  "exclude": ["**/*.test.js", "**/*.test.jsx"]
+}

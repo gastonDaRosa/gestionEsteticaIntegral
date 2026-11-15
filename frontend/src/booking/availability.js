@@ -1,3 +1,4 @@
+// @ts-check
 // Presentación de los horarios libres que devuelve el catálogo público.
 
 export const ANY_PROFESSIONAL = 'any';
@@ -13,6 +14,9 @@ const timeOf = (slot) => slot.startsAt.slice(11, 16);
 /**
  * Horarios a mostrar para el profesional elegido. Con "Cualquiera" se muestra cada hora
  * una sola vez y se toma el primer profesional libre a esa hora.
+ * @param {import('../api/types.js').Slot[]} slots
+ * @param {string} [professional] professionalServiceId o ANY_PROFESSIONAL
+ * @returns {import('../api/types.js').Slot[]}
  */
 export function visibleSlots(slots, professional = ANY_PROFESSIONAL) {
   const sorted = [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt));

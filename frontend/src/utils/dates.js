@@ -1,3 +1,4 @@
+// @ts-check
 // Fechas y horas de toda la app, en un solo lugar.
 // - Fechas del negocio (AAAA-MM-DD y LocalDateTime sin zona): siempre en hora de Uruguay.
 // - Formatos para mostrar: horas en 24 h ("14:30"), como se usa en Uruguay, sin depender
@@ -10,7 +11,7 @@ export function businessDate(offset = 0, now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(now);
-  const part = (type) => Number(parts.find((item) => item.type === type).value);
+  const part = (type) => Number(parts.find((item) => item.type === type)?.value);
   const date = new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
@@ -52,6 +53,7 @@ export function longAppointment(localDateTime) {
 
 // Formatos para mostrar valores que llegan del backend.
 const LOCALE = 'es-UY';
+/** @type {Intl.DateTimeFormatOptions} */
 const H24 = { hourCycle: 'h23' };
 
 const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', ...H24 });

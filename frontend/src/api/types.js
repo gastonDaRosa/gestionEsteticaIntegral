@@ -1,0 +1,151 @@
+// @ts-check
+// Contratos de la API (los DTO del backend) escritos como tipos JSDoc. No generan código:
+// sirven para que el editor y `npm run typecheck` avisen si se usa un campo que no existe.
+// Si cambia un record en el backend, se actualiza acá. Fechas: LocalDateTime sin zona
+// ("2026-11-18T12:00:00"); importes: BigDecimal, que llega como número.
+
+/**
+ * @typedef {'PENDING_ADMIN_APPROVAL' | 'PENDING_PAYMENT' | 'PENDING_TRANSFER_VALIDATION'
+ *   | 'PENDING_CASH_APPROVAL' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED_BY_CLIENT' | 'CANCELLED_BY_BUSINESS'
+ *   | 'PENDING_ATTENDANCE_CONFIRMATION' | 'ATTENDED' | 'NO_SHOW'} BookingStatus
+ * @typedef {'NO_UPFRONT' | 'BANK_TRANSFER' | 'CASH' | 'MERCADO_PAGO'} PaymentMethod
+ * @typedef {'DEPOSIT' | 'FULL'} PaymentChoice
+ * @typedef {string} LocalDateTime
+ */
+
+/**
+ * Servicio publicado (catalog/dto/ServiceResponse).
+ * @typedef {object} PublicService
+ * @property {string} id
+ * @property {string} name
+ * @property {number} durationMinutes
+ * @property {number} currentPrice
+ * @property {number} currentDeposit
+ * @property {string} status
+ * @property {string | null} description
+ * @property {string | null} conditions
+ * @property {number} waitingMinutes
+ * @property {boolean} paymentConditionsConfigured
+ */
+
+/**
+ * Profesional que ofrece el servicio (PublicCatalogService.ProfessionalOption).
+ * @typedef {object} ProfessionalOption
+ * @property {string} professionalServiceId
+ * @property {string} name
+ */
+
+/**
+ * Horario libre (PublicCatalogService.Slot).
+ * @typedef {object} Slot
+ * @property {string} professionalServiceId
+ * @property {string} professionalName
+ * @property {LocalDateTime} startsAt
+ * @property {LocalDateTime} endsAt
+ */
+
+/**
+ * Condiciones de pago vigentes (payments/dto/PaymentConditionsResponse).
+ * @typedef {object} PaymentConditions
+ * @property {string} serviceId
+ * @property {number} price
+ * @property {'DEPOSIT' | 'FULL_PAYMENT'} paymentMode
+ * @property {number} requiredAmount
+ * @property {boolean} transferEnabled
+ * @property {boolean} cashEnabled
+ * @property {boolean} mercadoPagoEnabled
+ * @property {boolean} mercadoPagoAvailable
+ * @property {boolean} transferAvailable
+ * @property {number} paymentHoldHours
+ * @property {number} approvalHoldHours
+ * @property {number} version
+ */
+
+/**
+ * Resumen del turno antes de reservar (bookings/dto/BookingPreviewResponse).
+ * @typedef {object} BookingPreview
+ * @property {string} professionalServiceId
+ * @property {string} serviceName
+ * @property {string} professionalName
+ * @property {LocalDateTime} startsAt
+ * @property {LocalDateTime} endsAt
+ * @property {number} durationMinutes
+ * @property {number} price
+ * @property {number} deposit
+ * @property {PaymentConditions | null} paymentConditions
+ */
+
+/**
+ * Reserva recién creada (bookings/dto/BookingRequestResult).
+ * @typedef {object} BookingRequestResult
+ * @property {string} bookingId
+ * @property {BookingStatus} status
+ * @property {LocalDateTime | null} heldUntil
+ * @property {PaymentMethod} paymentMethod
+ * @property {number | null} requestedPaymentAmount
+ */
+
+/**
+ * Datos bancarios (payments/dto/BankTransferSettingsDetails).
+ * @typedef {object} BankTransferSettings
+ * @property {boolean} configured
+ * @property {string} bankName
+ * @property {string} accountHolder
+ * @property {string} accountType
+ * @property {string} accountNumber
+ * @property {string} currency
+ * @property {string | null} instructions
+ */
+
+/**
+ * Reserva propia de la clienta (bookings/dto/BookingQueryDetails).
+ * @typedef {object} MyBooking
+ * @property {string} bookingId
+ * @property {string} serviceId
+ * @property {string} serviceName
+ * @property {string} professionalName
+ * @property {LocalDateTime} startsAt
+ * @property {LocalDateTime} endsAt
+ * @property {BookingStatus} status
+ * @property {LocalDateTime | null} heldUntil
+ * @property {number} agreedPrice
+ * @property {number} agreedDeposit
+ * @property {PaymentMethod} paymentMethod
+ * @property {Omit<BankTransferSettings, 'configured'> | null} transferDetails
+ * @property {number | null} requestedPaymentAmount
+ * @property {string | null} paymentStatus
+ * @property {string | null} paymentStatusReason
+ */
+
+/**
+ * Turno visto por el personal (bookings/dto/StaffBookingPending).
+ * @typedef {object} StaffBooking
+ * @property {string} bookingId
+ * @property {string} professionalId
+ * @property {string} professionalName
+ * @property {string} clientName
+ * @property {string} serviceName
+ * @property {LocalDateTime} startsAt
+ * @property {LocalDateTime} endsAt
+ * @property {LocalDateTime | null} heldUntil
+ * @property {BookingStatus} status
+ * @property {PaymentMethod} paymentMethod
+ * @property {string | null} proofId
+ * @property {number | null} requestedPaymentAmount
+ */
+
+/**
+ * Respuesta al subir un comprobante (payments/dto/TransferProofReceipt).
+ * @typedef {object} TransferProofReceipt
+ * @property {string} proofId
+ * @property {BookingStatus} bookingStatus
+ */
+
+/**
+ * Pago en Mercado Pago iniciado (payment/MercadoPagoCheckoutService.Checkout).
+ * @typedef {object} MercadoPagoCheckout
+ * @property {string} bookingId
+ * @property {string} checkoutUrl
+ */
+
+export {};

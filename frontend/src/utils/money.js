@@ -1,3 +1,4 @@
+// @ts-check
 // Formato único de importes en pesos uruguayos para todo el sitio.
 const pesos = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 const roundPesos = new Intl.NumberFormat('es-UY', {

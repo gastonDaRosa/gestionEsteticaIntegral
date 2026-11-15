@@ -1,3 +1,4 @@
+// @ts-check
 // Única tabla de estados de reserva: texto para la clienta y color en el sitio y en el panel.
 // Si el backend agrega un estado, se suma una fila acá y todas las pantallas lo muestran igual.
 
@@ -17,7 +18,13 @@ export const PANEL_TONES = Object.freeze({
 const { ACTION, WAITING, OK, CLOSED } = TONES;
 const { WARNING, SUCCESS, DANGER, NEUTRAL } = PANEL_TONES;
 
+/**
+ * Lo mínimo de una reserva que hace falta para saber su estado (sirve para la clienta y el panel).
+ * @typedef {{ status: string, paymentStatus?: string | null, paymentMethod?: string | null }} BookingLike
+ */
+
 // estado: [título, descripción para la clienta, color en el sitio, color en el panel]
+/** @type {Record<string, string[]>} */
 const STATUSES = {
   PENDING_ADMIN_APPROVAL: ['Pendiente de aprobación administrativa',
     'La administradora debe aprobar la reserva. No se requiere anticipo.', WAITING, WARNING],
@@ -47,30 +54,35 @@ const ONLINE_PAYMENT_PENDING = ['Pago en línea pendiente',
   'La reserva se confirmará cuando Mercado Pago verifique el cobro.', ACTION, WARNING];
 const UNKNOWN = ['Estado de la reserva', 'Consultá con la estética por esta reserva.', WAITING, NEUTRAL];
 
+/** @param {BookingLike | null | undefined} booking */
 function statusRow(booking) {
   if (booking?.paymentStatus === 'APPROVED_BUT_BLOCKED') return PAID_TOO_LATE;
   if (booking?.paymentStatus === 'REJECTED') return PAYMENT_REJECTED;
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') return ONLINE_PAYMENT_PENDING;
-  return STATUSES[booking?.status] || UNKNOWN;
+  return STATUSES[booking?.status ?? ''] || UNKNOWN;
 }
 
 /** [título, descripción] del estado, para mostrar a la clienta. */
+/** @param {BookingLike | null | undefined} booking */
 export function bookingStatusInfo(booking) {
   const [title, description] = statusRow(booking);
   return [title, description];
 }
 
 /** Título corto del estado (lo usa el panel en etiquetas y listas). */
+/** @param {BookingLike | null | undefined} booking */
 export function statusLabel(booking) {
   return statusRow(booking)[0];
 }
 
 /** Color del estado en el sitio de clientas. */
+/** @param {BookingLike | null | undefined} booking */
 export function bookingTone(booking) {
   return statusRow(booking)[2];
 }
 
 /** Color del estado en el panel. El texto del estado siempre acompaña al color. */
+/** @param {BookingLike | null | undefined} booking */
 export function statusTone(booking) {
   return statusRow(booking)[3];
 }

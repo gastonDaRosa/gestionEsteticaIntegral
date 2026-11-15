@@ -1,3 +1,4 @@
+// @ts-check
 /** "11 h 20 min", "45 min" o "menos de 1 min" hasta `target`. Null si ya pasó. */
 export function remainingTime(target, now = Date.now()) {
   const minutes = Math.floor((new Date(target).getTime() - now) / 60000);

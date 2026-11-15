@@ -71,13 +71,21 @@
   }
 }
 
-/* Acceso con Google debajo del formulario, centrado. */
+/* Acceso con Google: primera opción, del ancho del formulario. */
 .google-signin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
   gap: 0.5rem;
-  margin-bottom: 1.5rem;
   text-align: center;
 }
-.auth-page .auth-form { margin-bottom: 0; }
+.google-signin__slot {
+  display: flex;
+  justify-content: center;
+  /* Reserva la altura del botón (size="large") para que la página no salte al cargarlo. */
+  min-height: 44px;
+}
+.google-signin__slot[aria-busy='true'] { opacity: 0.6; pointer-events: none; }
+.auth-page .page-heading,
+.auth-page > h1 + p { margin-bottom: 1.5rem; }
+.auth-page .auth-form,
+.auth-page .register-form { margin-bottom: 0; }
+.auth-page .auth-switch { margin-top: 1.5rem; }

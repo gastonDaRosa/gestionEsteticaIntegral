@@ -13,7 +13,7 @@ export default function RegisterPage() {
         <span>o con tu email</span>
       </p>
       <LocalRegisterForm />
-      <p>
+      <p className="auth-switch">
         ¿Ya tenés cuenta? <Link to={"/ingresar" + location.search}>Ingresá</Link>
       </p>
     </section>

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { bookingReturnPath, postLoginPath } from './auth/bookingReturnPath.js';
 import { useAuth } from './auth/AuthContext.jsx';
@@ -11,31 +12,36 @@ import CatalogPage from './pages/CatalogPage.jsx';
 import CatalogDetailPage from './pages/CatalogDetailPage.jsx';
 import FaqPage from './pages/FaqPage.jsx';
 import OrientationPage from './pages/OrientationPage.jsx';
-import AdminLayout from './layouts/AdminLayout.jsx';
-import AdminServicesPage from './pages/AdminServicesPage.jsx';
-import AdminProfessionalsPage from './pages/AdminProfessionalsPage.jsx';
-import AdminAgendaPage from './pages/AdminAgendaPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import BookingPage from './pages/BookingPage.jsx';
 import MercadoPagoReturnPage from './pages/MercadoPagoReturnPage.jsx';
 import BookingDetailsPage from './pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
-import AdminHomePage from './pages/AdminHomePage.jsx';
-import AdminPendingPage from './pages/AdminPendingPage.jsx';
-import AdminPaymentsPage from './pages/AdminPaymentsPage.jsx';
-import AdminBookingsPage from './pages/AdminBookingsPage.jsx';
-import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import ActivateAccountPage from './pages/ActivateAccountPage.jsx';
-import AdminLoginPage from './pages/AdminLoginPage.jsx';
+
+// El panel administrativo va en archivos aparte: quien entra a reservar no descarga su código
+// ni sus estilos. Se bajan recién al abrir una ruta /admin.
+const AdminLayout = lazy(() => import('./layouts/AdminLayout.jsx'));
+const AdminServicesPage = lazy(() => import('./pages/AdminServicesPage.jsx'));
+const AdminProfessionalsPage = lazy(() => import('./pages/AdminProfessionalsPage.jsx'));
+const AdminAgendaPage = lazy(() => import('./pages/AdminAgendaPage.jsx'));
+const AdminHomePage = lazy(() => import('./pages/AdminHomePage.jsx'));
+const AdminPendingPage = lazy(() => import('./pages/AdminPendingPage.jsx'));
+const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage.jsx'));
+const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage.jsx'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage.jsx'));
+const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage.jsx'));
+
+const panelLoading = <p className="container page-section" role="status">Cargando panel…</p>;
 
 export default function App() {
   const { isAuthenticated, role } = useAuth();
   const location = useLocation();
   return (
     <Routes>
-      <Route path="admin/ingresar" element={<AdminLoginPage />} />
-      <Route path="admin" element={<AdminLayout />}>
+      <Route path="admin/ingresar" element={<Suspense fallback={panelLoading}><AdminLoginPage /></Suspense>} />
+      <Route path="admin" element={<Suspense fallback={panelLoading}><AdminLayout /></Suspense>}>
         <Route index element={<AdminHomePage />} />
         <Route path="pendientes" element={<AdminPendingPage />} />
         <Route path="pagos" element={<AdminPaymentsPage />} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import usePageNavigation from '../hooks/usePageNavigation.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -116,7 +116,10 @@ function StaffShell() {
         <main id="main-content" className="admin-main" ref={main} tabIndex={-1}>
           <InstallHint />
           <ErrorBoundary inline>
-            <Outlet context={{ refreshPending }} />
+            {/* Cada sección del panel se descarga al entrar; el marco queda visible mientras tanto. */}
+            <Suspense fallback={<p role="status">Cargando…</p>}>
+              <Outlet context={{ refreshPending }} />
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>

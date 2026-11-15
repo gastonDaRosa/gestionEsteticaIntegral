@@ -38,15 +38,15 @@ describe('Navegación pública', () => {
     ['/reservar', 'Solicitar una reserva'],
     ['/admin', 'Ingreso del personal'],
     ['/admin/usuarios', 'Ingreso del personal'],
-  ])('permite entrar directamente a %s sin backend', (path, title) => {
+  ])('permite entrar directamente a %s sin backend', async (path, title) => {
     renderApp(path);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(title);
     expect(document.title).toBe(`${title} | Leniza Acuña`);
   });
 
-  it('protege el panel cuando no hay sesión', () => {
+  it('protege el panel cuando no hay sesión', async () => {
     renderApp('/admin');
-    expect(screen.getByRole('heading', { level: 1, name: 'Ingreso del personal' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ingreso del personal' })).toBeTruthy();
   });
 
   it('protege el retorno de Mercado Pago y conserva el destino interno', () => {
@@ -56,9 +56,9 @@ describe('Navegación pública', () => {
     expect(window.location.href).not.toContain('mercadopago');
   });
 
-  it('muestra la navegación y el menú de cuenta para Admin', () => {
+  it('muestra la navegación y el menú de cuenta para Admin', async () => {
     renderApp('/admin', 'ADMIN');
-    expect(screen.getByRole('banner').classList.contains('admin-topbar')).toBe(true);
+    expect((await screen.findByRole('banner')).classList.contains('admin-topbar')).toBe(true);
     expect(screen.queryByLabelText('Tipo de perfil')).toBeNull();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
     ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios del centro', 'Pagos',
@@ -91,9 +91,9 @@ describe('Navegación pública', () => {
     expect(within(quick).getByRole('link', { name: 'Perfil' }).getAttribute('href')).toBe('/mi-perfil');
   });
 
-  it('muestra los accesos profesionales en el panel', () => {
+  it('muestra los accesos profesionales en el panel', async () => {
     renderApp('/admin', 'COLLABORATOR');
-    expect(screen.getByText('Panel profesional')).toBeTruthy();
+    expect(await screen.findByText('Panel profesional')).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
     expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href'))
       .toBe('/admin/turnos');
@@ -102,9 +102,9 @@ describe('Navegación pública', () => {
     expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
   });
 
-  it('redirige la antigua pantalla de transferencias a Pendientes', () => {
+  it('redirige la antigua pantalla de transferencias a Pendientes', async () => {
     renderApp('/admin/transferencias', 'ADMIN');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pendientes');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pendientes' })).toBeTruthy();
   });
 
   it('mantiene Inicio visible fuera del menú compacto del cliente', () => {
@@ -117,11 +117,11 @@ describe('Navegación pública', () => {
     expect(within(navigation).getByRole('link', { name: 'Tratamientos' })).toBeTruthy();
   });
 
-  it('conecta las secciones administrativas y permite volver al sitio público', () => {
+  it('conecta las secciones administrativas y permite volver al sitio público', async () => {
     renderApp('/admin', 'ADMIN');
-    const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
+    const navigation = await screen.findByRole('navigation', { name: 'Navegación administrativa' });
     fireEvent.click(within(navigation).getByRole('link', { name: 'Usuarios y roles' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Usuarios y roles');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Usuarios y roles' })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('main'));
     expect(
       within(navigation).getByRole('link', { name: 'Usuarios y roles' }).getAttribute('aria-current')
@@ -134,10 +134,10 @@ describe('Navegación pública', () => {
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
   });
 
-  it('oculta la gestión de usuarios para visitantes y permite volver al sitio público', () => {
+  it('oculta la gestión de usuarios para visitantes y permite volver al sitio público', async () => {
     renderApp('/admin');
+    expect(await screen.findByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent)
       .toBe('Belleza, salud y cuidado en un solo lugar');
@@ -154,15 +154,15 @@ describe('Navegación pública', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tratamientos');
   });
 
-  it('recupera una ruta administrativa inexistente sin mostrar operaciones', () => {
+  it('recupera una ruta administrativa inexistente sin mostrar operaciones', async () => {
     renderApp('/admin/no-existe', 'ADMIN');
-    expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al inicio' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Hola/);
   });
-  it('redirige una ruta administrativa inexistente al acceso del personal sin sesión', () => {
+  it('redirige una ruta administrativa inexistente al acceso del personal sin sesión', async () => {
     renderApp('/admin/no-existe');
-    expect(screen.getByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Ingreso del personal' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Belleza, salud y cuidado en un solo lugar'

@@ -38,6 +38,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        // El panel (archivos Admin*) no se guarda para uso sin conexión: así las clientas no lo
+        // descargan en segundo plano, y el personal lo usa siempre con conexión.
+        globIgnores: ['**/Admin*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

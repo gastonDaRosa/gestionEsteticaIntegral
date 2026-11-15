@@ -1,9 +1,5 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
-
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -14,13 +10,16 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.ConfirmationSource;
 import com.gestionesteticaintegral.domain.PaymentProofStatus;
 import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentProofRepository;
 import com.gestionesteticaintegral.repository.ProfessionalRepository;
-import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import lombok.RequiredArgsConstructor;
@@ -31,7 +30,8 @@ public class StaffBookingService {
     private final BookingRepository bookings;
     private final ProfessionalRepository professionals;
     private final PaymentProofRepository proofs;
-    private final Clock agendaClock;
+    private final BookingConfirmationService confirmations;
+    private final UserRepository users;
 
     @Transactional(readOnly = true)
     public List<StaffBookingPending> pending(UUID userId, Role role, UUID professionalId) {
@@ -67,14 +67,10 @@ public class StaffBookingService {
     }
 
     @Transactional
-    public void approveWithoutUpfrontPayment(UUID bookingId) {
-        var booking = bookings.lockById(bookingId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
-        if (booking.getStatus() != BookingStatus.PENDING_ADMIN_APPROVAL)
-            throw new BusinessRuleException("BOOKING_NOT_PENDING", "El turno ya no está pendiente de aprobación");
-        if (booking.getHeldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()))
-            throw new BusinessRuleException("APPROVAL_HOLD_EXPIRED", "El plazo del turno venció");
-        booking.confirm();
+    public void approveWithoutUpfrontPayment(UUID userId, UUID bookingId) {
+        User actor = users.findById(userId).orElse(null);
+
+        confirmations.confirm(bookingId, ConfirmationSource.APPROVED_NO_UPFRONT, actor);
     }
 
     @Transactional
@@ -85,13 +81,10 @@ public class StaffBookingService {
         if (role != Role.ADMIN && (role != Role.COLLABORATOR || !owner.equals(userId))) {
             throw new ResourceNotFoundException("Reserva no encontrada");
         }
-        if (booking.getStatus() != BookingStatus.PENDING_CASH_APPROVAL) {
-            throw new BusinessRuleException("CASH_BOOKING_NOT_PENDING", "El turno ya no está pendiente de aprobación");
-        }
-        if (booking.getHeldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil())) {
-            throw new BusinessRuleException("CASH_HOLD_EXPIRED", "El plazo del turno venció. Revisá la disponibilidad antes de resolverlo");
-        }
-        booking.confirm();
+
+        User actor = users.findById(userId).orElse(null);
+
+        confirmations.confirm(bookingId,ConfirmationSource.APPROVED_CASH, actor);
     }
 
     private UUID scope(UUID userId, Role role, UUID requestedProfessionalId) {

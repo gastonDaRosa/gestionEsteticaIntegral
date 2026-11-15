@@ -538,7 +538,7 @@ class BookingRequestServiceIntegrationTest {
                 .extracting(StaffBookingPending::proofId).contains(receipt.proofId());
         assertThatThrownBy(() -> transferProofs.upload(owner, created.bookingId(), png))
                 .isInstanceOf(BusinessRuleException.class);
-        transferReviews.approve(receipt.proofId());
+        transferReviews.approve(UUID.randomUUID(), receipt.proofId());
         assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
                 .isEqualTo(BookingStatus.CONFIRMED);
     }
@@ -892,6 +892,27 @@ class BookingRequestServiceIntegrationTest {
     }
 
     @Test
+    void cashApprovalIsAuditedOnceEvenIfRepeated() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 26, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+        staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId());
+
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+
+        // CU46 paso 6: la confirmación queda registrada una sola vez (A3, RN6)
+        assertThat(auditLogs.findByEntityId(created.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:CONFIRM");
+            assertThat(log.getPreviousState()).isEqualTo("PENDING_CASH_APPROVAL");
+            assertThat(log.getNewState()).isEqualTo("CONFIRMED:APPROVED_CASH");
+            assertThat(log.getActorUser()).isNull();
+        });
+    }
+
+    @Test
     void expiredCashHoldCannotBeApproved() {
         var fixture = fixture(LocalDateTime.of(2035, 7, 21, 10, 0));
         allowCashWithoutDeposit(fixture);
@@ -901,7 +922,7 @@ class BookingRequestServiceIntegrationTest {
 
         assertThatThrownBy(() -> staffBookings.approveCash(UUID.randomUUID(), Role.ADMIN, created.bookingId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("CASH_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
 
         var booking = bookings.findById(created.bookingId()).orElseThrow();
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
@@ -937,9 +958,9 @@ class BookingRequestServiceIntegrationTest {
 
         expireHold(created.bookingId());
 
-        assertThatThrownBy(() -> transferReviews.approve(receipt.proofId()))
+        assertThatThrownBy(() -> transferReviews.approve(UUID.randomUUID(), receipt.proofId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
 
         var booking = bookings.findById(created.bookingId()).orElseThrow();
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
@@ -982,7 +1003,7 @@ class BookingRequestServiceIntegrationTest {
         assertThat(created.status()).isEqualTo(BookingStatus.PENDING_ADMIN_APPROVAL);
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isFalse();
-        staffBookings.approveWithoutUpfrontPayment(created.bookingId());
+        staffBookings.approveWithoutUpfrontPayment(UUID.randomUUID(), created.bookingId());
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CONFIRMED);
     }
 
@@ -1013,9 +1034,9 @@ class BookingRequestServiceIntegrationTest {
         assertThat(created.requestedPaymentAmount()).isEqualByComparingTo("0");
         transactions.executeWithoutResult(status -> entities.createQuery("update Booking b set b.heldUntil = :past where b.id = :id")
                 .setParameter("past", LocalDateTime.now(agendaClock).minusHours(1)).setParameter("id", created.bookingId()).executeUpdate());
-        assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(created.bookingId()))
+        assertThatThrownBy(() -> staffBookings.approveWithoutUpfrontPayment(UUID.randomUUID(), created.bookingId()))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("APPROVAL_HOLD_EXPIRED"));
+                        error -> assertThat(error.getCode()).isEqualTo("BOOKING_HOLD_EXPIRED"));
         holdExpiration.expireDueHolds();
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1))).isTrue();

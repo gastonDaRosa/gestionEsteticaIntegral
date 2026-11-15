@@ -12,7 +12,7 @@ export default function ServicePreview({ title = 'Tratamientos', limit = 3 }) {
         <h2 id="service-preview-title">{title}</h2>
         <Link to="/tratamientos">Ver todos</Link>
       </div>
-      <div className="service-list">
+      <div className="client-service-list">
         {services.slice(0, limit).map((service) => <ServiceRow key={service.id} service={service} headingLevel={3} />)}
       </div>
     </section>

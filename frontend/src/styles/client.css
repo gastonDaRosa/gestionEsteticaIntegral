@@ -1,5 +1,7 @@
 /* Sitio de clientes: reserva, Mis turnos e inicio con sesión.
-   Usa los tokens de index.css; mobile first, con barra inferior en el celular. */
+   Usa los tokens de index.css; mobile first, con barra inferior en el celular.
+   Las clases nuevas llevan prefijo "client-" (las del panel, "admin-"): el CSS del panel queda
+   cargado si el personal vuelve al sitio, y styles/zones.test.js falla si una clase se repite. */
 
 :root {
   --client-gap: 1rem;
@@ -133,7 +135,7 @@
   color: var(--color-text);
   outline: none;
 }
-.service-list { display: grid; gap: 0.6rem; }
+.client-service-list { display: grid; gap: 0.6rem; }
 .service-row {
   position: relative;
   display: flex;
@@ -189,8 +191,8 @@
 .treatment-conditions p { padding-bottom: 0.9rem; white-space: pre-wrap; color: var(--color-muted); }
 .booking-step { display: grid; gap: 0.85rem; }
 
-.choice-chips { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.choice-chip {
+.client-chips { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.client-chip {
   flex: none;
   min-height: 40px;
   padding: 0 1rem;
@@ -201,7 +203,7 @@
   font-size: 0.875rem;
   cursor: pointer;
 }
-.choice-chip[aria-pressed='true'] { background: var(--color-primary-container); border-color: transparent; color: var(--color-panel); font-weight: 700; }
+.client-chip[aria-pressed='true'] { background: var(--color-primary-container); border-color: transparent; color: var(--color-panel); font-weight: 700; }
 
 .day-strip { display: grid; gap: 0.5rem; }
 .day-strip__header { display: flex; align-items: center; justify-content: space-between; }
@@ -554,7 +556,7 @@ fieldset:disabled .payment-option { cursor: default; }
     align-items: start;
   }
   .home-body .service-preview { grid-row: span 2; }
-  .home-body .service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-body .client-service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 760px) {

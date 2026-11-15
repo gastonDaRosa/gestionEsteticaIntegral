@@ -25,7 +25,7 @@ export default function TreatmentCatalog() {
       <input type="search" value={query} placeholder="Buscar tratamiento"
         onChange={(event) => setQuery(event.target.value)} />
     </label>
-    {visible.length ? <div className="service-list">
+    {visible.length ? <div className="client-service-list">
       {visible.map((service) => <ServiceRow key={service.id} service={service} />)}
     </div> : <p className="empty-hint" role="status">No encontramos tratamientos con “{query.trim()}”.</p>}
   </>;

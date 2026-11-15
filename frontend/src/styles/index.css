@@ -387,41 +387,6 @@ h2 {
     justify-content: space-between;
   }
 }
-.admin-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 1.25rem;
-}
-.admin-brand {
-  font-weight: 700;
-  color: var(--color-primary);
-}
-.admin-notice {
-  margin-block: 1rem;
-  padding: 1rem;
-  border-radius: var(--radius);
-  background: var(--color-primary-light);
-}
-.admin-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.admin-navigation a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  text-decoration: none;
-}
-.admin-navigation a.active {
-  background: var(--color-primary);
-  color: white;
-}
 @media (min-width: 1000px) {
   .header-content {
     flex-wrap: nowrap;

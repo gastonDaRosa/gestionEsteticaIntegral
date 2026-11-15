@@ -502,6 +502,8 @@ class BookingRequestServiceIntegrationTest {
         var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
         assertThat(bookingQueries.mine(owner)).extracting(BookingQueryDetails::bookingId)
                 .contains(created.bookingId());
+        assertThat(bookingQueries.mineById(owner, created.bookingId()).serviceId())
+                .isEqualTo(fixture.treatmentId());
         var otherClient = newClient();
         var otherOwner = transactions.execute(status -> entities.find(Client.class, otherClient).getUser().getId());
         assertThatThrownBy(() -> bookingQueries.mineById(otherOwner, created.bookingId()))

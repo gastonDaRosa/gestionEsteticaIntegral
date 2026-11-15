@@ -1,104 +1,54 @@
-import Button from '../components/ui/Button.jsx';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { splitBookings } from '../booking/bookingState.js';
+import useMyBookings from '../hooks/useMyBookings.js';
+import useNow from '../hooks/useNow.js';
+import Button from '../components/ui/Button.jsx';
+import NextBookingCard from '../components/client/NextBookingCard.jsx';
+import ServicePreview from '../components/client/ServicePreview.jsx';
 
-const shortcuts = [
-  ['/mis-turnos', 'Próximo turno', '◷'],
-  ['/mis-turnos', 'Mis turnos', '☷'],
-  ['/mis-cuponeras', 'Mis cuponeras', '◇'],
-  ['/mi-perfil', 'Mi perfil', '♡'],
-];
-const categories = [
-  ['Tratamientos faciales', 'Un momento para renovar tu piel.', 'facial'],
-  ['Tratamientos corporales', 'Bienestar para todo tu cuerpo.', 'body'],
-  ['Depilación', 'Encontrá el cuidado indicado para vos.', 'care'],
-  ['Cuidado personal', 'Hacé espacio para tu bienestar.', 'personal'],
-];
+/** Último servicio realizado, para repetirlo con un toque. */
+function lastAttended(past) {
+  return past.find((booking) => booking.status === 'ATTENDED' && booking.serviceId);
+}
 
+/** Inicio de la clienta: primero su próximo turno, después cómo volver a reservar. */
 export default function AccountPage() {
-  const { profile, role } = useAuth();
+  const { profile } = useAuth();
+  const now = useNow();
+  const { bookings, error } = useMyBookings();
+  const { upcoming, past } = splitBookings(bookings || [], now);
+  const next = upcoming[0];
+  const repeat = lastAttended(past);
   const name = profile?.firstName;
+
   return (
-    <>
-      <section className="account-hero" aria-labelledby="account-title">
-        <div className="account-hero-copy">
-          <p className="eyebrow">{name ? `HOLA, ${name}` : 'TU ESPACIO DE BIENESTAR'}</p>
-          <h1 id="account-title">
-            Qué bueno verte
-            <br />
-            de nuevo{name ? `, ${name}` : ''}
-          </h1>
-          <p>
-            Tu próximo momento de bienestar empieza acá. Explorá nuestros tratamientos y encontrá el
-            cuidado que necesitás.
-          </p>
-          <div className="hero-actions">
-            <Button to="/reservar">Nueva reserva</Button>
-            <Button to="/mis-turnos" variant="secondary">
-              Ver mis turnos <span aria-hidden="true">→</span>
-            </Button>
-            {(role === 'ADMIN' || role === 'COLLABORATOR')
-              && <Button to="/admin/profesionales" variant="secondary">Gestionar horarios</Button>}
-          </div>
-        </div>
-        <div
-          className="account-hero-photo"
-          aria-hidden="true"
-        />
-      </section>
-      <section className="container account-section" aria-labelledby="account-shortcuts-title">
-        <h2 id="account-shortcuts-title">Tu cuenta</h2>
-        <div className="account-shortcuts">
-          {shortcuts.map(([to, label, icon]) => (
-            <Link className="account-shortcut" to={to} key={label}>
-              <span className="account-icon" aria-hidden="true">
-                {icon}
-              </span>
-              <span>{label}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-      <section className="account-discover" aria-labelledby="account-discover-title">
-        <div className="container">
-          <div className="account-section-heading">
-            <h2 id="account-discover-title">Encontrá tu próximo momento</h2>
-            <Link to="/tratamientos">
-              Ver todos <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-          <div className="account-treatment-grid">
-            {categories.map(([title, description, image]) => (
-              <article className="account-treatment" key={title}>
-                <div className={`account-treatment-image treatment-${image}`} aria-hidden="true" />
-                <div className="account-treatment-copy">
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                  <Button to="/tratamientos">Explorar</Button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className="container account-section">
-        <div className="account-wellbeing">
+    <section className="container page-section client-page client-home">
+      <h1 className="client-home__hello">{name ? `Hola, ${name}` : 'Hola'}</h1>
+      {bookings === null && !error && <p role="status">Buscando tus turnos…</p>}
+      {next && <NextBookingCard booking={next} now={now} />}
+      {bookings && !next && <section className="next-booking next-booking--empty" aria-labelledby="next-empty-title">
+        <h2 id="next-empty-title" className="section-label">Tu próximo turno</h2>
+        <p className="next-booking__when">No tenés turnos reservados</p>
+        <Button to="/tratamientos" className="button--on-dark">Reservar un turno</Button>
+      </section>}
+      {error && <p className="notice notice--error" role="alert">{error} <Link to="/mis-turnos">Ver mis turnos</Link></p>}
+      {upcoming.length > 1 && <Link className="see-all" to="/mis-turnos">
+        Tenés {upcoming.length} turnos próximos · Ver todos</Link>}
+
+      {repeat && <section aria-labelledby="repeat-title">
+        <h2 id="repeat-title" className="section-label">Reservá de nuevo</h2>
+        <div className="repeat-card">
           <div>
-            <h2>
-              Tu bienestar es
-              <br />
-              nuestra prioridad
-            </h2>
-            <p>Regalate tiempo para vos. Te acompañamos en cada paso.</p>
-            <Link to="/orientacion">
-              Encontrá tu tratamiento <span aria-hidden="true">→</span>
-            </Link>
+            <strong>{repeat.serviceName}</strong>
+            <span>con {repeat.professionalName}</span>
           </div>
-          <span className="account-flower" aria-hidden="true">
-            ✳
-          </span>
+          <Link className="chip-link" to={'/tratamientos/' + repeat.serviceId}
+            aria-label={'Reservar de nuevo ' + repeat.serviceName}>Reservar</Link>
         </div>
-      </section>
-    </>
+      </section>}
+
+      <ServicePreview title="Encontrá tu próximo tratamiento" />
+    </section>
   );
 }

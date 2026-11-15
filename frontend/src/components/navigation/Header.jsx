@@ -4,13 +4,11 @@ import Button from '../ui/Button.jsx';
 import logo from '../../assets/logo.png';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
-const publicLinks = [
-  ['/', 'Inicio'],
-  ['/tratamientos', 'Tratamientos'],
-  ['/packs', 'Packs'],
-  ['/nosotros', 'Nosotros'],
-  ['/contacto', 'Contacto'],
-];
+import { clientLinks, visitorLinks } from './siteLinks.js';
+
+const publicLinks = visitorLinks.map((link) => [link.to, link.label]);
+// El perfil queda en el menú de la cuenta; en el celular está en la barra inferior.
+const accountLinks = clientLinks.filter((link) => link.to !== '/mi-perfil').map((link) => [link.to, link.label]);
 const adminLinks = [
   ['/admin', 'Resumen'], ['/admin/servicios', 'Servicios'],
   ['/admin/profesionales', 'Profesionales'], ['/admin/agenda', 'Disponibilidad'],
@@ -30,14 +28,7 @@ export default function Header({ area = 'public' }) {
   const links = area === 'admin'
     ? role === 'ADMIN' ? adminLinks : collaboratorLinks
     : isAuthenticated
-    ? [
-        ['/mi-cuenta', 'Inicio'],
-        ['/tratamientos', 'Tratamientos'],
-        ['/packs', 'Packs'],
-        // En el sitio público "Mis turnos" son las reservas propias, también para el personal.
-        ['/mis-turnos', 'Mis turnos'],
-        ['/mis-cuponeras', 'Cuponeras'],
-      ]
+    ? accountLinks
     : [...publicLinks, ['/ingresar', 'Ingresar']];
   const hasQuickLink = area === 'admin' || (isAuthenticated && role === 'CUSTOMER');
   const [menuOpen, setMenuOpen] = useState(false);

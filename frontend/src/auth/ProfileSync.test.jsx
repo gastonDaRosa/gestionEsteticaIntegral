@@ -7,6 +7,12 @@ import { getProfile } from '../api/profileApi.js';
 import { ApiError } from '../api/httpClient.js';
 
 vi.mock('../api/profileApi.js', () => ({ getProfile: vi.fn() }));
+vi.mock('../hooks/useMyBookings.js', () => ({
+  default: () => ({ bookings: [], error: '', reload: vi.fn() }),
+}));
+vi.mock('../hooks/usePublicServices.js', () => ({
+  default: () => ({ services: [], error: false, retry: vi.fn() }),
+}));
 vi.mock('@react-oauth/google', () => ({
   GoogleLogin: () => null,
   useGoogleOneTapLogin: () => {},
@@ -41,7 +47,7 @@ it('al abrir con sesión pide el perfil y saluda con el nombre del backend', asy
   getProfile.mockResolvedValue(PROFILE);
   renderAt('/mi-cuenta');
 
-  expect(await screen.findByRole('heading', { name: /de nuevo, Ana/ })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeTruthy();
   expect(getProfile).toHaveBeenCalledTimes(1);
   expect(JSON.parse(localStorage.getItem('authProfile'))).toEqual(PROFILE);
 });
@@ -79,7 +85,7 @@ it('si falla la red mantiene la sesión', async () => {
   getProfile.mockRejectedValue(new TypeError('Failed to fetch'));
   renderAt('/mi-cuenta');
 
-  expect(await screen.findByRole('heading', { name: /de nuevo, Lucía/ })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Hola, Lucía' })).toBeTruthy();
   expect(localStorage.getItem('authToken')).toBe('stored-session');
 });
 

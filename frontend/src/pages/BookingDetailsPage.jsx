@@ -1,27 +1,123 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { getBankTransferSettings, getMyBooking, startMercadoPagoCheckout, uploadTransferProof } from '../api/bookingsApi.js';
 import { redirectToMercadoPago } from '../api/mercadoPagoRedirect.js';
-import BookingStatus from '../components/BookingStatus.jsx';
-import PageHeading from '../components/ui/PageHeading.jsx';
-import '../styles/booking.css';
-import { formatDateTime } from '../utils/dateFormat.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { bookingReference, bookingSteps, isHoldExpired } from '../booking/bookingState.js';
+import { whatsappLink } from '../config/contact.js';
+import useNow from '../hooks/useNow.js';
+import { dateParts, longAppointment } from '../utils/businessDate.js';
+import { downloadBookingCalendar } from '../utils/calendar.js';
+import { formatMoney, formatMoneyShort } from '../utils/money.js';
+import { remainingTime } from '../utils/remainingTime.js';
+import { bookingStatusInfo } from '../components/bookingStatusInfo.js';
+import BookingProgress from '../components/client/BookingProgress.jsx';
+import CopyField from '../components/client/CopyField.jsx';
+import ProofUpload from '../components/client/ProofUpload.jsx';
+import StatusChip from '../components/client/StatusChip.jsx';
+import Icon from '../components/ui/Icon.jsx';
 
-function money(value) {
-  return new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' }).format(Number(value));
+const METHOD_LABELS = {
+  NO_UPFRONT: 'Sin anticipo', BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago',
+};
+
+function deadlineLabel(heldUntil) {
+  const { weekdayLong, day, month } = dateParts(heldUntil);
+  return `${weekdayLong} ${day} ${month}, ${heldUntil.slice(11, 16)}`;
 }
 
+/** Datos bancarios con botones para copiar y la subida del comprobante. */
+function TransferStep({ booking, settings, onUploaded, now }) {
+  const { profile } = useAuth();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const details = booking.transferDetails || (settings?.configured ? settings : null);
+  const amount = booking.requestedPaymentAmount ?? booking.agreedDeposit;
+  const left = remainingTime(booking.heldUntil, now);
+  const reference = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
+
+  async function upload(file) {
+    setUploading(true);
+    setError('');
+    try {
+      await uploadTransferProof(booking.bookingId, file);
+      await onUploaded();
+      return true;
+    } catch (cause) {
+      setError(cause.message || 'No pudimos recibir el comprobante. Intentá nuevamente.');
+      return false;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  if (isHoldExpired(booking, now)) {
+    return <p className="notice notice--warning">Venció el plazo para presentar el comprobante. Escribile a la estética si ya transferiste.</p>;
+  }
+  return (
+    <section className="detail-card" aria-labelledby="transfer-title">
+      <h2 id="transfer-title" className="detail-card__title">Datos para transferir</h2>
+      <p className="due-amount">{formatMoneyShort(amount)}</p>
+      {left && <p className="deadline">Transferí y subí el comprobante antes del {deadlineLabel(booking.heldUntil)} (quedan {left}).</p>}
+      {details ? <>
+        <dl className="copy-list">
+          <CopyField label="Banco" value={details.bankName} copyable={false} />
+          <CopyField label="Titular" value={details.accountHolder} copyable={false} />
+          <CopyField label={details.accountType || 'Cuenta'} value={details.accountNumber} />
+          <CopyField label="Moneda" value={details.currency} copyable={false} />
+          {reference && <CopyField label="Referencia" value={reference} />}
+        </dl>
+        {details.instructions && <p className="fine-print">{details.instructions}</p>}
+        <ProofUpload onSubmit={upload} uploading={uploading} />
+        {error && <p className="notice notice--error" role="alert">{error}</p>}
+      </> : <p className="notice">Los datos bancarios todavía no están disponibles. Escribile a la estética.</p>}
+    </section>
+  );
+}
+
+function MercadoPagoStep({ booking, initialError, now }) {
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState(initialError || '');
+  const left = remainingTime(booking.heldUntil, now);
+
+  async function pay() {
+    if (opening) return;
+    setOpening(true);
+    setError('');
+    try {
+      const checkout = await startMercadoPagoCheckout(booking.bookingId);
+      redirectToMercadoPago(checkout.checkoutUrl);
+    } catch (cause) {
+      setError(cause.code === 'BOOKING_HOLD_EXPIRED'
+        ? 'Venció el plazo de esta reserva. Elegí un nuevo horario.'
+        : cause.message || 'No pudimos abrir Mercado Pago. Intentá nuevamente.');
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  if (isHoldExpired(booking, now)) return <p className="notice notice--warning">Venció el plazo para pagar esta reserva.</p>;
+  return (
+    <section className="detail-card" aria-labelledby="online-title">
+      <h2 id="online-title" className="detail-card__title">Pago en línea</h2>
+      <p className="due-amount">{formatMoneyShort(booking.agreedPrice)}</p>
+      {left && <p className="deadline">Tenés {left} para completar el pago.</p>}
+      <button className="button button--primary button--block" type="button" onClick={pay} disabled={opening}>
+        {opening ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
+      </button>
+      {error && <p role="alert" className="notice notice--error">{error}</p>}
+    </section>
+  );
+}
+
+/** "Tu turno": estado en pasos, qué falta y hasta cuándo, y los datos del turno. */
 export default function BookingDetailsPage() {
   const { bookingId } = useParams();
+  const { state } = useLocation();
+  const now = useNow();
   const [booking, setBooking] = useState(null);
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState('');
-  const [file, setFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const [uploaded, setUploaded] = useState(false);
-  const [openingCheckout, setOpeningCheckout] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -32,102 +128,66 @@ export default function BookingDetailsPage() {
     return () => controller.abort();
   }, [bookingId]);
 
+  const needsBankSettings = booking?.paymentMethod === 'BANK_TRANSFER'
+    && booking.status === 'PENDING_PAYMENT' && !booking.transferDetails;
   useEffect(() => {
-    if (booking?.paymentMethod !== 'BANK_TRANSFER' || booking.transferDetails) return undefined;
+    if (!needsBankSettings) return undefined;
     const controller = new AbortController();
     getBankTransferSettings(controller.signal).then(setSettings).catch(() => {
-      if (!controller.signal.aborted) setUploadError('No pudimos consultar los datos bancarios.');
+      if (!controller.signal.aborted) setSettings({ configured: false });
     });
     return () => controller.abort();
-  }, [booking?.paymentMethod, booking?.transferDetails]);
+  }, [needsBankSettings]);
 
-  async function submitProof(event) {
-    event.preventDefault();
-    if (!file || uploading) return;
-    setUploading(true);
-    setUploadError('');
-    try {
-      await uploadTransferProof(bookingId, file);
-      setBooking(await getMyBooking(bookingId));
-      setUploaded(true);
-      setFile(null);
-    } catch (cause) {
-      setUploadError(cause.message || 'No pudimos recibir el comprobante. Intentá nuevamente.');
-    } finally {
-      setUploading(false);
-    }
+  async function reload() {
+    // El estado nuevo ("Transferencia en revisión") ya le cuenta a la clienta que llegó.
+    setBooking(await getMyBooking(bookingId));
   }
 
-  async function openCheckout() {
-    if (openingCheckout) return;
-    setOpeningCheckout(true);
-    setCheckoutError('');
-    try {
-      const checkout = await startMercadoPagoCheckout(bookingId);
-      redirectToMercadoPago(checkout.checkoutUrl);
-    } catch (cause) {
-      setCheckoutError(cause.code === 'BOOKING_HOLD_EXPIRED'
-        ? 'Venció el plazo de esta reserva. Elegí un nuevo horario.'
-        : cause.message || 'No pudimos abrir Mercado Pago. Intentá nuevamente.');
-    } finally {
-      setOpeningCheckout(false);
-    }
-  }
+  const whatsapp = booking && whatsappLink(`Hola, te escribo por mi reserva ${bookingReference(booking.bookingId)} `
+    + `de ${booking.serviceName}.`);
+  const pending = booking?.status === 'PENDING_PAYMENT';
+  const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
-  const bankDetails = booking?.transferDetails || settings;
-  const bankConfigured = Boolean(booking?.transferDetails || settings?.configured);
-  const holdExpired = booking?.heldUntil && new Date(booking.heldUntil).getTime() <= Date.now();
-
-  return <section className="container page-section booking-page">
-    <PageHeading title="Detalle de la reserva" description="Consultá el estado y los siguientes pasos de tu turno." />
-    {error && <div className="booking-alert" role="alert">{error}</div>}
+  return <section className="container page-section client-page">
+    <Link className="back-link" to="/mis-turnos"><Icon name="chevronLeft" size={16} />Mis turnos</Link>
+    {error && <div className="notice notice--error" role="alert">{error}</div>}
     {!error && !booking && <p role="status">Cargando reserva…</p>}
-    {booking && <div className="booking-content">
-      <BookingStatus booking={booking} />
-      <div className="booking-summary"><h2>{booking.serviceName}</h2><dl>
-        <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
-        <div><dt>Fecha y hora</dt><dd>{formatDateTime(booking.startsAt, 'full')}</dd></div>
-        <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
-        <div><dt>Medio de pago</dt><dd>{{ NO_UPFRONT: 'Sin anticipo', BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago' }[booking.paymentMethod] || 'Cuponera'}</dd></div>
-        <div><dt>Precio acordado</dt><dd>{money(booking.agreedPrice)}</dd></div>
-        <div><dt>Seña acordada</dt><dd>{money(booking.agreedDeposit)}</dd></div>
-        {booking.requestedPaymentAmount != null && <div><dt>Importe elegido</dt><dd>{money(booking.requestedPaymentAmount)}</dd></div>}
-        {booking.heldUntil && <div><dt>Horario retenido hasta</dt><dd>{formatDateTime(booking.heldUntil, 'short')}</dd></div>}
-      </dl></div>
-      {booking.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT'
-        && <div className="booking-summary">
-          <h2>Pago en línea</h2>
-          <p>Mercado Pago cobrará el precio completo acordado: {money(booking.agreedPrice)}.</p>
-          {holdExpired ? <p>Venció el plazo para pagar esta reserva.</p> : <button
-            className="button button--primary" type="button" onClick={openCheckout}
-            disabled={openingCheckout}>
-            {openingCheckout ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
-          </button>}
-          {checkoutError && <p role="alert" className="booking-alert">{checkoutError}</p>}
-        </div>}
-      {booking.paymentMethod === 'BANK_TRANSFER' && booking.status === 'PENDING_PAYMENT' && <div className="booking-summary">
-        <h2>Datos para transferir</h2>
-        {booking.requestedPaymentAmount != null && <p>Importe a transferir: <strong>{money(booking.requestedPaymentAmount)}</strong></p>}
-        {bankConfigured ? <><dl>
-          <div><dt>Banco</dt><dd>{bankDetails.bankName}</dd></div>
-          <div><dt>Titular</dt><dd>{bankDetails.accountHolder}</dd></div>
-          <div><dt>Tipo de cuenta</dt><dd>{bankDetails.accountType}</dd></div>
-          <div><dt>Número de cuenta</dt><dd>{bankDetails.accountNumber}</dd></div>
-          <div><dt>Moneda</dt><dd>{bankDetails.currency}</dd></div>
-        </dl>{bankDetails.instructions && <p>{bankDetails.instructions}</p>}
-        {holdExpired ? <p>Venció el plazo para presentar el comprobante. Contactá a la estética.</p>
-          : <form className="booking-proof-form" onSubmit={submitProof}>
-          <label htmlFor="transfer-proof">Comprobante de transferencia (PDF o imagen, hasta 10 MB)</label>
-          <input id="transfer-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-            onChange={(event) => setFile(event.target.files?.[0] || null)} />
-          <button className="button button--primary" type="submit" disabled={!file || uploading}>
-            {uploading ? 'Enviando comprobante…' : 'Enviar comprobante'}
-          </button>
-        </form>}</> : <p>Los datos bancarios todavía no están disponibles. Contactá a la estética.</p>}
-        {uploadError && <p className="booking-alert" role="alert">{uploadError}</p>}
-      </div>}
-      {uploaded && <p role="status">Comprobante recibido. La transferencia quedó pendiente de validación.</p>}
-    </div>}
-    <Link className="back-link" to="/mis-turnos">Volver a mis turnos</Link>
+    {booking && <>
+      {state?.justBooked && <p className="notice notice--success" role="status">
+        Listo, te guardamos el horario. {pending ? 'Falta un paso para confirmarlo.' : 'Te avisamos cuando quede confirmado.'}
+      </p>}
+      <header className="detail-header">
+        <h1>{booking.serviceName}</h1>
+        <p className="detail-header__when">{longAppointment(booking.startsAt)}</p>
+        <p className="detail-header__meta">con {booking.professionalName}</p>
+      </header>
+
+      <BookingProgress steps={bookingSteps(booking)} />
+      <div className="status-panel" role="status">
+        <StatusChip booking={booking} />
+        <p>{statusDescription}</p>
+      </div>
+
+      {pending && booking.paymentMethod === 'MERCADO_PAGO'
+        && <MercadoPagoStep booking={booking} initialError={state?.checkoutError} now={now} />}
+      {pending && booking.paymentMethod === 'BANK_TRANSFER'
+        && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
+
+      <dl className="detail-facts">
+        <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>
+        <div><dt>Precio</dt><dd>{formatMoney(booking.agreedPrice)}</dd></div>
+        {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
+        <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
+      </dl>
+
+      <div className="detail-links">
+        {booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED') && <button type="button"
+          className="text-button" onClick={() => downloadBookingCalendar(booking)}>
+          <Icon name="calendarPlus" size={18} />Agregar al calendario</button>}
+        {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
+          <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
+      </div>
+    </>}
   </section>;
 }

@@ -1,10 +1,12 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyBookingsPage from './MyBookingsPage.jsx';
 import BookingDetailsPage from './BookingDetailsPage.jsx';
 import { getMyBooking, getMyBookings, uploadTransferProof } from '../api/bookingsApi.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
   getMyBookings: vi.fn(),
   getMyBooking: vi.fn(),
@@ -15,61 +17,104 @@ vi.mock('../api/bookingsApi.js', () => ({
 
 const bookingId = '223e4567-e89b-42d3-a456-426614174000';
 const booking = {
-  bookingId, serviceName: 'Depilación', professionalName: 'Leniza',
+  bookingId, serviceId: 'service-1', serviceName: 'Depilación', professionalName: 'Leniza',
   startsAt: '2035-06-08T10:00:00', endsAt: '2035-06-08T11:00:00',
-  heldUntil: '2035-06-07T10:00:00', agreedPrice: 1000, agreedDeposit: 200,
+  heldUntil: '2035-06-07T10:00:00', agreedPrice: 1000, agreedDeposit: 200, requestedPaymentAmount: 200,
   paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT',
   transferDetails: {
     bankName: 'Banco de prueba', accountHolder: 'Leniza Acuña',
     accountType: 'Caja de ahorro', accountNumber: '12345', currency: 'UYU', instructions: '',
   },
 };
+const past = { ...booking, bookingId: '323e4567-e89b-42d3-a456-426614174000', serviceName: 'Masaje',
+  startsAt: '2020-01-10T15:00:00', status: 'ATTENDED', paymentMethod: 'CASH', transferDetails: null };
 
+beforeEach(() => useAuth.mockReturnValue({ profile: { firstName: 'Sofía', lastName: 'Pérez' } }));
 afterEach(() => vi.resetAllMocks());
 
-it('permite abrir una reserva propia y presentar su comprobante sin confirmar el pago', async () => {
+function open(path = '/mis-turnos') {
+  return render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/mis-turnos" element={<MyBookingsPage />} />
+    <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
+    <Route path="/tratamientos/:id" element={<p>Tratamiento elegido</p>} />
+  </Routes></MemoryRouter>);
+}
+
+it('separa próximos y anteriores y permite repetir un servicio realizado', async () => {
+  getMyBookings.mockResolvedValue([past, booking]);
+  open();
+  expect(await screen.findByRole('link', { name: 'Depilación' })).toBeTruthy();
+  expect(screen.getByText('Pendiente de comprobante')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Masaje' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Anteriores (1)' }));
+  expect(screen.getByRole('link', { name: 'Masaje' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Reservar de nuevo Masaje' }));
+  expect(screen.getByText('Tratamiento elegido')).toBeTruthy();
+});
+
+it('muestra pasos, importe y datos para copiar, y recibe el comprobante sin confirmar el pago', async () => {
   getMyBookings.mockResolvedValue([booking]);
   getMyBooking.mockResolvedValueOnce(booking).mockResolvedValueOnce({
     ...booking, status: 'PENDING_TRANSFER_VALIDATION',
   });
-  uploadTransferProof.mockResolvedValue({ proofId: '323e4567-e89b-42d3-a456-426614174000' });
+  uploadTransferProof.mockResolvedValue({ proofId: '423e4567-e89b-42d3-a456-426614174000' });
+  open();
 
-  render(<MemoryRouter initialEntries={['/mis-turnos']}><Routes>
-    <Route path="/mis-turnos" element={<MyBookingsPage />} />
-    <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
-  </Routes></MemoryRouter>);
-
-  expect(await screen.findByText('Depilación')).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Ver detalle' }));
-  expect(await screen.findByRole('heading', { name: 'Pendiente de comprobante' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('link', { name: 'Depilación' }));
+  const progress = await screen.findByRole('list', { name: 'Avance de la reserva' });
+  expect(within(progress).getByText('Pago')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByText('Banco de prueba')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copiar caja de ahorro' })).toBeTruthy();
+  expect(screen.getByText('Sofía Pérez')).toBeTruthy();
+  expect(screen.getByText('223E4567')).toBeTruthy();
 
   const file = new File(['%PDF-1.4'], 'comprobante.pdf', { type: 'application/pdf' });
-  fireEvent.change(screen.getByLabelText(/Comprobante de transferencia/), {
-    target: { files: [file] },
-  });
+  fireEvent.change(screen.getByLabelText(/Comprobante de transferencia/), { target: { files: [file] } });
+  expect(screen.getByText('comprobante.pdf')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Enviar comprobante' }));
-  expect(await screen.findByRole('heading', { name: 'Transferencia en revisión' })).toBeTruthy();
+  expect(await screen.findByText('Transferencia en revisión')).toBeTruthy();
+  expect(screen.getByText(/Recibimos el comprobante/)).toBeTruthy();
   expect(uploadTransferProof).toHaveBeenCalledWith(bookingId, file);
   expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+});
+
+it('rechaza un comprobante de más de 10 MB antes de enviarlo', async () => {
+  getMyBooking.mockResolvedValue(booking);
+  open('/mis-turnos/' + bookingId);
+  const input = await screen.findByLabelText(/Comprobante de transferencia/);
+  const big = new File(['x'], 'foto.jpg', { type: 'image/jpeg' });
+  Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+  fireEvent.change(input, { target: { files: [big] } });
+  expect(screen.getByRole('alert')).toHaveTextContent('más de 10 MB');
+  expect(screen.getByRole('button', { name: 'Enviar comprobante' })).toBeDisabled();
 });
 
 it.each([
   ['PAYMENT_REJECTED', 'REJECTED', 'Pago rechazado'],
   ['EXPIRED', 'APPROVED_BUT_BLOCKED', 'Pago aprobado, turno no disponible'],
-])('muestra el estado %s en Mis turnos y en el detalle', async (status, paymentStatus, title) => {
+])('muestra el estado %s en Mis turnos y en el detalle, sin acciones de pago', async (status, paymentStatus, title) => {
   const current = { ...booking, paymentMethod: 'MERCADO_PAGO', transferDetails: null,
     status, paymentStatus, paymentStatusReason: 'Requiere revisión' };
   getMyBookings.mockResolvedValue([current]);
   getMyBooking.mockResolvedValue(current);
+  open();
 
-  render(<MemoryRouter initialEntries={['/mis-turnos']}><Routes>
-    <Route path="/mis-turnos" element={<MyBookingsPage />} />
-    <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
-  </Routes></MemoryRouter>);
-
+  fireEvent.click(await screen.findByRole('button', { name: 'Anteriores (1)' }));
+  expect(screen.getByText(title)).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Depilación' }));
   expect(await screen.findByText(title)).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Ver detalle' }));
-  expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+  expect(screen.queryByRole('list', { name: 'Avance de la reserva' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Pagar con Mercado Pago' })).toBeNull();
+});
+
+it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago para reintentar', async () => {
+  const online = { ...booking, paymentMethod: 'MERCADO_PAGO', transferDetails: null };
+  getMyBooking.mockResolvedValue(online);
+  render(<MemoryRouter initialEntries={[{ pathname: '/mis-turnos/' + bookingId,
+    state: { justBooked: true, checkoutError: 'Mercado Pago no respondió.' } }]}>
+    <Routes><Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} /></Routes>
+  </MemoryRouter>);
+  expect(await screen.findByText(/te guardamos el horario/)).toBeTruthy();
+  expect(screen.getByRole('alert')).toHaveTextContent('Mercado Pago no respondió.');
+  expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled();
 });

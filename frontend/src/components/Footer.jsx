@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { visitorLinks } from './navigation/siteLinks.js';
 
 export default function Footer() {
   return (
@@ -12,13 +13,7 @@ export default function Footer() {
         <nav aria-label="Enlaces del pie de página">
           <h2>Enlaces útiles</h2>
           <div className="footer-links">
-            <Link to="/">Inicio</Link>
-            <Link to="/tratamientos">Tratamientos</Link>
-            <Link to="/reservar">Reservas</Link>
-            <Link to="/packs">Packs</Link>
-            <Link to="/contacto">Contacto</Link>
-            <Link to="/preguntas-frecuentes">Preguntas frecuentes</Link>
-            <Link to="/orientacion">Orientación inicial</Link>
+            {visitorLinks.map((link) => <Link key={link.to} to={link.to}>{link.label}</Link>)}
           </div>
         </nav>
       </div>

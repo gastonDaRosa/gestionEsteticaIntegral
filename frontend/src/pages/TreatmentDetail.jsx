@@ -1,177 +1,191 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getPublicService, getServiceAvailability, getServiceProfessionals } from '../api/catalogApi.js';
+import { getPublicService, getServiceProfessionals } from '../api/catalogApi.js';
 import { getBookingPreview } from '../api/bookingsApi.js';
+import { ANY_PROFESSIONAL, slotKey, visibleSlots } from '../booking/availability.js';
+import useDaysAvailability from '../hooks/useDaysAvailability.js';
+import { addDays, businessDate, shortAppointment } from '../utils/businessDate.js';
 import Button from '../components/ui/Button.jsx';
-import PageHeading from '../components/ui/PageHeading.jsx';
-import { serviceMoney } from './TreatmentCatalog.jsx';
-import '../styles/catalog.css';
+import ChoiceChips from '../components/client/ChoiceChips.jsx';
+import DayStrip from '../components/client/DayStrip.jsx';
+import SlotPicker from '../components/client/SlotPicker.jsx';
+import StickyActionBar from '../components/client/StickyActionBar.jsx';
+import ServiceThumb from '../components/client/ServiceThumb.jsx';
+import { serviceFacts } from '../catalog/serviceDisplay.js';
 
-function businessDate(offset = 0) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Montevideo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type) => parts.find((item) => item.type === type).value;
-  const date = new Date(Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day'))));
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
+// Cantidad de días visibles en la tira y hasta dónde se puede reservar.
+export const DAYS_PER_PAGE = 7;
+const MAX_DAYS_AHEAD = 365;
+const GONE = 'El servicio ya no se encuentra disponible.';
+
+function pageDates(offset) {
+  return Array.from({ length: DAYS_PER_PAGE }, (_, index) => addDays(businessDate(), offset + index));
 }
 
+/** Paso 1 de la reserva: elegir día y hora del tratamiento. */
 export default function TreatmentDetail({ id }) {
   const navigate = useNavigate();
   const [service, setService] = useState(null);
   const [professionals, setProfessionals] = useState([]);
-  const [selectedProfessional, setSelectedProfessional] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [date, setDate] = useState(() => businessDate(1));
-  const [queryDate, setQueryDate] = useState('');
-  const [slots, setSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [slotsError, setSlotsError] = useState('');
-  const [slotAttempt, setSlotAttempt] = useState(0);
-  const [selecting, setSelecting] = useState(false);
-  const selection = useRef(null);
+  const [professional, setProfessional] = useState(ANY_PROFESSIONAL);
+  const [offset, setOffset] = useState(0);
+  const [chosenDate, setChosenDate] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [verifying, setVerifying] = useState(false);
+  const [slotMessage, setSlotMessage] = useState('');
+  const verification = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setService(null);
     setError('');
-    setQueryDate('');
     Promise.all([getPublicService(id, controller.signal), getServiceProfessionals(id, controller.signal)])
-      .then(([data, availableProfessionals]) => {
-      if (!controller.signal.aborted) {
+      .then(([data, options]) => {
+        if (controller.signal.aborted) return;
         setService(data);
-        setProfessionals(availableProfessionals);
-        setSelectedProfessional((current) => availableProfessionals.some((option) =>
-          option.professionalServiceId === current) ? current
-          : availableProfessionals.length === 1 ? availableProfessionals[0].professionalServiceId : '');
-      }
-    }).catch((failure) => {
-      if (!controller.signal.aborted) setError(failure.status === 404
-        ? 'El servicio ya no se encuentra disponible.' : 'No pudimos consultar el servicio.');
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => { controller.abort(); selection.current?.abort(); };
+        setProfessionals(options);
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted) {
+          setError(failure.status === 404 ? GONE : 'No pudimos consultar el servicio.');
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => { controller.abort(); verification.current?.abort(); };
   }, [id, attempt]);
 
-  useEffect(() => {
-    if (!queryDate || !service) return undefined;
-    const controller = new AbortController();
-    setSlotsLoading(true);
-    setSlots([]);
-    setSlotsError('');
-    getServiceAvailability(id, queryDate, controller.signal).then((data) => {
-      if (!controller.signal.aborted) setSlots(data);
-    }).catch((failure) => {
-      if (controller.signal.aborted) return;
-      if (failure.status === 404) {
-        setService(null);
-        setError('El servicio ya no se encuentra disponible.');
-      } else setSlotsError('No pudimos consultar la disponibilidad. Podés reintentar.');
-    }).finally(() => { if (!controller.signal.aborted) setSlotsLoading(false); });
-    return () => controller.abort();
-  }, [id, queryDate, slotAttempt, service]);
+  const dates = useMemo(() => pageDates(offset), [offset]);
+  const { days, retry, refresh } = useDaysAvailability(id, dates,
+    { enabled: Boolean(service) && professionals.length > 0 });
 
-  async function choose(slot) {
-    if (selection.current || selecting) return;
+  const countFor = (date) => visibleSlots(days[date]?.slots || [], professional).length;
+  const firstAvailable = dates.find((date) => days[date]?.status === 'ready' && countFor(date) > 0);
+  const activeDate = chosenDate && dates.includes(chosenDate) ? chosenDate : firstAvailable || dates[0];
+  const activeDay = days[activeDate];
+  const slots = visibleSlots(activeDay?.slots || [], professional);
+  const anyDayFailed = dates.some((date) => days[date]?.status === 'error');
+  const serviceRemoved = dates.some((date) => days[date]?.error?.status === 404);
+
+  useEffect(() => {
+    if (serviceRemoved) { setService(null); setError(GONE); }
+  }, [serviceRemoved]);
+
+  function chooseDate(date) {
+    setChosenDate(date);
+    setSelected(null);
+    setSlotMessage('');
+  }
+
+  function changePage(step) {
+    setOffset((value) => Math.min(Math.max(value + step * DAYS_PER_PAGE, 0), MAX_DAYS_AHEAD));
+    setChosenDate(null);
+    setSelected(null);
+  }
+
+  function chooseProfessional(value) {
+    setProfessional(value);
+    setSelected(null);
+  }
+
+  async function continueToBooking() {
+    if (!selected || verifying) return;
     const controller = new AbortController();
-    selection.current = controller;
-    setSelecting(true);
-    setSlotsError('');
+    verification.current = controller;
+    setVerifying(true);
+    setSlotMessage('');
     try {
-      await getBookingPreview(slot.professionalServiceId, slot.startsAt, controller.signal);
+      await getBookingPreview(selected.professionalServiceId, selected.startsAt, controller.signal);
       if (!controller.signal.aborted) navigate('/reservar?' + new URLSearchParams({
-        professionalServiceId: slot.professionalServiceId, startsAt: slot.startsAt,
+        professionalServiceId: selected.professionalServiceId, startsAt: selected.startsAt,
       }));
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (failure.status === 404) {
         setService(null);
-        setSlots([]);
         setError('El servicio o el profesional ya no se encuentra disponible.');
       } else if (failure.status === 409) {
-        // Refresh first, then preserve the conflict message alongside the new options.
-        let fresh;
-        try {
-          fresh = await getServiceAvailability(id, queryDate, controller.signal);
-        } catch (refreshFailure) {
-          if (controller.signal.aborted) return;
-          setSlots([]);
-          if (refreshFailure.status === 404) {
-            setService(null);
-            setError('El servicio ya no se encuentra disponible.');
-          } else setSlotsError('No pudimos actualizar los horarios. Reintentá la consulta.');
-          return;
-        }
-        if (!controller.signal.aborted) {
-          setSlots(fresh);
-          setSlotsError('El horario seleccionado ya no está disponible. Elegí otro horario.');
-        }
-      } else setSlotsError('No pudimos verificar el horario. Podés reintentar.');
+        setSelected(null);
+        setSlotMessage('Ese horario se acaba de ocupar. Elegí otro.');
+        await refresh(activeDate, controller.signal).catch(() => {
+          if (!controller.signal.aborted) setSlotMessage('Ese horario se acaba de ocupar. Actualizá los horarios para ver los libres.');
+        });
+      } else {
+        setSlotMessage('No pudimos verificar el horario. Probá de nuevo.');
+      }
     } finally {
-      selection.current = null;
-      if (!controller.signal.aborted) setSelecting(false);
+      verification.current = null;
+      if (!controller.signal.aborted) setVerifying(false);
     }
   }
 
-  const visibleSlots = selectedProfessional
-    ? slots.filter((slot) => slot.professionalServiceId === selectedProfessional) : [];
+  if (loading) return <p role="status">Cargando tratamiento…</p>;
+  if (error) {
+    return <div className="notice notice--error" role="alert">
+      <p>{error}</p>
+      {!error.includes('ya no') && <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button>}
+    </div>;
+  }
+  if (!service) return null;
+
+  const chips = [{ value: ANY_PROFESSIONAL, label: 'Cualquiera' },
+    ...professionals.map((option) => ({ value: option.professionalServiceId, label: option.name }))];
 
   return <>
-    {loading && <p role="status">Cargando tratamiento…</p>}
-    {error && <div role="alert"><p>{error}</p>
-      {!error.includes('ya no') && <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button>}
-    </div>}
-    {service && !loading && <>
-      <PageHeading title={service.name} description={service.description || 'Conocé el servicio antes de reservar.'} />
-      <div className="catalog-card">
-        <dl className="catalog-facts">
-          <div><dt>Duración</dt><dd>{service.durationMinutes} minutos</dd></div>
-          <div><dt>Precio vigente</dt><dd>{serviceMoney(service.currentPrice)}</dd></div>
-          <div><dt>Seña prevista</dt><dd>{serviceMoney(service.currentDeposit)}</dd></div>
-        </dl>
-        <h2>Condiciones vigentes</h2>
-        <p className="catalog-description">{service.conditions || 'No se informaron condiciones adicionales.'}</p>
+    <header className="treatment-header">
+      <ServiceThumb service={service} />
+      <div>
+        <h1>{service.name}</h1>
+        <p className="treatment-header__facts">{serviceFacts(service)}</p>
       </div>
-      <h2>Consultar disponibilidad</h2>
-      <p>Horarios de Uruguay. Consultar o elegir un horario no lo retiene ni genera una reserva.</p>
-      {professionals.length > 0 ? <label className="catalog-professional" htmlFor="availability-professional">
-        Profesional
-        <select id="availability-professional" value={selectedProfessional}
-          onChange={(event) => setSelectedProfessional(event.target.value)}>
-          {professionals.length > 1 && <option value="">Elegí un profesional</option>}
-          {professionals.map((professional) => <option key={professional.professionalServiceId}
-            value={professional.professionalServiceId}>{professional.name}</option>)}
-        </select>
-      </label> : <p>Este tratamiento todavía no tiene profesionales disponibles para reservar.</p>}
-      <form className="catalog-date" onSubmit={(event) => {
-        event.preventDefault(); setQueryDate(date); setSlotAttempt((value) => value + 1);
-      }}>
-        <label htmlFor="availability-date">Día de la consulta</label>
-        <input id="availability-date" type="date" required value={date}
-          min={businessDate()} max={businessDate(365)} disabled={selecting}
-          onChange={(event) => setDate(event.target.value)} />
-        <Button type="submit" disabled={selecting || slotsLoading}>Consultar horarios</Button>
-      </form>
-      {slotsLoading && <p role="status">Consultando disponibilidad…</p>}
-      {slotsError && <div role="alert"><p>{slotsError}</p>
-        <Button disabled={selecting} onClick={() => setSlotAttempt((value) => value + 1)}>Reintentar consulta</Button>
-      </div>}
-      {queryDate && !slotsLoading && <div aria-live="polite">
-        <h3>Horarios para {queryDate.split('-').reverse().join('/')}</h3>
-        {!selectedProfessional && professionals.length > 0 && <p>Elegí un profesional para ver sus horarios.</p>}
-        {selectedProfessional && !visibleSlots.length && !slotsError &&
-          <p>No hay horarios disponibles para este día. Consultá otra fecha o tratamiento.</p>}
-        <div className="catalog-slots">{visibleSlots.map((slot) => <Button key={slot.professionalServiceId + slot.startsAt}
-          variant="secondary" disabled={selecting} onClick={() => choose(slot).catch((failure) => {
-            if (failure.name !== 'AbortError') setSlotsError('No pudimos actualizar los horarios. Reintentá la consulta.');
-          })}>
-          {slot.startsAt.slice(11, 16)} · {slot.professionalName}
-        </Button>)}</div>
-      </div>}
-      {selecting && <p role="status">Verificando el horario…</p>}
-    </>}
+    </header>
+    {service.description && <p className="treatment-description">{service.description}</p>}
+    {service.conditions && <details className="treatment-conditions">
+      <summary>Condiciones del servicio</summary>
+      <p>{service.conditions}</p>
+    </details>}
+
+    {professionals.length === 0 ? (
+      <div className="notice">
+        <p>Este tratamiento todavía no tiene profesionales disponibles para reservar.</p>
+      </div>
+    ) : (
+      <section className="booking-step" aria-labelledby="schedule-title">
+        <h2 id="schedule-title" className="visually-hidden">Elegí día y hora</h2>
+        {professionals.length > 1 && <>
+          <span className="section-label" id="professional-label">Con quién</span>
+          <ChoiceChips label="Profesional" options={chips} value={professional}
+            onChange={chooseProfessional} disabled={verifying} />
+        </>}
+        <DayStrip dates={dates} days={days} selected={activeDate} onSelect={chooseDate}
+          countFor={countFor} onPrevious={() => changePage(-1)} onNext={() => changePage(1)}
+          canGoBack={offset > 0} canGoForward={offset + DAYS_PER_PAGE <= MAX_DAYS_AHEAD} />
+
+        {slotMessage && <p className="notice notice--warning" role="alert">{slotMessage}</p>}
+        {anyDayFailed && !serviceRemoved && <div className="notice notice--error" role="alert">
+          <p>No pudimos consultar algunos días.</p>
+          <Button variant="secondary" onClick={retry}>Reintentar</Button>
+        </div>}
+        {(!activeDay || activeDay.status === 'loading') && <p role="status">Buscando horarios…</p>}
+        {activeDay?.status === 'ready' && (slots.length ? (
+          <SlotPicker slots={slots} selectedKey={selected && slotKey(selected)} disabled={verifying}
+            onSelect={setSelected} />
+        ) : (
+          <p className="empty-hint">No quedan horarios este día. {firstAvailable
+            ? 'Probá con un día marcado con un punto.' : 'Mirá los días siguientes.'}</p>
+        ))}
+        <p className="fine-print">Horarios de Uruguay. El horario se reserva recién cuando confirmás en el paso siguiente.</p>
+      </section>
+    )}
+
+    {professionals.length > 0 && <StickyActionBar label="Horario elegido"
+      title={selected ? shortAppointment(selected.startsAt) : 'Elegí un horario'}
+      detail={selected ? 'con ' + selected.professionalName : serviceFacts(service)}>
+      <button type="button" className="button button--primary" disabled={!selected || verifying}
+        onClick={continueToBooking}>{verifying ? 'Verificando…' : 'Continuar'}</button>
+    </StickyActionBar>}
   </>;
 }

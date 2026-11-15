@@ -128,16 +128,6 @@ h2 {
 .button--secondary:hover {
   background: var(--color-primary-light);
 }
-.button--category {
-  background: var(--color-bg);
-  border-color: var(--color-border);
-  color: var(--color-text);
-  min-height: 96px;
-  text-align: center;
-}
-.button--category:hover {
-  background: var(--color-primary-light);
-}
 .site-header {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
@@ -276,18 +266,6 @@ h2 {
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
-.home-section {
-  padding-block: 2rem;
-}
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-.wellbeing-section {
-  padding-block: 1rem;
-}
 .wellbeing-card {
   padding: 2rem 1.5rem;
   background: var(--color-primary-light);
@@ -402,12 +380,6 @@ h2 {
   }
   .hero-content {
     padding-block: 6rem;
-  }
-  .category-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .home-section {
-    padding-block: 2.5rem;
   }
   .wellbeing-card {
     padding: 3rem;

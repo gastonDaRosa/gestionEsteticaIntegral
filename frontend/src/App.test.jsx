@@ -5,6 +5,12 @@ import App from './App.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 
 vi.mock('./auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('./hooks/useMyBookings.js', () => ({
+  default: () => ({ bookings: [], error: '', reload: vi.fn() }),
+}));
+vi.mock('./hooks/usePublicServices.js', () => ({
+  default: () => ({ services: [], error: false, retry: vi.fn() }),
+}));
 
 vi.mock('@react-oauth/google', () => ({
   GoogleOAuthProvider: ({ children }) => children,
@@ -80,7 +86,9 @@ describe('Navegación pública', () => {
     renderApp('/mi-cuenta', 'ADMIN');
     const navigation = screen.getByRole('navigation', { name: 'Navegación principal' });
     expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href')).toBe('/mis-turnos');
-    expect(screen.getByRole('link', { name: /Ver mis turnos/ }).getAttribute('href')).toBe('/mis-turnos');
+    const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
+    expect(within(quick).getByRole('link', { name: 'Mis turnos' }).getAttribute('href')).toBe('/mis-turnos');
+    expect(within(quick).getByRole('link', { name: 'Perfil' }).getAttribute('href')).toBe('/mi-perfil');
   });
 
   it('muestra los accesos profesionales en el panel', () => {
@@ -122,7 +130,7 @@ describe('Navegación pública', () => {
       within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')
     ).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio público' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Hola/);
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
   });
 
@@ -136,18 +144,21 @@ describe('Navegación pública', () => {
     expect(screen.queryByRole('navigation', { name: 'Navegación administrativa' })).toBeNull();
   });
 
-  it('permite llegar a reservas desde el pie', () => {
+  it('el inicio público lleva a reservar y el pie solo muestra secciones con contenido', () => {
     renderApp();
-    fireEvent.click(screen.getByRole('link', { name: 'Reservas' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Solicitar una reserva');
-    expect(screen.queryByRole('button', { name: /confirmar/i })).toBeNull();
+    const footer = screen.getByRole('navigation', { name: 'Enlaces del pie de página' });
+    ['Packs', 'Reservas', 'Preguntas frecuentes', 'Orientación inicial'].forEach((name) =>
+      expect(within(footer).queryByRole('link', { name })).toBeNull());
+    expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Reservar un turno' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tratamientos');
   });
 
   it('recupera una ruta administrativa inexistente sin mostrar operaciones', () => {
     renderApp('/admin/no-existe', 'ADMIN');
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Volver al inicio' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Qué bueno verte/);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Hola/);
   });
   it('redirige una ruta administrativa inexistente al acceso del personal sin sesión', () => {
     renderApp('/admin/no-existe');
@@ -211,14 +222,11 @@ describe('Navegación pública', () => {
     }
   );
 
-  it('permite acceder a preguntas frecuentes y orientación desde el pie y continuar al catálogo', () => {
-    renderApp();
-    const footer = screen.getByRole('navigation', { name: 'Enlaces del pie de página' });
-    fireEvent.click(within(footer).getByRole('link', { name: 'Preguntas frecuentes' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Preguntas frecuentes');
-    fireEvent.click(within(footer).getByRole('link', { name: 'Orientación inicial' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Orientación inicial');
-    fireEvent.click(screen.getByRole('link', { name: 'Ver tratamientos' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tratamientos');
+  it.each([
+    ['/preguntas-frecuentes', 'Preguntas frecuentes'],
+    ['/orientacion', 'Orientación inicial'],
+  ])('mantiene accesible %s aunque todavía no esté en el menú', (path, title) => {
+    renderApp(path);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
   });
 });

@@ -7,6 +7,12 @@ import { authenticateWithGoogle } from '../api/authApi.js';
 import { authResponse } from '../test/fixtures/auth.js';
 
 vi.mock('../api/authApi.js', () => ({ authenticateWithGoogle: vi.fn() }));
+vi.mock('../hooks/useMyBookings.js', () => ({
+  default: () => ({ bookings: [], error: '', reload: vi.fn() }),
+}));
+vi.mock('../hooks/usePublicServices.js', () => ({
+  default: () => ({ services: [], error: false, retry: vi.fn() }),
+}));
 vi.mock('@react-oauth/google', () => ({
   GoogleLogin: ({ onSuccess }) => (
     <button onClick={() => onSuccess({ credential: 'google-test' })}>Continuar con Google</button>
@@ -29,7 +35,7 @@ it('lleva a Mi cuenta al ingresar y vuelve al acceso público al salir', async (
   authenticateWithGoogle.mockResolvedValue(authResponse({ accessToken: 'session-test' }));
   renderSession('/ingresar');
   fireEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }));
-  expect(await screen.findByRole('heading', { name: /Qué bueno verte/ })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /^Hola/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Registrarse' })).toBeNull();
   fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
@@ -48,7 +54,7 @@ it.each(['/', '/ingresar', '/registrarse', '/mi-cuenta'])(
     localStorage.setItem('authToken', 'stored-session');
     localStorage.setItem('authTokenExpiresAt', String(Date.now() + 3600000));
     renderSession(path);
-    expect(screen.getByRole('heading', { name: /Qué bueno verte/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Hola/ })).toBeTruthy();
   }
 );
 
@@ -66,13 +72,13 @@ it('personaliza la bienvenida y conecta los accesos de la cuenta', () => {
   localStorage.setItem('authTokenExpiresAt', String(Date.now() + 3600000));
   localStorage.setItem('authProfile', JSON.stringify({ firstName: 'Lucía' }));
   renderSession('/mi-cuenta');
-  expect(screen.getByRole('heading', { name: /de nuevo, Lucía/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Ver mis turnos' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Hola, Lucía' })).toBeTruthy();
+  expect(screen.getByText('No tenés turnos reservados')).toBeTruthy();
+  const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
+  fireEvent.click(within(quick).getByRole('link', { name: 'Mis turnos' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Mis turnos' })).toBeTruthy();
-  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Inicio' }));
-  fireEvent.click(screen.getByRole('link', { name: 'Mis cuponeras' }));
-  expect(screen.getByRole('heading', { level: 1, name: 'Mis cuponeras' })).toBeTruthy();
-  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Inicio' }));
-  fireEvent.click(within(screen.getByRole('region', { name: 'Tu cuenta' })).getByRole('link', { name: 'Mi perfil' }));
+  fireEvent.click(within(quick).getByRole('link', { name: 'Perfil' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeTruthy();
+  fireEvent.click(within(quick).getByRole('link', { name: 'Inicio' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Hola, Lucía' })).toBeTruthy();
 });

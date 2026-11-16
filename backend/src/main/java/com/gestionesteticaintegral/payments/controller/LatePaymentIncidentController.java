@@ -1,4 +1,5 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.controller;
+
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

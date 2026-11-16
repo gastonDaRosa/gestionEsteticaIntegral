@@ -28,6 +28,11 @@ solicitud de reservas (#15). La restricción de estado en el dominio sí forma p
 de esta issue y debe reutilizarse en esos flujos.
 
 El listado muestra nombre, duración en minutos, precio y seña en pesos uruguayos.
+Desde el botón **Editar** de cada tarjeta se modifican el precio y la seña en
+pesos uruguayos. Al cambiar los importes, la seña queda configurada como importe
+fijo, incluso si antes se utilizaba porcentaje o pago total. Los medios de pago
+se administran desde la configuración global de pagos.
+
 La interfaz contempla carga, listado vacío, reintento de carga, formulario de alta
 y edición, cancelación, errores por campo y confirmaciones. Mientras se guarda,
 se deshabilitan los controles para evitar solicitudes repetidas.

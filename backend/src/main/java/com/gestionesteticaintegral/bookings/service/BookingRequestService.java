@@ -3,8 +3,7 @@ package com.gestionesteticaintegral.bookings.service;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
 
-import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
-import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payments.service.MercadoPagoOrdersClient;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -35,7 +34,7 @@ public class BookingRequestService {
     private final BookingRepository bookings;
     private final ProfessionalServiceRepository offerings;
     private final AgendaService agenda;
-    private final BankTransferSettingsService transferSettings;
+    private final com.gestionesteticaintegral.payments.service.PaymentSettingsService paymentSettings;
     private final MercadoPagoOrdersClient mercadoPago;
     private final Clock agendaClock;
     private final jakarta.persistence.EntityManager entities;
@@ -73,10 +72,11 @@ public class BookingRequestService {
         entities.refresh(treatment, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         if (command.conditionsVersion() != null && command.conditionsVersion() != treatment.getVersion())
             throw new ConflictException("PAYMENT_CONDITIONS_CHANGED", "Las condiciones cambiaron. Revisá el resumen actualizado");
+        var global = paymentSettings.lockCurrent();
+        if (command.settingsVersion() != null && command.settingsVersion() != global.getVersion())
+            throw new ConflictException("PAYMENT_CONDITIONS_CHANGED", "Los medios o plazos cambiaron. Revisá el resumen actualizado");
         var conditions = treatment.getPaymentConditions();
-        var choice = command.paymentMethod() == PaymentMethod.CASH
-                || command.paymentMethod() == PaymentMethod.MERCADO_PAGO ? PaymentChoice.FULL
-                : command.paymentChoice() == null ? PaymentChoice.DEPOSIT : command.paymentChoice();
+        var choice = command.paymentChoice() == null ? PaymentChoice.DEPOSIT : command.paymentChoice();
         var amount = choice == PaymentChoice.FULL ? treatment.getCurrentPrice()
                 : conditions.requiredAmount(treatment.getCurrentPrice());
         if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO
@@ -87,13 +87,22 @@ public class BookingRequestService {
         if (command.paymentMethod() == PaymentMethod.MERCADO_PAGO && !mercadoPago.isConfigured())
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
                     "Mercado Pago no está configurado para recibir pagos");
-        if ((command.paymentMethod() == PaymentMethod.CASH
-                && (conditions.requiredAmount(treatment.getCurrentPrice()).signum() > 0
-                        || treatment.getCurrentPrice().signum() == 0))
-                || !conditions.allows(command.paymentMethod(), amount))
+        boolean allowed = switch (command.paymentMethod()) {
+            case MERCADO_PAGO -> global.isMercadoPagoEnabled() && amount.signum() > 0;
+            case BANK_TRANSFER -> global.isTransferEnabled() && amount.signum() > 0;
+            case CASH -> global.isCashEnabled() && amount.signum() == 0 && treatment.getCurrentPrice().signum() > 0;
+            case NO_UPFRONT -> amount.signum() == 0
+                    && (treatment.getCurrentPrice().signum() == 0 || global.isCashEnabled());
+        };
+        if (!allowed)
             throw new BusinessRuleException("PAYMENT_METHOD_UNAVAILABLE", "El medio de pago no está habilitado para esta operación");
-        var bankSettings = command.paymentMethod() == PaymentMethod.BANK_TRANSFER
-                ? transferSettings.configuredEntity() : null;
+        com.gestionesteticaintegral.domain.BankTransferSettings bankSettings = null;
+        if (command.paymentMethod() == PaymentMethod.BANK_TRANSFER) {
+            var accounts = paymentSettings.accounts();
+            bankSettings = accounts.stream().filter(account -> command.bankAccountId() == null
+                    || account.getId().equals(command.bankAccountId())).findFirst().orElseThrow(() ->
+                    new BusinessRuleException("BANK_TRANSFER_UNAVAILABLE", "La cuenta bancaria ya no está disponible"));
+        }
         var endsAt = command.startsAt().plusMinutes(treatment.getDurationMinutes());
 
         // This pessimistic lock is held until the booking insert commits or rolls back.
@@ -101,7 +110,7 @@ public class BookingRequestService {
 
         var now = LocalDateTime.now(agendaClock).truncatedTo(ChronoUnit.MICROS);
         int holdHours = command.paymentMethod() == PaymentMethod.CASH || command.paymentMethod() == PaymentMethod.NO_UPFRONT
-                ? 24 : 12;
+                ? global.getApprovalHoldHours() : global.getPaymentHoldHours();
         var heldUntil = now.plusHours(holdHours);
         if (heldUntil.isAfter(command.startsAt())) heldUntil = command.startsAt();
 
@@ -109,14 +118,16 @@ public class BookingRequestService {
                 heldUntil, treatment.getCurrentPrice(), treatment.getCurrentDeposit(),
                 command.paymentMethod(), command.requestKey(), signature, now);
         if (bankSettings != null) booking.captureTransferDetails(bankSettings);
-        booking.capturePaymentConditions(choice, amount, conditions.snapshot(treatment.getCurrentPrice()));
+        booking.capturePaymentConditions(choice, amount, conditions.snapshot(treatment.getCurrentPrice(), global));
         return BookingRequestResult.from(bookings.saveAndFlush(booking));
     }
 
     private static String signature(BookingRequestCommand command) {
         String base = command.professionalServiceId() + "|" + command.startsAt() + "|" + command.paymentMethod();
         // Preserve signatures of requests made before CU21; new clients also bind their choice and preview version.
-        return command.paymentChoice() == null && command.conditionsVersion() == null ? base
+        String signature = command.paymentChoice() == null && command.conditionsVersion() == null ? base
                 : base + "|" + command.paymentChoice() + "|" + command.conditionsVersion();
+        return command.settingsVersion() == null && command.bankAccountId() == null ? signature
+                : signature + "|" + command.settingsVersion() + "|" + command.bankAccountId();
     }
 }

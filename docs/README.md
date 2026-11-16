@@ -25,6 +25,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Migraciones con Flyway](desarrollo/migraciones-flyway.md)
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
+- [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 
 ## Entregas históricas

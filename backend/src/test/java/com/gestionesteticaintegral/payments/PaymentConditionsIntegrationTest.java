@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.gestionesteticaintegral.TestcontainersConfiguration;
 import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.payment.HttpMercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payments.service.HttpMercadoPagoOrdersClient;
 import com.gestionesteticaintegral.repository.*;
 
 @SpringBootTest(properties = "app.integrations.mercado-pago.access-token=synthetic-test-token")
@@ -34,14 +34,58 @@ class PaymentConditionsIntegrationTest {
     @Autowired TreatmentServiceRepository services;
     @Autowired UserRepository users;
     @Autowired JwtService jwt;
+    @Autowired com.gestionesteticaintegral.payments.service.PaymentSettingsService globalPayments;
+    @Autowired PaymentSettingsRepository paymentSettings;
+    @Autowired org.springframework.transaction.support.TransactionTemplate transactions;
     @Autowired com.gestionesteticaintegral.payments.service.BankTransferSettingsService bankSettings;
     @MockitoSpyBean PaymentConditionsRevisionRepository revisions;
     @MockitoSpyBean HttpMercadoPagoOrdersClient mercadoPago;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     @BeforeEach void configureBank() {
+        transactions.executeWithoutResult(status -> paymentSettings.lockCurrent().orElseThrow().update(true, true, false, 12, 24));
         bankSettings.update(new com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails(
                 true, "Banco", "Titular", "Caja de ahorro", "12345", "UYU", ""));
+    }
+
+    @Test void globalSettingsPersistMultipleAccountsAndRejectStaleUpdates() throws Exception {
+        var token = token(Role.ADMIN);
+        String payload = """
+                {"transferEnabled":true,"cashEnabled":true,"mercadoPagoEnabled":false,
+                 "paymentHoldHours":6,"approvalHoldHours":30,"version":%d,"accounts":[
+                 {"bankName":"Banco A","accountHolder":"Leniza","accountType":"CA","accountNumber":"111","currency":"UYU","instructions":""},
+                 {"bankName":"Banco B","accountHolder":"Leniza","accountType":"CA","accountNumber":"222","currency":"UYU","instructions":""}]}
+                """.formatted(globalPayments.get().version());
+        mvc.perform(put("/api/v1/admin/payment-settings").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andDo(result -> { if (result.getResolvedException() != null) throw result.getResolvedException(); })
+                .andExpect(status().isOk()).andExpect(jsonPath("accounts.length()").value(2))
+                .andExpect(jsonPath("paymentHoldHours").value(6)).andExpect(jsonPath("approvalHoldHours").value(30));
+        mvc.perform(get("/api/v1/admin/payment-settings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("accounts[1].accountNumber").value("222"));
+        // Account ordering uses stable IDs; account membership, not presentation order, is the contract.
+        assertThat(globalPayments.get().accounts()).extracting(item -> item.accountNumber()).containsExactlyInAnyOrder("111", "222");
+        mvc.perform(put("/api/v1/admin/payment-settings").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isConflict());
+        // Editing a saved configuration updates account rows rather than losing them after a bulk delete.
+        var saved = globalPayments.get();
+        var edited = globalPayments.update(new com.gestionesteticaintegral.payments.dto.PaymentSettingsRequest(
+                true, true, false, new BigDecimal("8"), new BigDecimal("24"), saved.version(), saved.accounts()));
+        assertThat(edited.accounts()).hasSize(2);
+        assertThat(edited.paymentHoldHours()).isEqualTo(8);
+    }
+
+    @Test void invalidGlobalUpdateDoesNotRemoveExistingAccounts() throws Exception {
+        var token = token(Role.ADMIN);
+        var before = globalPayments.get();
+        String payload = """
+                {"transferEnabled":true,"cashEnabled":false,"mercadoPagoEnabled":false,
+                 "paymentHoldHours":12,"approvalHoldHours":24,"version":%d,"accounts":[]}
+                """.formatted(before.version());
+        mvc.perform(put("/api/v1/admin/payment-settings").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(globalPayments.get().accounts()).isEqualTo(before.accounts());
     }
 
     private TreatmentService service() {
@@ -82,42 +126,14 @@ class PaymentConditionsIntegrationTest {
         assertThat(services.findById(service.getId()).orElseThrow().getCurrentDeposit()).isEqualByComparingTo("250");
     }
 
-    @Test void adminCanEnableAndDisableMercadoPagoAndTheApiReportsBothFlags() throws Exception {
+    @Test void serviceUpdateOnlyChangesDepositAndReportsGlobalMethods() throws Exception {
         var service = service();
         var token = token(Role.ADMIN);
         mvc.perform(put(url(service)).header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(body(service.getVersion(), "25", true)))
-                .andExpect(status().isOk()).andExpect(jsonPath("mercadoPagoEnabled").value(true))
-                .andExpect(jsonPath("mercadoPagoAvailable").value(true));
-        assertThat(services.findById(service.getId()).orElseThrow()
-                .getPaymentConditions().isMercadoPagoEnabled()).isTrue();
-        assertThat(revisions.findByServiceIdOrderByChangedAtDescIdDesc(service.getId()))
-                .first().extracting(item -> item.getSnapshot()).asString().contains("mercadoPago=true");
-
-        var response = mvc.perform(get(url(service)).header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk()).andExpect(jsonPath("mercadoPagoEnabled").value(true))
-                .andExpect(jsonPath("mercadoPagoAvailable").value(true)).andReturn()
-                .getResponse().getContentAsString();
-        assertThat(response).doesNotContain("synthetic-test-token");
-
-        var version = services.findById(service.getId()).orElseThrow().getVersion();
-        mvc.perform(put(url(service)).header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content(body(version, "25", false)))
-                .andExpect(status().isOk()).andExpect(jsonPath("mercadoPagoEnabled").value(false));
-        assertThat(services.findById(service.getId()).orElseThrow()
-                .getPaymentConditions().isMercadoPagoEnabled()).isFalse();
-    }
-
-    @Test void cannotEnableMercadoPagoWhenTheBackendIntegrationIsNotConfigured() throws Exception {
-        doReturn(false).when(mercadoPago).isConfigured();
-        var service = service();
-        var token = token(Role.ADMIN);
-        mvc.perform(get(url(service)).header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk()).andExpect(jsonPath("mercadoPagoAvailable").value(false));
-        mvc.perform(put(url(service)).header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content(body(service.getVersion(), "25", true)))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("code").value("MERCADO_PAGO_NOT_CONFIGURED"));
+                .andExpect(status().isOk()).andExpect(jsonPath("requiredAmount").value(250))
+                .andExpect(jsonPath("mercadoPagoEnabled").value(false));
+        assertThat(services.findById(service.getId()).orElseThrow().getPaymentConditions().isMercadoPagoEnabled()).isFalse();
     }
     @Test void rollbackIncludesPolicyWhenAuditWriteFails() throws Exception {
         var service = service();

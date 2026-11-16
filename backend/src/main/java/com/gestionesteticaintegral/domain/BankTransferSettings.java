@@ -30,6 +30,12 @@ public class BankTransferSettings {
 
     public static BankTransferSettings forMainLocation() { return new BankTransferSettings(); }
 
+    public static BankTransferSettings forAccount(String id) {
+        var account = new BankTransferSettings();
+        account.id = id;
+        return account;
+    }
+
     public void update(String bankName, String accountHolder, String accountType,
             String accountNumber, String currency, String instructions) {
         this.bankName = required(bankName, 120);

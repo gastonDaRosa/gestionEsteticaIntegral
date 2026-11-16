@@ -97,7 +97,7 @@ export default function BookingDetailsPage() {
       {booking.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT'
         && <div className="booking-summary">
           <h2>Pago en línea</h2>
-          <p>Mercado Pago cobrará el precio completo acordado: {money(booking.agreedPrice)}.</p>
+          <p>Mercado Pago cobrará el importe elegido: {money(booking.requestedPaymentAmount ?? booking.agreedPrice)}.</p>
           {holdExpired ? <p>Venció el plazo para pagar esta reserva.</p> : <button
             className="button button--primary" type="button" onClick={openCheckout}
             disabled={openingCheckout}>

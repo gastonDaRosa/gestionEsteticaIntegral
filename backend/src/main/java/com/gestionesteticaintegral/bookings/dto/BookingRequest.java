@@ -9,4 +9,5 @@ import jakarta.validation.constraints.NotNull;
 public record BookingRequest(
         @NotNull UUID professionalServiceId,
         @NotNull LocalDateTime startsAt,
-        @NotNull PaymentMethod paymentMethod, PaymentChoice paymentChoice, Long conditionsVersion) { }
+        @NotNull PaymentMethod paymentMethod, PaymentChoice paymentChoice, Long conditionsVersion,
+        Long settingsVersion, String bankAccountId) { }

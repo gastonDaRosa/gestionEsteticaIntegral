@@ -25,7 +25,7 @@ class PaymentConditionsTest {
         assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
                 DepositType.FIXED_AMOUNT, BigDecimal.ZERO, true, true, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
     }
-    @Test void invalidAmountsPercentagesAndMissingMethodsAreRejected() {
+    @Test void invalidAmountsAndPercentagesAreRejected() {
         for (String value : new String[]{"-1", "1234.51", "1.001"}) {
             assertThatThrownBy(() -> PaymentConditions.initial(new BigDecimal(value), PRICE))
                     .isInstanceOf(IllegalArgumentException.class);
@@ -34,13 +34,13 @@ class PaymentConditionsTest {
             assertThatThrownBy(() -> new PaymentConditions(PaymentMode.DEPOSIT, DepositType.PERCENTAGE,
                     new BigDecimal(value), true, true, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
         }
-        assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT,
-                null, null, false, false, false, PRICE)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new PaymentConditions(PaymentMode.FULL_PAYMENT,
+                null, null, false, false, false, PRICE).requiredAmount(PRICE)).isEqualByComparingTo(PRICE);
     }
     @Test void freeServicesCanRequestAdministrativeApprovalWithoutAPaymentMethod() {
         var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null, false, false, false, BigDecimal.ZERO);
         assertThat(terms.allows(PaymentMethod.NO_UPFRONT, BigDecimal.ZERO)).isTrue();
-        assertThatThrownBy(() -> terms.requiredAmount(PRICE)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(terms.requiredAmount(PRICE)).isEqualByComparingTo(PRICE);
     }
     @Test void mercadoPagoCanBeTheOnlyMethodForPositivePricesAndIsIncludedInSnapshot() {
         var terms = new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null,
@@ -49,17 +49,19 @@ class PaymentConditionsTest {
         assertThat(terms.isMercadoPagoEnabled()).isTrue();
         assertThat(terms.allows(PaymentMethod.MERCADO_PAGO, PRICE)).isTrue();
         assertThat(terms.snapshot(PRICE)).contains("mercadoPago=true");
-        assertThatThrownBy(() -> new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null,
-                false, false, true, BigDecimal.ZERO)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new PaymentConditions(PaymentMode.FULL_PAYMENT, null, null,
+                false, false, true, BigDecimal.ZERO).requiredAmount(BigDecimal.ZERO)).isEqualByComparingTo(BigDecimal.ZERO);
     }
-    @Test void configuredPercentageRecalculatesWithPriceAndCannotBeOverwrittenByCatalogDeposit() {
+    @Test void catalogEditReplacesPercentageWithTheEnteredFixedDeposit() {
         var service = new TreatmentService("Facial", 60, PRICE, new BigDecimal("200"));
         service.configurePaymentConditions(new PaymentConditions(PaymentMode.DEPOSIT,
                 DepositType.PERCENTAGE, new BigDecimal("20"), true, true, false, PRICE));
-        service.updateDetails("Facial", 60, new BigDecimal("1000"), service.getCurrentDeposit());
+        service.updateDetails("Facial", 60, new BigDecimal("1000"), new BigDecimal("200"));
         assertThat(service.getCurrentDeposit()).isEqualByComparingTo("200");
-        assertThatThrownBy(() -> service.updateDetails("Facial", 60, new BigDecimal("1000"), BigDecimal.TEN))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.getPaymentConditions().getDepositType()).isEqualTo(DepositType.FIXED_AMOUNT);
+        service.updateDetails("Facial", 60, new BigDecimal("1000"), BigDecimal.TEN);
+        assertThat(service.getPaymentConditions().requiredAmount(service.getCurrentPrice()))
+                .isEqualByComparingTo(BigDecimal.TEN);
     }
     @Test void fixedDepositPreventsReducingPriceBelowIt() {
         var service = new TreatmentService("Facial", 60, PRICE, new BigDecimal("200"));

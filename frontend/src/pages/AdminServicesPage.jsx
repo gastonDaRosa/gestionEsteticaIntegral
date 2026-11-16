@@ -16,8 +16,6 @@ import Icon from '../components/admin/Icon.jsx';
 import StatusBadge from '../components/admin/StatusBadge.jsx';
 import '../styles/admin-services.css';
 import Toast from '../components/admin/Toast.jsx';
-import PaymentConditionsDialog from '../components/admin/PaymentConditionsDialog.jsx';
-import { percentageAmount } from '../utils/paymentAmounts.js';
 
 const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 const statusLabels = { DRAFT: 'Borrador', PUBLISHED: 'Publicado', INACTIVE: 'Inactivo' };
@@ -40,16 +38,12 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
   function submit(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const configuredDeposit = service?.paymentMode === 'FULL_PAYMENT' ? data.get('currentPrice')
-      : service?.depositType === 'PERCENTAGE'
-        ? percentageAmount(data.get('currentPrice'), service.depositValue)
-        : service?.currentDeposit;
     // Los decimales viajan como texto para conservar su precisión hasta BigDecimal.
     onSave({
       name: data.get('name').trim(),
       durationMinutes: Number(data.get('durationMinutes')),
       currentPrice: data.get('currentPrice'),
-      currentDeposit: service ? configuredDeposit : data.get('currentDeposit'),
+      currentDeposit: data.get('currentDeposit'),
       description: data.get('description'),
       conditions: data.get('conditions'),
       waitingMinutes: Number(data.get('waitingMinutes')),
@@ -68,7 +62,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
             ['waitingMinutes', 'Espera posterior (minutos)', 'number', { min: 0, max: 1440, step: 1 }],
             ['currentPrice', 'Precio ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
             ['currentDeposit', 'Seña ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
-          ].filter(([name]) => !service || name !== 'currentDeposit').map(([name, label, type, attributes]) => (
+          ].map(([name, label, type, attributes]) => (
             <div className="service-field" key={name}>
               <label htmlFor={`service-${name}`}>{label}</label>
               <input
@@ -96,7 +90,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
             {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
           </div>)}
         </fieldset>
-        {service && <p>La seña y los medios de pago se configuran en Condiciones de pago.</p>}
+        <p>Los medios de pago se administran en la configuración de pagos.</p>
         {error && (
           <p className="service-error admin-alert" role="alert">
             {error}
@@ -150,8 +144,6 @@ function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose })
 }
 
 function ServicesContent() {
-  const { role } = useAuth();
-  const [paymentService, setPaymentService] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -346,10 +338,6 @@ function ServicesContent() {
                     >
                       Duplicar
                     </Button>
-                    {role === 'ADMIN' && service.status !== 'INACTIVE' && <Button variant="secondary"
-                      onClick={() => setPaymentService(service)} aria-label={`Condiciones de pago de ${service.name}`}>
-                      Condiciones de pago
-                    </Button>}
                     {service.status !== 'PUBLISHED' && (
                       <Button
                         variant="secondary"
@@ -385,15 +373,6 @@ function ServicesContent() {
               onClose={() => setConfirmation(null)}
             />
           )}
-          {paymentService && <PaymentConditionsDialog service={paymentService} onClose={() => {
-            setPaymentService(null); setAttempt((value) => value + 1);
-          }}
-            onSaved={(result) => {
-              setServices((items) => items.map((item) => item.id === result.serviceId
-                ? { ...item, currentDeposit: result.requiredAmount, paymentConditionsConfigured: true,
-                  paymentMode: result.paymentMode, depositType: result.depositType, depositValue: result.depositValue } : item));
-              setPaymentService(null); setNotice('Condiciones de pago actualizadas correctamente.');
-            }} />}
           {editing !== undefined && (
             <ServiceForm
               key={editing?.id || 'new'}

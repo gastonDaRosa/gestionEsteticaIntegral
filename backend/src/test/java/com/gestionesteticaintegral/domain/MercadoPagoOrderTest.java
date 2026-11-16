@@ -23,6 +23,7 @@ class MercadoPagoOrderTest {
         when(payment.getPurpose()).thenReturn(PaymentPurpose.FULL);
         when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
         when(payment.getAmount()).thenReturn(new BigDecimal("1250.00"));
+        when(booking.getRequestedPaymentAmount()).thenReturn(new BigDecimal("1250.00"));
 
         UUID key = UUID.randomUUID();
         MercadoPagoOrder order = new MercadoPagoOrder(
@@ -38,6 +39,24 @@ class MercadoPagoOrderTest {
         assertThatThrownBy(() -> order.recordCheckout("ORDTST-456",
                 "https://www.mercadopago.com.uy/checkout/456"))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test void depositOrderMustMatchTheChosenAmount() {
+        var booking = mock(Booking.class);
+        var payment = mock(Payment.class);
+        when(booking.getId()).thenReturn(UUID.randomUUID());
+        when(booking.getPaymentMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
+        when(booking.getRequestedPaymentAmount()).thenReturn(new BigDecimal("200"));
+        when(payment.getBooking()).thenReturn(booking);
+        when(payment.getMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
+        when(payment.getPurpose()).thenReturn(PaymentPurpose.DEPOSIT);
+        when(payment.getStatus()).thenReturn(PaymentStatus.PENDING);
+        when(payment.getAmount()).thenReturn(new BigDecimal("200"));
+        assertThat(new MercadoPagoOrder(booking, payment, UUID.randomUUID(), "UYU", LocalDateTime.now()).getAmount())
+                .isEqualByComparingTo("200");
+        when(payment.getAmount()).thenReturn(new BigDecimal("1000"));
+        assertThatThrownBy(() -> new MercadoPagoOrder(booking, payment, UUID.randomUUID(), "UYU", LocalDateTime.now()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

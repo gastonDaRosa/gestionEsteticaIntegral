@@ -100,12 +100,6 @@ public class TreatmentService {
 
     public void updateDetails(String name, int durationMinutes, BigDecimal currentPrice,
             BigDecimal currentDeposit) {
-        if (paymentConditionsConfigured) {
-            var required = paymentConditions.requiredAmount(currentPrice);
-            if (this.currentDeposit.compareTo(currentDeposit) != 0 && required.compareTo(currentDeposit) != 0)
-                throw new IllegalArgumentException("Editá la seña desde Condiciones de pago");
-            currentDeposit = required;
-        }
         if (name == null || name.isBlank() || name.trim().length() > 150) {
             throw new IllegalArgumentException("Service name is required");
         }
@@ -118,6 +112,13 @@ public class TreatmentService {
             throw new IllegalArgumentException("La seña no puede superar el precio");
         }
 
+        if (paymentConditionsConfigured
+                && (this.currentPrice.compareTo(currentPrice) != 0
+                    || this.currentDeposit.compareTo(currentDeposit) != 0)) {
+            paymentConditions = new PaymentConditions(PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT,
+                    currentDeposit, paymentConditions.isTransferEnabled(), paymentConditions.isCashEnabled(),
+                    paymentConditions.isMercadoPagoEnabled(), currentPrice);
+        }
         this.name = name.trim();
         this.durationMinutes = durationMinutes;
         this.currentPrice = currentPrice;

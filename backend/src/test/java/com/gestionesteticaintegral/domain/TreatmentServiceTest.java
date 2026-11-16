@@ -39,6 +39,26 @@ class TreatmentServiceTest {
         assertThat(service.getCurrentPrice()).isEqualByComparingTo(BigDecimal.TEN);
     }
 
+    @Test
+    void editsAmountsAfterConfiguringPercentageOrFullPayment() {
+        for (var mode : PaymentMode.values()) {
+            var service = new TreatmentService("Facial", 60, new BigDecimal("1000"), BigDecimal.ZERO);
+            service.configurePaymentConditions(new PaymentConditions(mode,
+                    mode == PaymentMode.DEPOSIT ? DepositType.PERCENTAGE : null,
+                    mode == PaymentMode.DEPOSIT ? new BigDecimal("25") : null,
+                    true, false, true, service.getCurrentPrice()));
+            service.updateDetails("Facial", 60, new BigDecimal("1200"), new BigDecimal("300"));
+            assertThat(service.getCurrentPrice()).isEqualByComparingTo("1200");
+            assertThat(service.getCurrentDeposit()).isEqualByComparingTo("300");
+            assertThat(service.getPaymentConditions().requiredAmount(service.getCurrentPrice()))
+                    .isEqualByComparingTo("300");
+            assertThat(service.getPaymentConditions().getDepositType()).isEqualTo(DepositType.FIXED_AMOUNT);
+            assertThat(service.getPaymentConditions().isMercadoPagoEnabled()).isTrue();
+            service.updateDetails("Facial", 60, new BigDecimal("1200"), BigDecimal.ZERO);
+            assertThat(service.getPaymentConditions().requiredAmount(service.getCurrentPrice())).isZero();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"-0.01", "10000000000.00", "1.001"})
     void rejectsAmountsOutsideTheModel(String amount) {

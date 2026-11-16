@@ -1,4 +1,4 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;

@@ -1,4 +1,4 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -93,7 +93,8 @@ public class MercadoPagoCheckoutService {
 
         var now = LocalDateTime.now(agendaClock).truncatedTo(ChronoUnit.MICROS);
         var payment = payments.saveAndFlush(Payment.forBooking(
-                booking, PaymentPurpose.FULL, booking.getAgreedPrice(), now));
+                booking, booking.getRequestedPaymentAmount().compareTo(booking.getAgreedPrice()) < 0
+                        ? PaymentPurpose.DEPOSIT : PaymentPurpose.FULL, booking.getRequestedPaymentAmount(), now));
         var order = orders.saveAndFlush(new MercadoPagoOrder(
                 booking, payment, UUID.randomUUID(), currency, now));
         return from(order);
@@ -111,7 +112,7 @@ public class MercadoPagoCheckoutService {
         if (booking.getPaymentMethod() != PaymentMethod.MERCADO_PAGO)
             throw new BusinessRuleException("INVALID_PAYMENT_METHOD",
                     "Esta reserva no se paga mediante Mercado Pago");
-        if (booking.getAgreedPrice().signum() <= 0)
+        if (booking.getRequestedPaymentAmount().signum() <= 0)
             throw new BusinessRuleException("INVALID_ONLINE_AMOUNT",
                     "El importe de la reserva debe ser positivo");
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT

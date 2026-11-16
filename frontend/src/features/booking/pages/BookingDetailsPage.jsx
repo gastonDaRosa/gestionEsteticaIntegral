@@ -80,6 +80,9 @@ function MercadoPagoStep({ booking, initialError, now }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState(initialError || '');
   const left = remainingTime(booking.heldUntil, now);
+  // Mercado Pago cobra lo que eligió la clienta: la seña o el total.
+  const amount = Number(booking.requestedPaymentAmount ?? booking.agreedPrice);
+  const balance = Number(booking.agreedPrice) - amount;
 
   async function pay() {
     if (opening) return;
@@ -101,8 +104,9 @@ function MercadoPagoStep({ booking, initialError, now }) {
   return (
     <section className="detail-card" aria-labelledby="online-title">
       <h2 id="online-title" className="detail-card__title">Pago en línea</h2>
-      <p className="due-amount">{formatMoneyShort(booking.agreedPrice)}</p>
+      <p className="due-amount">{formatMoneyShort(amount)}</p>
       {left && <p className="deadline">Tenés {left} para completar el pago.</p>}
+      {balance > 0 && <p className="fine-print">El resto, {formatMoneyShort(balance)}, lo pagás el día del turno.</p>}
       <button className="button button--primary button--block" type="button" onClick={pay} disabled={opening}>
         {opening ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
       </button>

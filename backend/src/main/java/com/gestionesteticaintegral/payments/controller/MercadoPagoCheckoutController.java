@@ -1,5 +1,6 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.controller;
 
+import com.gestionesteticaintegral.payments.service.MercadoPagoCheckoutService;
 import java.util.UUID;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -83,14 +83,16 @@ it('edita un servicio sin duplicarlo y permite cancelar', async () => {
   updateService.mockResolvedValue({ ...service, name: 'Facial completo' });
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar Facial' }));
-  expect(screen.queryByLabelText('Seña ($ UYU)')).toBeNull();
-  expect(screen.getByText('La seña y los medios de pago se configuran en Condiciones de pago.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Condiciones de pago/ })).toBeNull();
+  expect(document.getElementById('service-currentDeposit').value).toBe('200');
+  fireEvent.change(document.getElementById('service-currentPrice'), { target: { value: '1200' } });
+  fireEvent.change(document.getElementById('service-currentDeposit'), { target: { value: '300' } });
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Facial completo' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Editar servicio' }));
   expect(await screen.findByText('Servicio actualizado correctamente.')).toBeTruthy();
   expect(updateService).toHaveBeenCalledWith(
     'service-1',
-    expect.objectContaining({ name: 'Facial completo' })
+    expect.objectContaining({ name: 'Facial completo', currentPrice: '1200', currentDeposit: '300' })
   );
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Editar Facial completo' }));

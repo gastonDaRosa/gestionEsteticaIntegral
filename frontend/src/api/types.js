@@ -50,6 +50,8 @@
  * @property {string} serviceId
  * @property {number} price
  * @property {'DEPOSIT' | 'FULL_PAYMENT'} paymentMode
+ * @property {'FIXED_AMOUNT' | 'PERCENTAGE' | null} [depositType]
+ * @property {number | null} [depositValue]
  * @property {number} requiredAmount
  * @property {boolean} transferEnabled
  * @property {boolean} cashEnabled
@@ -59,6 +61,21 @@
  * @property {number} paymentHoldHours
  * @property {number} approvalHoldHours
  * @property {number} version
+ * @property {number} settingsVersion versión de la configuración global de pagos
+ * @property {BankTransferSettings[]} accounts cuentas para transferir; la primera es la principal
+ */
+
+/**
+ * Configuración global de pagos (payments/dto/PaymentSettingsResponse). Vale para todos los servicios.
+ * @typedef {object} PaymentSettings
+ * @property {boolean} transferEnabled
+ * @property {boolean} cashEnabled pago al asistir, solo en servicios con seña $0
+ * @property {boolean} mercadoPagoEnabled
+ * @property {boolean} [mercadoPagoAvailable] la integración tiene credenciales en el backend
+ * @property {number | ''} paymentHoldHours
+ * @property {number | ''} approvalHoldHours
+ * @property {number} version
+ * @property {BankTransferSettings[]} accounts
  */
 
 /**
@@ -95,6 +112,7 @@
  * @property {string} accountNumber
  * @property {string} currency
  * @property {string | null} instructions
+ * @property {string} [id] "MAIN" para la principal, "ACCOUNT_1"… para las demás
  */
 
 /**

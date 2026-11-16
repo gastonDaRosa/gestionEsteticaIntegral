@@ -79,7 +79,8 @@ public class BookingController {
         var clientId = clientProfiles.requireClientId(userId);
         var result = bookingRequests.request(new BookingRequestCommand(
                 clientId, request.professionalServiceId(), request.startsAt(),
-                request.paymentMethod(), requestKey, request.paymentChoice(), request.conditionsVersion()));
+                request.paymentMethod(), requestKey, request.paymentChoice(), request.conditionsVersion(),
+                request.settingsVersion(), request.bankAccountId()));
         return ResponseEntity.created(URI.create("/api/v1/bookings/" + result.bookingId()))
                 .body(result);
     }

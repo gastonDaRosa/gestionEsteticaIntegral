@@ -1,4 +1,4 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

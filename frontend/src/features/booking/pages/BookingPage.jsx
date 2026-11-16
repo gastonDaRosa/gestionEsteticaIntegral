@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { getBankTransferSettings, getBookingPreview, requestBooking, startMercadoPagoCheckout } from '../../../api/bookingsApi.js';
+import { getBookingPreview, requestBooking, startMercadoPagoCheckout } from '../../../api/bookingsApi.js';
 import { redirectToMercadoPago } from '../../../api/mercadoPagoRedirect.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { buildPaymentOptions, defaultPaymentOption, PAYMENT_METHODS } from '../paymentOptions.js';
@@ -9,7 +9,6 @@ import { formatMoneyShort } from '../../../utils/money.js';
 import Button from '../../../components/ui/Button.jsx';
 import EmptyState from '../../../components/ui/EmptyState.jsx';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
-import useApi from '../../../hooks/useApi.js';
 import PaymentOptionList from '../components/PaymentOptionList.jsx';
 import StickyActionBar from '../../../components/ui/StickyActionBar.jsx';
 
@@ -25,6 +24,15 @@ function nextStepNote(method) {
     return 'Al reservar te guardamos el horario para que transfieras y subas el comprobante. En el paso siguiente ves los datos y el plazo.';
   }
   return 'La estética revisa la solicitud y el turno queda confirmado cuando la aprueba.';
+}
+
+/** Plazo que corre desde que se pide el turno, según la configuración de pagos de la estética. */
+function holdNote(method, terms) {
+  if (!terms) return '';
+  if (method === MERCADO_PAGO || method === BANK_TRANSFER) {
+    return `Tenés ${terms.paymentHoldHours} horas para pagar; si no, el horario se libera.`;
+  }
+  return `La estética tiene ${terms.approvalHoldHours} horas para responder.`;
 }
 
 function submitErrorMessage(error) {
@@ -50,6 +58,7 @@ export default function BookingPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [optionId, setOptionId] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const requestKey = useRef(null);
@@ -68,6 +77,7 @@ export default function BookingPage() {
         if (controller.signal.aborted) return;
         setPreview(data);
         setOptionId(defaultPaymentOption(buildPaymentOptions(data), data)?.id || '');
+        setAccountId(data.paymentConditions?.accounts?.[0]?.id || '');
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -80,26 +90,20 @@ export default function BookingPage() {
   }, [selected, professionalServiceId, startsAt, previewAttempt]);
 
   const options = useMemo(() => buildPaymentOptions(preview), [preview]);
-  const offersTransfer = options.some((option) => option.method === BANK_TRANSFER);
-
-  const bank = useApi(getBankTransferSettings, { enabled: offersTransfer && isAuthenticated });
-  const bankSettings = bank.data;
-  const bankError = Boolean(bank.error);
-  const setBankSettings = bank.setData;
-
-  const transferReason = bankError ? 'No pudimos consultar los datos bancarios. Elegí otra forma de pago o reintentá más tarde.'
-    : bankSettings && !bankSettings.configured ? 'La estética todavía no cargó sus datos bancarios.' : '';
-  const unavailable = Object.fromEntries(options
-    .filter((option) => option.method === BANK_TRANSFER && transferReason)
-    .map((option) => [option.id, transferReason]));
-  const usable = options.filter((option) => !unavailable[option.id]);
-  const option = usable.find((item) => item.id === optionId) || usable[0] || null;
-  const waitingBank = option?.method === BANK_TRANSFER && !bankSettings?.configured;
-  const canSubmit = isAuthenticated && option && !waitingBank && !submitting;
+  const terms = preview?.paymentConditions;
+  const accounts = terms?.accounts || [];
+  const option = options.find((item) => item.id === optionId) || options[0] || null;
+  const choosesAccount = option?.method === BANK_TRANSFER && accounts.length > 1;
+  const canSubmit = isAuthenticated && option && !submitting;
 
   function chooseOption(id) {
     setOptionId(id);
     setSubmitError('');
+    requestKey.current = null;
+  }
+
+  function chooseAccount(id) {
+    setAccountId(id);
     requestKey.current = null;
   }
 
@@ -112,7 +116,8 @@ export default function BookingPage() {
     try {
       requestKey.current ||= crypto.randomUUID();
       booking = await requestBooking({ professionalServiceId, startsAt }, option.method,
-        requestKey.current, option.choice, preview.paymentConditions?.version);
+        requestKey.current, option.choice, terms?.version, terms?.settingsVersion,
+        option.method === BANK_TRANSFER ? accountId || undefined : undefined);
     } catch (error) {
       setSubmitting(false);
       if (error.status === 409 && error.code === 'SLOT_UNAVAILABLE') {
@@ -120,14 +125,14 @@ export default function BookingPage() {
         setPreviewError('Ese horario acaba de ocuparse. Elegí otro horario.');
         return;
       }
-      if (error.code === 'PAYMENT_CONDITIONS_CHANGED' || error.code === 'PAYMENT_METHOD_UNAVAILABLE') {
+      if (error.code === 'PAYMENT_CONDITIONS_CHANGED' || error.code === 'PAYMENT_METHOD_UNAVAILABLE'
+        || error.code === 'BANK_TRANSFER_UNAVAILABLE') {
         requestKey.current = null;
         setPreviewAttempt((value) => value + 1);
         setSubmitError('Las condiciones de pago cambiaron. Revisá las opciones actualizadas antes de reservar.');
         return;
       }
       if (error.status === 401) endSession();
-      if (error.code === 'BANK_TRANSFER_UNAVAILABLE') setBankSettings({ configured: false });
       setSubmitError(submitErrorMessage(error));
       return;
     }
@@ -185,11 +190,24 @@ export default function BookingPage() {
         <div className="split-layout__main">
           {options.length > 0 ? (
             <PaymentOptionList options={options} value={option?.id} onChange={chooseOption}
-              unavailable={unavailable} disabled={submitting || !isAuthenticated} />
+              disabled={submitting || !isAuthenticated} />
           ) : (
             <p className="notice notice--warning" role="alert">Este turno no tiene formas de pago disponibles en este momento. Escribile a la estética para reservarlo.</p>
           )}
-          {option && <p className="fine-print">{nextStepNote(option.method)}</p>}
+          {choosesAccount && <fieldset className="payment-options" disabled={submitting || !isAuthenticated}>
+            <legend className="section-label">¿A qué cuenta vas a transferir?</legend>
+            {accounts.map((account) => (
+              <label key={account.id} className={`payment-option${account.id === accountId ? ' is-selected' : ''}`}>
+                <input type="radio" name="bank-account" value={account.id}
+                  checked={account.id === accountId} onChange={() => chooseAccount(account.id)} />
+                <span className="payment-option__text">
+                  <strong>{account.bankName}</strong>
+                  <small>{account.accountType} · {account.accountNumber}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>}
+          {option && <p className="fine-print">{nextStepNote(option.method)} {holdNote(option.method, terms)}</p>}
 
           {submitError && <div className="notice notice--error" role="alert">
             <p>{submitError}</p>

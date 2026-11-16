@@ -1,205 +1,138 @@
-# CU21 — Condiciones de pago de servicios (issue #17)
+# CU21 — Configuración global de pagos y seña por servicio (#17, #28)
 
-## Alcance y decisiones acordadas
+## Alcance y reglas acordadas
 
-ADMIN puede consultar y configurar las condiciones de pago de un servicio desde
-**Servicios → Condiciones de pago**. La pantalla reutiliza los diálogos, botones,
-colores y adaptación móvil del panel existente. Primero se edita, luego se revisa
-un resumen y finalmente se confirma; volver a editar o cancelar no guarda datos.
+Solo ADMIN configura pagos. En **Configuración → Configuración de pagos**
+(`/admin/pagos`) define para todo el centro:
 
-Esta entrega cubre servicios. Las cuponeras quedan fuera del alcance acordado.
-Mercado Pago puede habilitarse por servicio cuando el backend tiene configurada
-la integración Checkout Pro vía Orders.
+- Mercado Pago, transferencia y pago al asistir habilitados.
+- Una o varias cuentas bancarias, con banco, titular, tipo, número, moneda e
+  instrucciones. Las cuentas nuevas deben recibir UYU, moneda de los importes.
+  Si hay varias, el cliente selecciona una al reservar.
+- Un plazo compartido para Mercado Pago y presentación de transferencia,
+  inicialmente 12 horas.
+- Otro plazo para aprobación de solicitudes sin anticipo/pago al asistir,
+  inicialmente 24 horas.
 
-Reglas acordadas que precisan la especificación original:
+Los plazos se expresan en horas enteras mayores que cero. El vencimiento es el
+menor entre la fecha de solicitud más el plazo y el inicio del turno. Los cambios
+solo afectan operaciones nuevas. No se renueva una retención al reintentar el POST.
 
-- El servicio conserva su precio y la seña inicial cargados al darlo de alta.
-- Se puede configurar pago total o seña fija/porcentual. La seña fija admite 0:
-  significa **sin anticipo**, no pago total. Un porcentaje debe ser mayor que 0 y
-  hasta 100; una seña fija no puede superar el precio.
-- Cuando se admite seña, el cliente puede elegir pagar la seña o el total. El
-  backend calcula el importe; no acepta un importe arbitrario del navegador.
-- Los precios gratuitos son válidos. Tanto los servicios gratuitos como las
-  reservas con seña 0 solicitadas sin pago requieren aprobación de ADMIN.
-- Transferencia solo puede habilitarse desde esta configuración cuando existen
-  datos bancarios válidos. El cliente recibe los datos acordados con la reserva;
-  el comprobante no confirma el turno: debe revisarlo ADMIN.
-- El efectivo al asistir solamente puede habilitarse para servicios con precio
-  positivo que aceptan reserva sin seña (seña fija de $0). No permite evitar una
-  seña obligatoria ni un pago total previo. Conserva su aprobación existente;
-  las reservas ya iniciadas mantienen sus condiciones anteriores.
-- Plazos fijos: 12 horas para presentar el pago por transferencia y 24 horas para
-  aprobar efectivo o solicitudes sin anticipo. Nunca se supera el inicio del turno.
-  La revisión de un comprobante presentado conserva el plazo de validación del
-  flujo de transferencias existente.
-- Si el importe requerido es positivo debe habilitarse transferencia o Mercado
-  Pago. El efectivo no sustituye ese anticipo.
-- Mercado Pago solo puede habilitarse con precio positivo y con la integración
-  configurada en el backend. Siempre cobra el precio completo, incluso si el
-  servicio admite una seña.
-- Los porcentajes se calculan sobre el precio vigente y se redondean a dos
-  decimales con HALF_UP. Se rechazan porcentajes que, con precio positivo,
-  produzcan una seña inferior a un centésimo.
-- Una seña fija mayor al nuevo precio impide bajar el precio. Si la condición es
-  porcentual o de pago total, cambiar el precio recalcula el importe vigente.
-- Tras configurar las condiciones, el formulario general no permite cambiar la
-  seña independientemente: el backend también protege esta regla.
+En **Servicios → Condiciones de pago**, ADMIN conserva únicamente la modalidad
+de pago total o seña fija/porcentual. El precio sigue en el formulario del servicio.
+Los medios y plazos ya no se configuran por servicio. Las cuponeras quedan fuera
+de esta entrega.
 
-En la interfaz administrativa, la modalidad se muestra como **Seña**, con la
-aclaración de que $0 permite solicitar sin anticipo. Editar servicio no incluye
-el campo de seña: se administra desde Condiciones de pago. El alta conserva ese
-campo para definir el importe inicial. El checkbox de Mercado Pago se deshabilita
-si el precio no es positivo o si la integración del backend no está configurada.
-El cliente solo ve Mercado Pago cuando está habilitado para ese servicio y la
-integración está disponible.
+La seña fija admite $0 y no puede superar el precio. Un porcentaje debe ser mayor
+que cero y hasta 100; se calcula con dos decimales y redondeo HALF_UP. Se rechazan
+porcentajes que produzcan menos de un centésimo con precio positivo.
 
-Los plazos y la revisión de transferencias se documentan aquí; el diálogo de
-configuración no muestra ese bloque informativo.
+## Elección del cliente y confirmación
 
-## Arquitectura y persistencia
+| Elección | Importe y resultado inicial |
+| --- | --- |
+| Seña positiva + Mercado Pago o transferencia | El backend calcula la seña y crea `PENDING_PAYMENT` |
+| Total + Mercado Pago o transferencia | El backend calcula el precio completo y crea `PENDING_PAYMENT`, aunque la seña sea $0 |
+| Seña $0 + pagar al asistir | `NO_UPFRONT`, importe anticipado $0, `PENDING_ADMIN_APPROVAL` |
+| Servicio gratuito | Sin cobro, `PENDING_ADMIN_APPROVAL` |
 
-El caso de uso vive en `payments/controller`, `payments/service` y `payments/dto`.
-`PaymentConditions` es un valor de dominio embebido en `TreatmentService`:
-mantiene una única política y el campo existente `currentDeposit` como importe
-calculado compatible con catálogo y reservas. Los repositorios siguen en
-`repository/`; la creación, aprobación y vencimiento de reservas siguen en
-`bookings/`. No se modifica la arquitectura del README.
+Para un servicio con precio positivo, el pago al asistir solo aparece si está
+habilitado globalmente y la seña es $0. La interfaz muestra **“Pagar al asistir —
+requiere aprobación de Leniza”**. La aprobación de ADMIN confirma la reserva y
+no registra un cobro. Se conservan las operaciones históricas `CASH` y su flujo.
 
-La migración `V3__service_payment_conditions.sql` agrega modalidad, tipo, valor,
-medios habilitados y versión en `services`, además de
-`payment_conditions_revisions`. Se migran los servicios existentes como seña fija
-con su importe original, incluido 0; se conserva su disponibilidad anterior de
-transferencia/efectivo, aunque la transferencia solamente se ofrece si hay datos
-bancarios. Una confirmación administrativa revalida la disponibilidad bancaria.
+Mercado Pago permite pagar **la seña o el total**, siempre con importe positivo y
+con la integración disponible. Transferencia requiere una cuenta válida. El
+comprobante queda pendiente de revisión y no confirma el turno por sí mismo.
+Pagar el total de un servicio con seña $0 sigue la confirmación del pago, sin una
+aprobación manual adicional por ser seña cero.
 
-La migración `V7__enable_mercado_pago_per_service.sql` agrega el permiso por
-servicio con valor inicial `false`; las migraciones V1–V6 no se modifican. El
-snapshot de cada revisión registra este permiso junto con los demás términos.
+Al aprobarse la seña, puede confirmarse el turno dentro del plazo sin exigir el
+saldo. El saldo se paga a Leniza al asistir y queda **fuera del flujo de reserva**:
+esta entrega no inicia un segundo checkout, ni registra automáticamente ese cobro.
 
-La migración agrega una revisión inicial sin usuario atribuible. Las posteriores
-guardan el identificador del usuario autenticado, fecha/hora, versión y una copia
-de los valores. La configuración y la auditoría se guardan en la misma
-transacción: si falla una escritura, se revierte todo. Las revisiones forman parte
-de la misma base y de sus respaldos; no se crea un almacenamiento separado.
+## Arquitectura, persistencia y compatibilidad
 
-`@Version` en el servicio y la versión enviada desde el formulario impiden
-sobrescribir una edición concurrente. Un conflicto devuelve 409 y exige recargar
-la configuración. La creación de una reserva bloquea y refresca el servicio
-mientras obtiene precio y política para guardar una combinación consistente.
+Casos de uso en `payments/controller`, `payments/service` y `payments/dto`.
+`PaymentSettings`, `BankTransferSettings`, `PaymentConditions` y las demás entidades
+permanecen en `domain/`, con repositorios en `repository/`. Reservas y agenda siguen
+en `bookings/`. La integración existente que estaba en `payment/` se ubica en
+`payments/`, respetando el README.
 
-Cada nueva reserva conserva `requestedPaymentAmount`, `paymentChoice` y
-`paymentConditionsSnapshot`, además de precio, seña, banco y plazo acordados.
-Cambiar las condiciones o deshabilitar un medio no altera reservas previas ni
-impide revisar sus comprobantes. Los reintentos idempotentes se resuelven antes de
-consultar las condiciones actuales. La firma incluye elección de importe y
-versión del resumen en las solicitudes nuevas.
+Flyway V8 crea el registro global `MAIN`. Inicializa cada medio si estaba habilitado
+en al menos un servicio y utiliza plazos 12/24. Conserva la cuenta bancaria existente.
+ADMIN debe revisar esa configuración global después de actualizar. Las columnas
+históricas de medios por servicio se conservan por compatibilidad; ya no determinan
+los medios ofrecidos. V1–V7 no se editan.
 
-Las reservas históricas conservan su estado e importe de pago anterior. No se
-convierten retroactivamente las reservas antiguas con seña 0 en solicitudes sin
-anticipo.
+`@Version` impide sobrescribir una edición global concurrente. La API responde 409
+y exige recargar. Los cambios globales se auditan junto con el usuario y fecha.
+La cuenta y la configuración se actualizan en una transacción.
+
+Cada reserva conserva precio, seña, importe elegido, elección de seña/total,
+snapshot de condiciones globales y comerciales, vencimiento y datos de la cuenta
+seleccionada. Deshabilitar un medio o editar/quitar una cuenta no altera reservas
+previas ni impide procesar sus pagos. Los reintentos idempotentes recuperan primero
+la operación original. Las solicitudes nuevas incluyen versiones de servicio y
+configuración global, más la cuenta seleccionada en la firma de idempotencia.
 
 ## API
 
-Todas las rutas incluyen el prefijo `/api/v1` agregado por `WebConfig`.
+Las rutas incluyen `/api/v1`.
 
-| Método | Ruta | Acceso y resultado |
-| --- | --- | --- |
-| GET | `/admin/services/{id}/payment-conditions` | ADMIN; configuración vigente, importe calculado, disponibilidad bancaria, disponibilidad de Mercado Pago y versión |
-| PUT | `/admin/services/{id}/payment-conditions` | ADMIN; valida y guarda atómicamente |
-| GET | `/admin/services/{id}/payment-conditions/history` | ADMIN; historial de cambios |
-| GET | `/bookings/preview` | Resumen público de un turno; incluye condiciones comerciales y medios disponibles |
-| POST | `/bookings` | Cliente autenticado; revalida condiciones y disponibilidad |
-| POST | `/staff/bookings/{id}/approve-without-upfront` | Solo ADMIN; aprueba una solicitud sin anticipo dentro de su plazo |
+| Método y ruta | Contrato |
+| --- | --- |
+| GET `/admin/payment-settings` | Solo ADMIN; medios, disponibilidad de Mercado Pago, plazos, cuentas y versión |
+| PUT `/admin/payment-settings` | Solo ADMIN; reemplazo atómico de configuración y lista de cuentas |
+| GET/PUT `/admin/services/{id}/payment-conditions` | Solo ADMIN; modalidad y seña por servicio; los medios devueltos son los globales efectivos |
+| GET `/admin/services/{id}/payment-conditions/history` | Historial comercial del servicio |
+| GET `/bookings/preview` | Condiciones y disponibilidad efectivas, versiones y cuentas |
+| POST `/bookings` | Cliente autenticado; revalida importe, versiones, medio, cuenta y horario |
+| POST `/bookings/{id}/mercado-pago/checkout` | Checkout por el importe acordado, con propósito `DEPOSIT` o `FULL` |
+| POST `/staff/bookings/{id}/approve-without-upfront` | Solo ADMIN; confirma sin registrar un cobro |
 
-Ejemplo de actualización:
+Ejemplo de configuración global:
+
+```json
+{
+  "transferEnabled": true,
+  "cashEnabled": true,
+  "mercadoPagoEnabled": false,
+  "paymentHoldHours": 12,
+  "approvalHoldHours": 24,
+  "version": 0,
+  "accounts": [{
+    "bankName": "Banco de ejemplo",
+    "accountHolder": "Titular de ejemplo",
+    "accountType": "Caja de ahorro",
+    "accountNumber": "123456",
+    "currency": "UYU",
+    "instructions": "Indicar el número de reserva"
+  }]
+}
+```
+
+Ejemplo de seña por servicio:
 
 ```json
 {
   "paymentMode": "DEPOSIT",
   "depositType": "PERCENTAGE",
   "depositValue": "25.00",
-  "transferEnabled": true,
-  "cashEnabled": false,
-  "mercadoPagoEnabled": false,
   "version": 3
 }
 ```
 
-Para pago total usar `paymentMode: "FULL_PAYMENT"`, `depositType: null` y
-`depositValue: null`. Para seña 0 usar `DEPOSIT`, `FIXED_AMOUNT` y `"0.00"`.
-La respuesta agrega `mercadoPagoEnabled` (permiso del tratamiento) y
-`mercadoPagoAvailable` (solo indica si la integración está configurada en el
-backend; nunca incluye credenciales).
+El POST de reserva incluye `paymentChoice` (`DEPOSIT`/`FULL`), `conditionsVersion`,
+`settingsVersion` y `bankAccountId` cuando se elige transferencia. Las versiones
+provienen del resumen; nunca se acepta un importe arbitrario del navegador.
+El checkout y las notificaciones conservan sus rutas, firma y validación de orden;
+solo cambia el importe de la orden para respetar la elección acordada.
 
-El POST de reservas agrega `paymentChoice` (`DEPOSIT` o `FULL`) y
-`conditionsVersion` obtenido del resumen. `paymentMethod: "NO_UPFRONT"` solamente
-es válido si el importe elegido es 0. Ese caso crea `PENDING_ADMIN_APPROVAL`,
-ocupa el horario y vence automáticamente igual que las otras retenciones. La
-aprobación sin anticipo está separada de `approve-cash` y no registra un pago.
+## Validación y límites
 
-Errores: 400 para DTO inválido, 401 sin sesión, 403 sin permisos, 404 si no existe,
-409 para configuración concurrente o resumen desactualizado y 422 para reglas
-inconsistentes, servicio inactivo o medio no disponible. Los errores técnicos
-devuelven el mensaje genérico existente y se registran en los logs.
-
-## Validación y recorrido manual de Mercado Pago
-
-1. Iniciar sesión como Admin.
-2. Ir a `/admin/servicios`.
-3. Abrir **Condiciones de pago** de un tratamiento con precio positivo.
-4. Activar Mercado Pago y guardar.
-5. Recargar y comprobar que continúa activo.
-6. Iniciar sesión como Cliente.
-7. Seleccionar ese tratamiento, profesional, fecha y horario.
-8. Ver Mercado Pago como medio disponible.
-9. Seleccionarlo y comprobar que aparece **Continuar a Mercado Pago**.
-10. Confirmar que el backend crea la reserva pendiente y devuelve el checkout.
-11. Deshabilitarlo desde Admin y comprobar que deja de mostrarse al cliente.
-
-Si la integración no está configurada, el checkbox debe permanecer deshabilitado
-y el backend debe rechazar tanto el intento de habilitarlo como una reserva
-manipulada. También verificar el precio cero, el pago completo mediante Mercado
-Pago aunque el servicio use modalidad de seña, y que transferencia y efectivo
-conserven su comportamiento.
-
-Para el resto de condiciones de pago: iniciar PostgreSQL y backend según el
-README; comprobar que transferencia requiere datos bancarios, que un importe
-positivo requiere transferencia o Mercado Pago, que los conflictos de versión
-obligan a recargar, y que se mantienen las reservas sin anticipo, aprobaciones y
-retenciones vigentes.
-
-Pruebas automatizadas: `PaymentConditionsTest`,
-`AdminPaymentConditionsControllerTest`, `PaymentConditionsIntegrationTest` y
-los casos de CU21 en `BookingRequestServiceIntegrationTest`; en frontend,
-`PaymentConditionsDialog.test.jsx`, `BookingPage.test.jsx`,
-`AdminPanelPages.test.jsx` y `paymentAmounts.test.js`.
-
-Comandos desde cada módulo:
-
-```powershell
-# backend, JDK 25 y Docker en ejecución
-mvn test
-
-# frontend
-npm.cmd test
-npm.cmd run lint
-npm.cmd run build
-```
-
-No guardar credenciales en el código ni enviarlas al frontend. Configurar los
-secretos únicamente en el backend mediante las variables de entorno documentadas
-en la guía de integración Mercado Pago.
-
-## Evidencia de validación — 13/11/2026
-
-- Backend: suite completa, 222 pruebas aprobadas, sin errores ni fallos. Las
-  integraciones utilizan PostgreSQL 16 real mediante Testcontainers y aplican
-  V1, V2 y V3 con Flyway; Hibernate valida el esquema resultante.
-- Frontend: 174 pruebas aprobadas en 28 archivos.
-- ESLint: sin errores; se mantienen dos advertencias anteriores de Fast Refresh
-  en `AuthContext.jsx` y `TreatmentCatalog.jsx`.
-- Compilación de producción y generación de PWA: correctas.
-- `git diff --check`: sin errores.
-- La revisión visual con el navegador integrado no pudo ejecutarse por un fallo
-  de conexión de la herramienta. Las interacciones se comprobaron con pruebas de
-  componentes; el recorrido manual anterior permite completar la inspección visual.
+Ver [recorrido de validación](../pruebas/configuracion-global-pagos.md).
+El nuevo alcance no modifica por sí mismo el tratamiento existente de pagos tardíos
+ni el plazo de revisión de comprobantes ya presentados. Esas discrepancias de #28
+requieren sus correcciones específicas. No hay cobro de saldo presencial, compras
+de cuponeras ni reembolsos automáticos dentro de este cambio.

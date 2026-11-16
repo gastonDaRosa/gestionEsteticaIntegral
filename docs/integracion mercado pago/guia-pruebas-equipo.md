@@ -1,6 +1,6 @@
 # Mercado Pago: guía de pruebas para el equipo
 
-Esta guía permite probar reservas con Checkout Pro vía Orders en el entorno **Prueba**. El flujo cobra el precio completo, crea una order, redirige a Mercado Pago y confirma la reserva únicamente después de validar una notificación y consultar la order en la API de Mercado Pago.
+Esta guía permite probar reservas con Checkout Pro vía Orders en el entorno **Prueba**. El flujo cobra la seña o el total elegido, crea una order, redirige a Mercado Pago y confirma la reserva únicamente después de validar una notificación y consultar la order en la API de Mercado Pago.
 
 No pegar tokens, firmas, usuarios, contraseñas ni códigos de verificación en Git, issues, chats o capturas. Los valores reales van solo en el archivo `.env` local, que está excluido por `.gitignore`.
 
@@ -113,7 +113,7 @@ En la misma aplicación cuyo Access Token está en `.env`:
 1. Abrir la aplicación por la URL pública del túnel e ingresar como cliente.
 2. Elegir tratamiento, profesional, fecha y horario.
 3. Seleccionar **Mercado Pago** y solicitar la reserva.
-4. Comprobar en el detalle que la reserva queda pendiente y que el importe corresponde al precio completo del tratamiento.
+4. Comprobar en el detalle que la reserva queda pendiente y que el importe corresponde a la seña o al total elegido del tratamiento.
 5. Pulsar **Pagar con Mercado Pago**. Debe abrirse Checkout Pro en un host HTTPS de Mercado Pago.
 6. Abrir el checkout en incógnito e iniciar sesión con la cuenta **Comprador de prueba** de Uruguay. No usar la cuenta Vendedor ni una cuenta personal.
 7. Usar una tarjeta de prueba oficial. Para aprobación, Mercado Pago indica usar el nombre de titular `APRO`. No usar tarjetas reales.

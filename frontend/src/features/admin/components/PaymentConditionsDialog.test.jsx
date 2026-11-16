@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import PaymentConditionsDialog from './PaymentConditionsDialog.jsx';
 import { getPaymentConditions, getPaymentConditionsHistory, savePaymentConditions } from '../../../api/paymentConditionsApi.js';
 
@@ -32,7 +32,7 @@ it('requiere revisar y confirmar, y envía la versión y el porcentaje elegido',
   await screen.findByRole('button', { name: 'Confirmar condiciones' });
   expect(savePaymentConditions).toHaveBeenCalledWith(service.id, {
     paymentMode: 'DEPOSIT', depositType: 'PERCENTAGE', depositValue: '25',
-    transferEnabled: true, cashEnabled: false, mercadoPagoEnabled: false, version: 3,
+    version: 3,
   });
 });
 it('permite volver a editar antes de confirmar sin guardar', async () => {
@@ -51,53 +51,14 @@ it('cancelar sin editar cierra sin modificar la configuración', async () => {
   expect(close).toHaveBeenCalled();
   expect(savePaymentConditions).not.toHaveBeenCalled();
 });
-it('no habilita transferencia sin datos bancarios y exige un medio si hay pago', async () => {
-  getPaymentConditions.mockResolvedValue({ ...current, transferAvailable: false, transferEnabled: false });
+it('configura solo la seña y remite los medios a la configuración global', async () => {
   render(<PaymentConditionsDialog service={service} onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(await screen.findByLabelText('Transferencia bancaria')).toBeDisabled();
-  expect(screen.getByLabelText(/Efectivo al asistir/)).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar configuración' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Seleccioná al menos un medio');
-  expect(savePaymentConditions).not.toHaveBeenCalled();
-});
-
-it('muestra Mercado Pago y habilita efectivo solo con seña cero', async () => {
-  render(<PaymentConditionsDialog service={service} onClose={vi.fn()} onSaved={vi.fn()} />);
-  const mode = await screen.findByLabelText('Modalidad');
-  expect(mode).toHaveDisplayValue('Seña');
-  expect(screen.getByLabelText('Mercado Pago')).toBeEnabled();
-  expect(screen.getByLabelText(/Efectivo al asistir/)).toBeDisabled();
-  expect(screen.queryByText(/Plazos fijos/)).toBeNull();
-  expect(screen.queryByText(/La transferencia requiere comprobante/)).toBeNull();
+  await screen.findByLabelText('Modalidad');
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.getByText(/Los medios de pago, las cuentas y los plazos/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Importe de seña ($ UYU)'), { target: { value: '0' } });
-  expect(screen.getByLabelText(/Efectivo al asistir/)).toBeEnabled();
-  fireEvent.click(screen.getByLabelText(/Efectivo al asistir/));
-  fireEvent.change(screen.getByLabelText('Importe de seña ($ UYU)'), { target: { value: '100' } });
-  expect(screen.getByLabelText(/Efectivo al asistir/)).toBeDisabled();
-  expect(screen.getByLabelText(/Efectivo al asistir/)).not.toBeChecked();
-});
-it('guarda Mercado Pago habilitado e incluye la elección en el resumen', async () => {
-  const saved = vi.fn();
-  render(<PaymentConditionsDialog service={service} onClose={vi.fn()} onSaved={saved} />);
-  const checkbox = await screen.findByLabelText('Mercado Pago');
-  fireEvent.click(checkbox);
   fireEvent.click(screen.getByRole('button', { name: 'Revisar configuración' }));
-  expect(screen.getByLabelText('Resumen de condiciones')).toHaveTextContent('Mercado Pago: habilitado');
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar condiciones' }));
-  await waitFor(() => expect(saved).toHaveBeenCalled());
-  expect(savePaymentConditions).toHaveBeenCalledWith(service.id, expect.objectContaining({
-    mercadoPagoEnabled: true,
-  }));
-});
-it('mantiene Mercado Pago deshabilitado si falta la integración o el precio es cero', async () => {
-  getPaymentConditions.mockResolvedValueOnce({ ...current, mercadoPagoAvailable: false });
-  const { rerender } = render(<PaymentConditionsDialog service={service} onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(await screen.findByLabelText('Mercado Pago')).toBeDisabled();
-  expect(screen.getByText(/Mercado Pago no está configurado en el backend/)).toBeTruthy();
-
-  getPaymentConditions.mockResolvedValueOnce({ ...current, price: 0 });
-  rerender(<PaymentConditionsDialog service={{ ...service, id: 'service-2' }} onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(await screen.findByLabelText('Mercado Pago')).toBeDisabled();
+  expect(screen.getByLabelText('Resumen de condiciones')).toHaveTextContent('0,00');
 });
 it('ante conflicto exige recargar y utiliza la nueva versión', async () => {
   savePaymentConditions.mockRejectedValueOnce({ status: 409 });

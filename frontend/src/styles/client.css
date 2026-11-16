@@ -297,6 +297,9 @@
 .summary-card__meta { font-size: 0.875rem; color: var(--color-muted); }
 .payment-options { display: grid; gap: 0.6rem; margin: 0; padding: 0; border: 0; min-width: 0; }
 .payment-options legend { margin-bottom: 0.6rem; padding: 0; }
+/* En el celular la columna no es grid: separa la pregunta de la cuenta y la nota del plazo. */
+.payment-options + .payment-options { margin-top: 1.5rem; }
+.payment-options + .fine-print { margin-top: 1rem; }
 .payment-option {
   display: flex;
   align-items: flex-start;

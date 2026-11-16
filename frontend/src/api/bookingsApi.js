@@ -14,14 +14,18 @@ export function getBookingPreview(professionalServiceId, startsAt, signal) {
 
 /**
  * Pide la reserva. La clave de idempotencia evita duplicarla si se reintenta.
+ * Las dos versiones avisan si la estética cambió las condiciones mientras la clienta elegía.
  * @param {{ professionalServiceId: string, startsAt: string }} selection
  * @param {import('./types.js').PaymentMethod} paymentMethod
  * @param {string} requestKey
  * @param {import('./types.js').PaymentChoice} [paymentChoice]
- * @param {number} [conditionsVersion]
+ * @param {number} [conditionsVersion] versión de las condiciones del servicio
+ * @param {number} [settingsVersion] versión de la configuración global de pagos
+ * @param {string} [bankAccountId] cuenta elegida, solo para transferencia
  * @returns {Promise<import('./types.js').BookingRequestResult>}
  */
-export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion) {
+export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion,
+  settingsVersion, bankAccountId) {
   return apiRequest('/bookings', {
     method: 'POST',
     headers: { 'Idempotency-Key': requestKey },
@@ -31,6 +35,8 @@ export function requestBooking(selection, paymentMethod, requestKey, paymentChoi
       paymentMethod,
       paymentChoice,
       conditionsVersion,
+      settingsVersion,
+      bankAccountId,
     }),
   });
 }
@@ -172,3 +178,21 @@ export async function downloadTransferProof(proofId) {
 /** @param {string} bookingId */
 export const approveWithoutUpfrontBooking = (bookingId) =>
   apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-without-upfront', { method: 'POST' });
+
+/**
+ * Configuración global de pagos: medios, plazos y cuentas (solo ADMIN).
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').PaymentSettings>}
+ */
+export const getPaymentSettings = (signal) => apiRequest('/admin/payment-settings', { signal });
+
+/**
+ * @param {import('./types.js').PaymentSettings} settings
+ * @returns {Promise<import('./types.js').PaymentSettings>}
+ */
+export const savePaymentSettings = ({ transferEnabled, cashEnabled, mercadoPagoEnabled,
+  paymentHoldHours, approvalHoldHours, version, accounts }) => apiRequest('/admin/payment-settings', {
+  method: 'PUT',
+  body: JSON.stringify({ transferEnabled, cashEnabled, mercadoPagoEnabled,
+    paymentHoldHours, approvalHoldHours, version, accounts }),
+});

@@ -26,7 +26,7 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
     Promise.all([getPaymentConditions(service.id, controller.signal), getPaymentConditionsHistory(service.id, controller.signal)])
       .then(([data, revisions]) => {
         if (controller.signal.aborted) return;
-        setCurrent(data); setDraft({ ...data, cashEnabled: Number(data.requiredAmount) === 0 && Number(data.price) > 0 && data.cashEnabled });
+        setCurrent(data); setDraft(data);
         setHistory(revisions); setDirty(false); setReviewing(false);
       }).catch((cause) => {
         if (!controller.signal.aborted) setError(cause.message || 'No se pudieron cargar las condiciones.');
@@ -35,12 +35,7 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
   }, [service.id, attempt]);
 
   function change(key, value) {
-    setDraft((previous) => {
-      const next = { ...previous, [key]: value };
-      if (next.paymentMode !== 'DEPOSIT' || next.depositType !== 'FIXED_AMOUNT' || Number(next.depositValue) !== 0)
-        next.cashEnabled = false;
-      return next;
-    });
+    setDraft((previous) => ({ ...previous, [key]: value }));
     setDirty(true); setError('');
   }
 
@@ -50,9 +45,6 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
     if (draft.paymentMode === 'DEPOSIT' && (!Number.isFinite(value) || !Number.isFinite(Number(requiredAmount)) || value < 0
       || (draft.depositType === 'PERCENTAGE' ? value <= 0 || value > 100 : value > Number(current.price)))) {
       setError('La seña debe estar entre 0 y el precio; el porcentaje debe ser mayor que 0 y hasta 100.'); return;
-    }
-    if (requiredAmount > 0 && !draft.transferEnabled && !draft.mercadoPagoEnabled) {
-      setError('Seleccioná al menos un medio de pago.'); return;
     }
     setError(''); setReviewing(true);
   }
@@ -65,8 +57,7 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
         paymentMode: draft.paymentMode,
         depositType: draft.paymentMode === 'DEPOSIT' ? draft.depositType : null,
         depositValue: draft.paymentMode === 'DEPOSIT' ? String(draft.depositValue) : null,
-        transferEnabled: draft.transferEnabled, cashEnabled: draft.cashEnabled,
-        mercadoPagoEnabled: draft.mercadoPagoEnabled, version: current.version,
+        version: current.version,
       });
       onSaved(result);
     } catch (cause) {
@@ -113,27 +104,10 @@ export default function PaymentConditionsDialog({ service, onClose, onSaved }) {
               onChange={(event) => change('depositValue', event.target.value)} /></div>
           <p className="payment-conditions-note">Si ingresás $0, la reserva no requiere anticipo y queda pendiente de aprobación administrativa.</p>
         </>}
-        <div className="payment-conditions-methods">
-        <p><strong>Medios admitidos</strong></p>
-        <div className="payment-conditions-methods__options">
-        <label className="booking-method"><input type="checkbox" checked={draft.transferEnabled}
-          disabled={!current.transferAvailable && !draft.transferEnabled} onChange={(event) => change('transferEnabled', event.target.checked)} /> Transferencia bancaria</label>
-        <label className="booking-method"><input type="checkbox" checked={draft.cashEnabled}
-          disabled={draft.paymentMode !== 'DEPOSIT' || draft.depositType !== 'FIXED_AMOUNT' || Number(draft.depositValue) !== 0 || Number(current.price) === 0}
-          onChange={(event) => change('cashEnabled', event.target.checked)} /> Efectivo al asistir — solo para servicios que aceptan reserva sin seña</label>
-        <label className="booking-method"><input type="checkbox" checked={draft.mercadoPagoEnabled}
-          disabled={Number(current.price) <= 0 || !current.mercadoPagoAvailable}
-          onChange={(event) => change('mercadoPagoEnabled', event.target.checked)} /> Mercado Pago</label>
-        </div>
-        {!current.transferAvailable && <p>Configurá los datos bancarios en Pagos antes de habilitar transferencias.</p>}
-        {!current.mercadoPagoAvailable && <p>Mercado Pago no está configurado en el backend. Contactá a soporte para habilitar esta integración.</p>}
-        </div>
+        <p>Los medios de pago, las cuentas y los plazos se administran para todos los servicios en Configuración de pagos.</p>
       </fieldset> : <div className="admin-summary" aria-label="Resumen de condiciones">
         <p><strong>{draft.paymentMode === 'FULL_PAYMENT' ? 'Pago total' : 'Seña'}: {money(requiredAmount)}</strong></p>
         {draft.depositType === 'PERCENTAGE' && draft.paymentMode === 'DEPOSIT' && <p>{draft.depositValue}% del precio vigente.</p>}
-        <p>Transferencia: {draft.transferEnabled ? 'habilitada' : 'deshabilitada'}. Efectivo: {draft.cashEnabled ? 'habilitado' : 'deshabilitado'}.
-          {' '}Mercado Pago: {draft.mercadoPagoEnabled ? 'habilitado' : 'deshabilitado'}.</p>
-        <p>Los medios deshabilitados seguirán disponibles para procesar las operaciones que ya los usaban.</p>
       </div>}
       <p className="admin-warning">Los cambios se aplicarán únicamente a nuevas operaciones. Las reservas y pagos iniciados conservarán sus condiciones.</p>
       <div className="admin-dialog__footer">

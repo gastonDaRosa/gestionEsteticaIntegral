@@ -1,3 +1,4 @@
+// @ts-check
 import { apiRequest } from './httpClient.js';
 
 export const PRIVACY_POLICY_VERSION = '1.0';

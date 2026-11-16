@@ -1,22 +1,18 @@
 .booking-page { max-width: 850px; }
 .booking-page .empty-state .button { margin-top: 1.25rem; }
-.booking-content { display: grid; gap: 1.25rem; }
-.booking-summary, .booking-form, .booking-success, .booking-alert {
+.booking-success, .booking-alert {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 1.25rem;
 }
-.booking-summary dl, .booking-success dl { margin: 1.25rem 0 0; }
-.booking-summary dl div, .booking-success dl div {
+.booking-success dl { margin: 1.25rem 0 0; }
+.booking-success dl div {
   display: flex; justify-content: space-between; gap: 1rem;
   padding: 0.7rem 0; border-bottom: 1px solid var(--color-border);
 }
-.booking-summary dt, .booking-success dt { color: var(--color-muted); }
-.booking-summary dd, .booking-success dd { margin: 0; text-align: right; font-weight: 600; }
-.booking-note { margin-top: 1.25rem; color: var(--color-muted); font-size: 0.9rem; }
-.booking-form fieldset { border: 0; margin: 0; padding: 0; }
-.booking-form legend { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.75rem; }
+.booking-success dt { color: var(--color-muted); }
+.booking-success dd { margin: 0; text-align: right; font-weight: 600; }
 .booking-method {
   display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer;
   border: 1px solid var(--color-border); border-radius: 0.7rem;
@@ -26,7 +22,6 @@
 .booking-method input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; accent-color: var(--color-primary); }
 .booking-method span { display: grid; gap: 0.15rem; }
 .booking-method small { color: var(--color-muted); }
-.booking-form > .button { width: 100%; margin-top: 1.25rem; }
 .booking-actions { margin-top: 1.25rem; display: grid; gap: 0.75rem; }
 .booking-actions .button { justify-content: center; }
 .booking-alert { margin-top: 1rem; border-color: #b3261e; color: #8f2018; }
@@ -50,26 +45,11 @@
 }
 .booking-list-item h2 { font-size: 1.1rem; margin: 0 0 0.35rem; }
 .booking-list-item p { margin: 0.25rem 0; }
-.booking-bank-details { padding: 1rem 0; }
-.booking-bank-details dl { margin: 0.75rem 0; }
-.booking-bank-details dl div { display: flex; gap: 0.5rem; }
-.booking-bank-details dt { min-width: 8rem; color: var(--color-muted); }
-.booking-bank-details dd { margin: 0; overflow-wrap: anywhere; }
-.booking-proof-form, .booking-settings { display: grid; gap: 0.85rem; }
-.booking-proof-form input { display: block; max-width: 100%; margin: 0.65rem 0; }
-.booking-settings label { display: grid; gap: 0.4rem; }
-.booking-settings input, .booking-settings textarea {
-  width: 100%; border: 1px solid var(--color-border); border-radius: 0.5rem;
-  padding: 0.65rem; font: inherit; background: var(--color-surface);
-}
-.booking-review-actions { display: grid; gap: 0.75rem; margin-top: 0.8rem; }
-.booking-review-actions label { display: grid; gap: 0.35rem; }
-.booking-review-actions input { border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 0.6rem; font: inherit; }
 .booking-pending-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
 .booking-professional-filter { display: grid; gap: 0.4rem; margin: 1.2rem 0; }
 .booking-professional-filter select { padding: 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; font: inherit; background: var(--color-surface); }
 @media (max-width: 560px) {
-  .booking-summary dl div, .booking-success dl div { display: block; }
-  .booking-summary dd, .booking-success dd { text-align: left; margin-top: 0.2rem; overflow-wrap: anywhere; }
+  .booking-success dl div { display: block; }
+  .booking-success dd { text-align: left; margin-top: 0.2rem; overflow-wrap: anywhere; }
   .booking-list-item { display: block; }
 }

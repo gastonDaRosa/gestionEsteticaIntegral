@@ -128,21 +128,10 @@ h2 {
 .button--secondary:hover {
   background: var(--color-primary-light);
 }
-.button--category {
-  background: var(--color-bg);
-  border-color: var(--color-border);
-  color: var(--color-text);
-  min-height: 96px;
-  text-align: center;
-}
-.button--category:hover {
-  background: var(--color-primary-light);
-}
 .site-header {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-.site-header--panel { position: relative; }
 .site-header--admin { background: #39265f; color: #fff; border-bottom-color: #39265f; }
 .site-header--collaborator { background: #ddd0f3; color: #29263e; border-bottom-color: #c8b4e8; }
 .header-quick-link {
@@ -247,7 +236,6 @@ h2 {
 .public-navigation a.active {
   font-weight: 700;
 }
-.site-header--panel .header-menu-home { display: none; }
 .home-hero {
   background: var(--color-primary-light);
 }
@@ -275,18 +263,6 @@ h2 {
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1.5rem;
-}
-.home-section {
-  padding-block: 2rem;
-}
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-.wellbeing-section {
-  padding-block: 1rem;
 }
 .wellbeing-card {
   padding: 2rem 1.5rem;
@@ -403,12 +379,6 @@ h2 {
   .hero-content {
     padding-block: 6rem;
   }
-  .category-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .home-section {
-    padding-block: 2.5rem;
-  }
   .wellbeing-card {
     padding: 3rem;
   }
@@ -416,41 +386,6 @@ h2 {
     flex-direction: row;
     justify-content: space-between;
   }
-}
-.admin-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 1.25rem;
-}
-.admin-brand {
-  font-weight: 700;
-  color: var(--color-primary);
-}
-.admin-notice {
-  margin-block: 1rem;
-  padding: 1rem;
-  border-radius: var(--radius);
-  background: var(--color-primary-light);
-}
-.admin-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.admin-navigation a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  text-decoration: none;
-}
-.admin-navigation a.active {
-  background: var(--color-primary);
-  color: white;
 }
 @media (min-width: 1000px) {
   .header-content {
@@ -478,36 +413,6 @@ h2 {
 @media (max-width: 999px) {
   .menu-toggle { order: 1; }
   .header-register { order: 2; }
-}
-@media (max-width: 1499px) {
-  .site-header--panel .menu-toggle { display: grid; order: 1; }
-  .site-header--panel .header-register { order: 2; }
-  .site-header--panel .public-navigation {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 30;
-    width: 100%;
-    padding: 0.75rem max(1rem, calc((100vw - 1600px) / 2));
-    border-radius: 0;
-    box-shadow: 0 12px 24px #29263e33;
-    white-space: normal;
-  }
-  .site-header--admin.site-header--panel .public-navigation { background: #39265f; }
-  .site-header--collaborator.site-header--panel .public-navigation { background: #ddd0f3; }
-  .site-header--panel .public-navigation.is-open {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.25rem;
-  }
-}
-@media (max-width: 600px) {
-  .site-header--panel .header-quick-link { display: none; }
-  .site-header--panel .public-navigation.is-open .header-menu-home { display: flex; }
 }
 @media (max-width: 420px) {
   .account-brand-copy { display: none; }
@@ -547,3 +452,6 @@ h2 {
 }
 .pwa-update span { flex: 1 1 12rem; font-weight: 700; }
 @media (max-width: 999px) { .pwa-update { bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+
+/* Referencias cortas (número de reserva): mismo formato en el sitio y en el panel. */
+.mono { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }

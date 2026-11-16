@@ -13,7 +13,7 @@ public record BookingQueryDetails(UUID bookingId, String serviceName, String pro
         LocalDateTime startsAt, LocalDateTime endsAt, BookingStatus status,
         LocalDateTime heldUntil, BigDecimal agreedPrice, BigDecimal agreedDeposit,
         PaymentMethod paymentMethod, TransferDetails transferDetails, BigDecimal requestedPaymentAmount,
-        PaymentStatus paymentStatus, String paymentStatusReason) {
+        PaymentStatus paymentStatus, String paymentStatusReason, UUID serviceId) {
     public record TransferDetails(String bankName, String accountHolder, String accountType,
             String accountNumber, String currency, String instructions) { }
     public static BookingQueryDetails from(Booking booking, Payment payment) {
@@ -28,6 +28,7 @@ public record BookingQueryDetails(UUID bookingId, String serviceName, String pro
                 booking.getHeldUntil(), booking.getAgreedPrice(), booking.getAgreedDeposit(),
                 booking.getPaymentMethod(), transfer, booking.getRequestedPaymentAmount(),
                 payment == null ? null : payment.getStatus(),
-                payment == null ? null : payment.getStatusReason());
+                payment == null ? null : payment.getStatusReason(),
+                booking.getProfessionalService().getTreatmentService().getId());
     }
 }

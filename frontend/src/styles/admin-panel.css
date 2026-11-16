@@ -1120,3 +1120,82 @@
 .install-hint p { flex: 1 1 14rem; margin: 0; font-size: 0.9rem; line-height: 1.5; }
 .install-hint p svg { display: inline; vertical-align: -3px; margin-inline: 0.15rem; color: var(--color-primary); }
 .install-hint .button { min-height: 40px; }
+
+/* Configuración de pagos: interruptores con explicación, plazos en horas y una tarjeta por cuenta. */
+.admin-callout--error { background: #fdf0f3; color: var(--color-error-text); }
+.admin-callout--error .admin-callout__icon { color: var(--color-error-text); }
+.admin-callout--error p { flex: 1; }
+.admin-payments { display: grid; gap: 1rem; }
+.admin-payments fieldset.admin-card { min-width: 0; margin: 0; }
+.admin-payments .admin-section__legend { float: left; width: 100%; margin-bottom: 0.25rem; }
+.admin-payments .admin-section__legend + * { clear: both; }
+.admin-switch-list { display: grid; }
+.admin-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--color-divider);
+  cursor: pointer;
+}
+.admin-switch:first-child { border-top: 0; padding-top: 0.25rem; }
+.admin-switch__text { display: grid; gap: 0.15rem; }
+.admin-switch__text small { color: var(--color-muted); font-size: 0.8125rem; line-height: 1.4; }
+.admin-switch input[type='checkbox'] {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border-radius: 16px;
+  background: var(--color-border);
+  cursor: pointer;
+  transition: background 150ms;
+}
+.admin-switch input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(28, 20, 48, 0.25);
+  transition: transform 150ms;
+}
+.admin-switch input:checked { background: var(--color-primary); }
+.admin-switch input:checked::after { transform: translateX(20px); }
+.admin-switch input:disabled { opacity: 0.45; cursor: not-allowed; }
+.admin-switch input:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.admin-payments__hours { display: grid; gap: 0.85rem; }
+.admin-input-unit { display: flex; align-items: center; gap: 0.5rem; }
+.admin-input-unit input { max-width: 7rem; }
+.admin-input-unit span { color: var(--color-muted); font-weight: 400; }
+.admin-account-card {
+  display: block;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-bg);
+}
+.admin-account-card { position: relative; }
+.admin-account-card legend { float: left; width: 100%; padding: 0 2.5rem 0 0; line-height: 36px; font-weight: 700; }
+.admin-account-card__remove.icon-button { position: absolute; top: 0.6rem; right: 0.6rem; width: 36px; height: 36px; }
+.admin-account-card__fields { clear: both; display: grid; gap: 0.75rem; padding-top: 0.5rem; }
+.admin-payments__save { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 1; }
+.admin-payments__save .button { box-shadow: var(--shadow-card); }
+@media (min-width: 640px) {
+  .admin-payments__hours { grid-template-columns: 1fr 1fr; }
+  .admin-account-card__fields { grid-template-columns: 1fr 1fr; }
+  .admin-account-card__wide { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .admin-payments { max-width: 52rem; }
+  .admin-payments__save { bottom: 1rem; }
+}

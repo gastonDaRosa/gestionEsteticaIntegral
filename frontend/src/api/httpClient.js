@@ -1,3 +1,4 @@
+// @ts-check
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 // Tiempo máximo de espera por pedido. Pasado este plazo se informa al usuario
@@ -9,6 +10,12 @@ export const REQUEST_TIMEOUT_MS = 20000;
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 
 export class ApiError extends Error {
+  /**
+   * @param {string} message mensaje en español para mostrar
+   * @param {number} status código HTTP (0 sin conexión o tiempo agotado)
+   * @param {string} [code] código de error del backend (ProblemDetail "code")
+   * @param {unknown} [body] cuerpo completo de la respuesta
+   */
   constructor(message, status, code, body) {
     super(message);
     this.name = 'ApiError';
@@ -19,6 +26,7 @@ export class ApiError extends Error {
 }
 
 // Mensajes en español para cuando el backend no envía un detalle propio.
+/** @param {number} status */
 function defaultMessage(status) {
   if (status === 400) return 'Revisá los datos ingresados.';
   if (status === 401) return 'Tu sesión venció. Volvé a ingresar.';
@@ -34,6 +42,8 @@ function defaultMessage(status) {
 /**
  * Une la señal de cancelación de quien llama con el tiempo máximo de espera.
  * Devuelve la señal combinada, una función para saber si venció el plazo y otra para limpiar.
+ * @param {AbortSignal | null | undefined} callerSignal
+ * @param {number} timeoutMs
  */
 function withTimeout(callerSignal, timeoutMs) {
   const controller = new AbortController();
@@ -42,7 +52,7 @@ function withTimeout(callerSignal, timeoutMs) {
     timedOut = true;
     controller.abort();
   }, timeoutMs);
-  const forwardAbort = () => controller.abort(callerSignal.reason);
+  const forwardAbort = () => controller.abort(callerSignal?.reason);
   if (callerSignal?.aborted) controller.abort(callerSignal.reason);
   else callerSignal?.addEventListener('abort', forwardAbort, { once: true });
   return {
@@ -59,15 +69,19 @@ function withTimeout(callerSignal, timeoutMs) {
  * Hace el pedido y traduce cualquier falla a ApiError con un mensaje en español:
  * sin conexión (status 0), tiempo agotado (status 0, code TIMEOUT) o respuesta HTTP con error.
  * Si quien llama cancela el pedido, se relanza el AbortError original para que lo ignore.
+ * @param {string} endpoint ruta relativa a /api/v1
+ * @param {RequestInit & { timeoutMs?: number }} [options]
+ * @returns {Promise<Response>}
  */
 export async function apiFetch(endpoint, options = {}) {
   const { timeoutMs = REQUEST_TIMEOUT_MS, signal: callerSignal, ...fetchOptions } = options;
   const token = localStorage.getItem('authToken');
+  /** @type {Record<string, string>} */
   const headers = {
     ...(fetchOptions.body === undefined || fetchOptions.body instanceof FormData
       ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...fetchOptions.headers,
+    .../** @type {Record<string, string>} */ (fetchOptions.headers),
   };
   const timeout = withTimeout(callerSignal, timeoutMs);
 
@@ -106,6 +120,10 @@ export async function apiFetch(endpoint, options = {}) {
 
 /**
  * Cliente HTTP centralizado para comunicarse con la API REST de Spring Boot.
+ * El tipo de la respuesta lo declara cada función de api/ con `@returns`.
+ * @param {string} endpoint
+ * @param {RequestInit & { timeoutMs?: number }} [options]
+ * @returns {Promise<any>}
  */
 export async function apiRequest(endpoint, options = {}) {
   const response = await apiFetch(endpoint, options);

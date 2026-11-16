@@ -3,8 +3,7 @@
 Actualización de CU21 (#17): las condiciones de pago para servicios, los medios
 habilitados y la elección de seña o total están implementados. El contrato vigente
 se completa con [Condiciones de pago de servicios](cu21-condiciones-pago.md).
-Seña 0 permite solicitar sin pagar, con aprobación administrativa. Mercado Pago
-permanece pendiente de integración y no se ofrece para nuevas solicitudes.
+Seña 0 permite solicitar sin pagar, con aprobación de Leniza. Mercado Pago permite pagar la seña o el total cuando está habilitado globalmente y configurado.
 
 Este contrato fija qué debe validar el backend al solicitar una reserva. El servicio transaccional de #110 crea la reserva pendiente y su retención. La API de #111 conecta ese servicio con la identidad autenticada. CU01 puede mostrar horarios, pero CU02 siempre debe revalidar el horario seleccionado.
 
@@ -13,7 +12,7 @@ Este contrato fija qué debe validar el backend al solicitar una reserva. El ser
 - Cliente: se obtiene de la sesión autenticada; no se acepta un identificador de cliente enviado por el navegador.
 - Oferta: identificador de ProfessionalService, que determina profesional y tratamiento. No alcanza con enviar solo el identificador del tratamiento.
 - Inicio: fecha y hora local de America/Montevideo. El fin se calcula en el servidor con la duración vigente del tratamiento.
-- Medio de pago: BANK_TRANSFER o CASH, según la configuración vigente del servicio. NO_UPFRONT se admite cuando el importe elegido es 0 y requiere aprobación de ADMIN. MERCADO_PAGO permanece en el modelo para operaciones históricas, pero no está disponible para nuevas reservas. La reserva con cuponera pertenece a CU15.
+- Medio de pago: MERCADO_PAGO o BANK_TRANSFER según la configuración global. NO_UPFRONT permite pagar al asistir cuando la seña es $0 y está habilitado globalmente, con aprobación de ADMIN. Los servicios gratuitos también requieren aprobación. CASH se conserva para compatibilidad. La reserva con cuponera pertenece a CU15.
 - Precio, seña, estado y plazo de retención: los determina el servidor; no se aceptan como datos de entrada confiables.
 - Los reintentos de la misma solicitud son idempotentes mediante una clave UUID por cliente: #110 conserva la clave y los datos originales de la operación. #111 la recibe en el encabezado Idempotency-Key.
 
@@ -26,12 +25,15 @@ por el cliente para esta intención de reserva). Ejemplo de cuerpo:
 {
   "professionalServiceId": "00000000-0000-0000-0000-000000000001",
   "startsAt": "2035-06-08T10:00:00",
-  "paymentMethod": "MERCADO_PAGO"
+  "paymentMethod": "MERCADO_PAGO",
+  "paymentChoice": "DEPOSIT",
+  "conditionsVersion": 3,
+  "settingsVersion": 0
 }
 ~~~
 
 Una creación exitosa, incluido un reintento con la misma clave, responde 201 con bookingId, professionalServiceId,
-startsAt, endsAt, agreedPrice, agreedDeposit, paymentMethod, status y heldUntil.
+startsAt, endsAt, agreedPrice, agreedDeposit, paymentMethod, requestedPaymentAmount, status y heldUntil.
 Las fechas y horas locales se interpretan en America/Montevideo. Repetir la
 misma clave con el mismo cuerpo devuelve la misma operación; usarla con otro
 cuerpo produce conflicto. El servicio de #110 ya persiste esta garantía.
@@ -63,12 +65,12 @@ validación de estas reglas.
 
 Una solicitud aceptada crea una reserva pendiente con identificador, oferta, inicio, fin, precio y seña acordados, medio de pago, estado y vencimiento de la retención. No se presenta como confirmada antes de cumplirse la condición correspondiente:
 
-- MERCADO_PAGO: integración pendiente; no se admiten nuevas solicitudes con ese medio.
+- MERCADO_PAGO: PENDING_PAYMENT; el checkout cobra la seña o el total acordado. La confirmación depende de la verificación del pago.
 - BANK_TRANSFER: PENDING_PAYMENT; al presentar comprobante pasa a PENDING_TRANSFER_VALIDATION hasta su validación.
-- CASH: solamente para servicios que aceptan reserva sin seña y tienen precio positivo. Queda en PENDING_CASH_APPROVAL hasta la aprobación administrativa; el cobro del total se registra al asistir.
+- CASH: compatibilidad con reservas históricas en PENDING_CASH_APPROVAL. La nueva interfaz usa NO_UPFRONT para pago al asistir; ese cobro presencial queda fuera del flujo de reserva.
 - NO_UPFRONT: PENDING_ADMIN_APPROVAL hasta la aprobación de ADMIN, sin pago anticipado.
 
-Los plazos son fijos: 12 horas para presentar la transferencia y 24 horas para aprobación de efectivo o sin anticipo, sin superar el inicio del turno. El registro pendiente ocupa el horario. El proceso de vencimiento marca como EXPIRED la reserva y libera el horario al terminar el plazo. Los importes y las condiciones acordadas se conservan aunque cambie después el catálogo.
+ADMIN configura globalmente dos plazos: inicialmente 12 horas para Mercado Pago/presentación de transferencia y 24 horas para aprobación de solicitudes sin anticipo. Nunca superan el inicio del turno y no cambian para reservas existentes. El registro pendiente ocupa el horario. El proceso de vencimiento marca como EXPIRED la reserva y libera el horario al terminar el plazo. Los importes y las condiciones acordadas se conservan aunque cambie después el catálogo.
 
 ## Respuestas de error
 
@@ -76,7 +78,7 @@ Una solicitud inválida no altera la agenda. La API responde 401 sin sesión, 40
 
 ## Alcance pendiente
 
-El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client. Con CU21, el navegador envía oferta, inicio, medio, elección de seña o total, versión del resumen y clave de idempotencia. La entidad conserva precio, seña, importe elegido, copia de las condiciones y vencimiento acordados. La integración de Mercado Pago y las condiciones para compras de cuponeras permanecen fuera de esta entrega. Las columnas request_key y request_signature forman parte del esquema versionado con Flyway (V1__esquema_inicial.sql, #103); V3 agrega las condiciones de pago.
+El servicio de #110 recibe un clientId interno. La API de #111 lo obtiene de la sesión autenticada mediante la ficha Client. Con CU21, el navegador envía oferta, inicio, medio, elección de seña o total, versiones del servicio y de configuración global, cuenta bancaria seleccionada y clave de idempotencia. La entidad conserva precio, seña, importe elegido, copia de las condiciones y vencimiento acordados. Las compras de cuponeras permanecen fuera de esta entrega. La configuración global y las múltiples cuentas se incorporan en Flyway V8. Las columnas request_key y request_signature forman parte del esquema versionado con Flyway (V1__esquema_inicial.sql, #103); V3 agrega las condiciones de pago.
 ## Flujo web de #112
 
 CU01 deberá enlazar al horario elegido con la ruta
@@ -87,7 +89,7 @@ GET /api/v1/bookings/preview?professionalServiceId=<UUID>&startsAt=<fecha-hora-l
 para mostrar tratamiento, profesional, duración, precio y seña vigentes. Esta
 consulta pública no retiene el horario: el POST vuelve a comprobarlo.
 
-La pantalla móvil permite escoger transferencia, efectivo o sin anticipo según las condiciones del servicio y
+La pantalla móvil permite escoger seña o total y luego Mercado Pago o transferencia; con seña $0 ofrece pagar al asistir sujeto a aprobación de Leniza según la configuración global, y
 envía el POST con una clave de idempotencia por intención de reserva. Un reintento
 tras un fallo de red conserva esa clave mientras la pantalla siga abierta. Si
 el horario se ocupa, muestra el conflicto y retira la acción de envío. La
@@ -99,4 +101,4 @@ La configuración administrativa de condiciones de pago de servicios se encuentr
 disponible mediante CU21. El resumen muestra las opciones admitidas; la solicitud
 guarda los importes elegidos y una copia de las condiciones. La presentación y
 revisión del comprobante se realizan desde el detalle y el panel administrativo.
-La integración de cobros con Mercado Pago permanece pendiente.
+El saldo posterior a la seña se paga a Leniza al asistir, fuera del flujo de reserva. La pantalla administrativa de pagos concentra los medios, cuentas y plazos para todos los servicios.

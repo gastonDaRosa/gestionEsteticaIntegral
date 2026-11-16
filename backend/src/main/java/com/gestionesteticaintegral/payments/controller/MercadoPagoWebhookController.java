@@ -1,5 +1,7 @@
-package com.gestionesteticaintegral.payment;
+package com.gestionesteticaintegral.payments.controller;
 
+import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookSignature;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;

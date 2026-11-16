@@ -63,6 +63,8 @@ class AdminProfessionalIntegrationTest {
 
     @BeforeEach
     void setup() {
+        entities.find(com.gestionesteticaintegral.domain.PaymentSettings.class, "MAIN")
+                .update(false, true, false, 12, 24);
         admin = users.saveAndFlush(User.createAdministrativeUser("admin@example.test", null, Role.ADMIN));
         adminToken = jwt.generateToken(admin);
     }

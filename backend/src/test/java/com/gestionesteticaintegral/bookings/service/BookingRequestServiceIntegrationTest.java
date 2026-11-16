@@ -75,10 +75,10 @@ import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.domain.TreatmentService;
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
-import com.gestionesteticaintegral.payment.MercadoPagoCheckoutService;
-import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
-import com.gestionesteticaintegral.payment.MercadoPagoOrdersClient;
-import com.gestionesteticaintegral.payment.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCheckoutService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCommunicationException;
+import com.gestionesteticaintegral.payments.service.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookService;
 import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
@@ -108,6 +108,8 @@ import jakarta.persistence.EntityManager;
 class BookingRequestServiceIntegrationTest {
     @Autowired AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
+    @Autowired com.gestionesteticaintegral.payments.service.PaymentSettingsService globalPayments;
+    @Autowired com.gestionesteticaintegral.repository.PaymentSettingsRepository paymentSettingsRepository;
     @Autowired BookingHoldExpirationService holdExpiration;
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
@@ -138,6 +140,10 @@ class BookingRequestServiceIntegrationTest {
         transferSettings.update(new BankTransferSettingsDetails(true,
                 "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
         when(mercadoPagoClient.isConfigured()).thenReturn(true);
+        transactions.executeWithoutResult(status -> {
+            var global = paymentSettingsRepository.lockCurrent().orElseThrow();
+            global.update(true, true, true, 12, 24);
+        });
     }
 
     @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {
@@ -194,6 +200,25 @@ class BookingRequestServiceIntegrationTest {
         verify(mercadoPagoClient, times(1)).create(argThat(order ->
                 order.amount().compareTo(new BigDecimal("1000.00")) == 0
                         && order.bookingId().equals(created.bookingId())));
+    }
+
+    @Test void mercadoPagoCheckoutChargesOnlyTheChosenDeposit() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 10, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        var created = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.DEPOSIT, policy.version()));
+        String orderId = prepareCheckout(fixture, created.bookingId());
+        verify(mercadoPagoClient).create(argThat(order -> order.amount().compareTo(new BigDecimal("200")) == 0));
+        transactions.executeWithoutResult(status -> {
+            var order = mercadoPagoOrders.findByBookingId(created.bookingId()).orElseThrow();
+            assertThat(order.getPayment().getPurpose()).isEqualTo(com.gestionesteticaintegral.domain.PaymentPurpose.DEPOSIT);
+        });
+        when(mercadoPagoClient.get(orderId)).thenReturn(new MercadoPagoOrdersClient.OrderSnapshot(
+                orderId, created.bookingId().toString(), "UYU", new BigDecimal("200"), new BigDecimal("200"),
+                "processed", "accredited", "seller-test-123", "application-test-456"));
+        assertThat(mercadoPagoWebhooks.process(orderId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(created.bookingId())).hasSize(1);
     }
 
     @Test void failedRemoteCreationCanRetryWithoutAnotherLocalPayment() {
@@ -1014,10 +1039,11 @@ class BookingRequestServiceIntegrationTest {
                 .isInstanceOf(BusinessRuleException.class);
         var policy = paymentConditions.get(fixture.treatmentId());
         assertThat(policy.cashEnabled()).isFalse();
-        assertThatThrownBy(() -> paymentConditions.update(fixture.treatmentId(),
+        // Legacy per-service method flags no longer determine availability.
+        paymentConditions.update(fixture.treatmentId(),
                 new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(PaymentMode.DEPOSIT,
-                        DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, false, policy.version())))
-                .isInstanceOf(BusinessRuleException.class);
+                        DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, false, policy.version()));
+        assertThat(paymentConditions.get(fixture.treatmentId()).cashEnabled()).isFalse();
     }
 
     @Test void freeServiceWaitsForAdminAndAnExpiredRequestReleasesItsSlot() {
@@ -1050,6 +1076,8 @@ class BookingRequestServiceIntegrationTest {
         assertThatThrownBy(() -> requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
                 fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID(), PaymentChoice.FULL, policy.version())))
                 .isInstanceOf(ConflictException.class);
+        transactions.executeWithoutResult(status -> paymentSettingsRepository.lockCurrent().orElseThrow()
+                .update(false, true, false, 12, 24));
         assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID())))
                 .isInstanceOf(BusinessRuleException.class);
         assertThatThrownBy(() -> requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID())))
@@ -1084,7 +1112,7 @@ class BookingRequestServiceIntegrationTest {
 
     private BookingRequestCommand command(Fixture fixture, PaymentMethod method, UUID key) {
         return new BookingRequestCommand(fixture.clientId(),
-                fixture.offeringId(), fixture.startsAt(), method, key);
+                fixture.offeringId(), fixture.startsAt(), method, key, method == PaymentMethod.MERCADO_PAGO ? PaymentChoice.FULL : null, null);
     }
 
     private Fixture fixture(LocalDateTime start) {

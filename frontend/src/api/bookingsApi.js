@@ -5,7 +5,7 @@ export function getBookingPreview(professionalServiceId, startsAt, signal) {
   return apiRequest('/bookings/preview?' + query, { signal });
 }
 
-export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion) {
+export function requestBooking(selection, paymentMethod, requestKey, paymentChoice, conditionsVersion, settingsVersion, bankAccountId) {
   return apiRequest('/bookings', {
     method: 'POST',
     headers: { 'Idempotency-Key': requestKey },
@@ -15,6 +15,8 @@ export function requestBooking(selection, paymentMethod, requestKey, paymentChoi
       paymentMethod,
       paymentChoice,
       conditionsVersion,
+      settingsVersion,
+      bankAccountId,
     }),
   });
 }
@@ -109,3 +111,10 @@ export async function downloadTransferProof(proofId) {
 
 export const approveWithoutUpfrontBooking = (bookingId) =>
   apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-without-upfront', { method: 'POST' });
+
+export const getPaymentSettings = (signal) => apiRequest('/admin/payment-settings', { signal });
+export const savePaymentSettings = ({ transferEnabled, cashEnabled, mercadoPagoEnabled,
+  paymentHoldHours, approvalHoldHours, version, accounts }) => apiRequest('/admin/payment-settings', {
+  method: 'PUT', body: JSON.stringify({ transferEnabled, cashEnabled, mercadoPagoEnabled,
+    paymentHoldHours, approvalHoldHours, version, accounts }),
+});

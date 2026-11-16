@@ -16,6 +16,7 @@ public class PaymentConditions {
     private DepositType depositType;
     @Column(name = "deposit_value", precision = 12, scale = 2)
     private BigDecimal depositValue;
+    // Legacy flags retained for historical policies. New reservations use PaymentSettings.
     @Column(name = "transfer_enabled", nullable = false)
     private boolean transferEnabled;
     @Column(name = "cash_enabled", nullable = false)
@@ -60,10 +61,6 @@ public class PaymentConditions {
                 : depositValue;
         if (price.signum() < 0 || amount.compareTo(price) > 0)
             throw new IllegalArgumentException("La seña no puede superar el precio");
-        if (mercadoPagoEnabled && price.signum() <= 0)
-            throw new IllegalArgumentException("Mercado Pago requiere un precio positivo");
-        if (amount.signum() > 0 && !transferEnabled && !mercadoPagoEnabled)
-            throw new IllegalArgumentException("Habilitá transferencia o Mercado Pago para recibir el pago");
         if (mode == PaymentMode.DEPOSIT && depositType == DepositType.PERCENTAGE
                 && price.signum() > 0 && amount.signum() == 0)
             throw new IllegalArgumentException("El porcentaje produce una seña menor a un centésimo");
@@ -85,6 +82,10 @@ public class PaymentConditions {
                 + ";transfer=" + transferEnabled + ";cash=" + cashEnabled
                 + ";mercadoPago=" + mercadoPagoEnabled
                 + ";paymentHoldHours=12;approvalHoldHours=24";
+    }
+    public String snapshot(BigDecimal price, PaymentSettings settings) {
+        return "mode=" + mode + ";type=" + depositType + ";value=" + depositValue
+                + ";price=" + price + ";minimum=" + requiredAmount(price) + settings.snapshot();
     }
     public PaymentMode getMode() { return mode; }
     public DepositType getDepositType() { return depositType; }

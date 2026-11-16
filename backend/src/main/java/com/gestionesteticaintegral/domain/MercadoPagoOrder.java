@@ -82,9 +82,11 @@ public class MercadoPagoOrder {
         if (booking.getId() == null || payment.getBooking() != booking
                 || booking.getPaymentMethod() != PaymentMethod.MERCADO_PAGO
                 || payment.getMethod() != PaymentMethod.MERCADO_PAGO
-                || payment.getPurpose() != PaymentPurpose.FULL
+                || (payment.getPurpose() != PaymentPurpose.FULL && payment.getPurpose() != PaymentPurpose.DEPOSIT)
+                || payment.getAmount() == null || booking.getRequestedPaymentAmount() == null
+                || payment.getAmount().compareTo(booking.getRequestedPaymentAmount()) != 0
                 || payment.getStatus() != PaymentStatus.PENDING) {
-            throw new IllegalArgumentException("Order requires one pending full-price booking payment");
+            throw new IllegalArgumentException("Order requires one pending payment for the agreed booking amount");
         }
         String normalizedCurrency = Objects.requireNonNull(currency, "Currency is required")
                 .trim().toUpperCase(Locale.ROOT);

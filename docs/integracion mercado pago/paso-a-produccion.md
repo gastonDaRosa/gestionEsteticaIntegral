@@ -1,6 +1,6 @@
 # Checkout Pro vía Orders: paso a producción
 
-Esta guía indica los cambios necesarios **cuando se decida habilitar cobros reales**. La rama actual permanece en Prueba y no debe procesar pagos reales. Solo contempla reservas por el precio completo.
+Esta guía indica los cambios necesarios **cuando se decida habilitar cobros reales**. La rama actual permanece en Prueba y no debe procesar pagos reales. Contempla reservas por la seña o el total elegido; el saldo presencial queda fuera del flujo de reserva.
 
 ## 1. Preparar infraestructura y dominio
 

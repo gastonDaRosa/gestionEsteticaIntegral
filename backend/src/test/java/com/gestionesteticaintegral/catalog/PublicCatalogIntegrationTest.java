@@ -50,6 +50,7 @@ class PublicCatalogIntegrationTest {
     final String root = "/api/v1/catalog/public/services";
 
     @BeforeEach void setup() {
+        entities.find(PaymentSettings.class, "MAIN").update(false, true, false, 12, 24);
         date = LocalDate.now(agendaClock).plusDays(10);
         var user = User.createAdministrativeUser(UUID.randomUUID() + "@example.test", null, Role.COLLABORATOR);
         entities.persist(user);

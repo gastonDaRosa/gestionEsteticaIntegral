@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BankTransferSettingsService {
     private final BankTransferSettingsRepository settings;
+    private final com.gestionesteticaintegral.repository.PaymentSettingsRepository paymentSettings;
 
     @Transactional(readOnly = true)
     public BankTransferSettingsDetails current() {
@@ -30,13 +31,18 @@ public class BankTransferSettingsService {
 
     @Transactional
     public BankTransferSettingsDetails update(BankTransferSettingsDetails input) {
+        var policy = paymentSettings.lockCurrent().orElseThrow();
         var current = settings.findById("MAIN").orElseGet(BankTransferSettings::forMainLocation);
         try {
             current.update(input.bankName(), input.accountHolder(), input.accountType(),
                     input.accountNumber(), input.currency(), input.instructions());
+            if (!"UYU".equalsIgnoreCase(current.getCurrency()))
+                throw new IllegalArgumentException("La cuenta debe recibir pagos en UYU");
         } catch (IllegalArgumentException exception) {
             throw new BusinessRuleException("INVALID_BANK_DETAILS", exception.getMessage());
         }
+        policy.update(policy.isTransferEnabled(), policy.isCashEnabled(), policy.isMercadoPagoEnabled(),
+                policy.getPaymentHoldHours(), policy.getApprovalHoldHours());
         return BankTransferSettingsDetails.from(settings.save(current));
     }
 }

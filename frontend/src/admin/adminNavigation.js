@@ -13,7 +13,7 @@ export function adminNavigation(role, permissions = []) {
         { to: '/admin/servicios', label: 'Servicios', icon: 'sparkle' },
         { to: '/admin/profesionales', label: 'Profesionales', icon: 'person' },
         { to: '/admin/agenda', label: 'Horarios del centro', icon: 'clock' },
-        { to: '/admin/pagos', label: 'Pagos', icon: 'card' },
+        { to: '/admin/pagos', label: 'Configuración de pagos', icon: 'card' },
         { to: '/admin/usuarios', label: 'Usuarios y roles', icon: 'shield' },
       ],
     };

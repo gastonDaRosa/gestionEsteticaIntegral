@@ -19,7 +19,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import lombok.extern.slf4j.Slf4j;
-import com.gestionesteticaintegral.payment.MercadoPagoCommunicationException;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCommunicationException;
 
 /**
  * Traduce las excepciones de la aplicación a respuestas HTTP con formato

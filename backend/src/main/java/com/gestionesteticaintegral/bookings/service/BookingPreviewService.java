@@ -21,8 +21,8 @@ import lombok.RequiredArgsConstructor;
 public class BookingPreviewService {
     private final ProfessionalServiceRepository offerings;
     private final AgendaService agenda;
-    private final com.gestionesteticaintegral.payments.service.BankTransferSettingsService bankSettings;
-    private final com.gestionesteticaintegral.payment.MercadoPagoOrdersClient mercadoPago;
+    private final com.gestionesteticaintegral.payments.service.PaymentSettingsService paymentSettings;
+    private final com.gestionesteticaintegral.payments.service.MercadoPagoOrdersClient mercadoPago;
 
     public BookingPreviewResponse preview(UUID professionalServiceId, LocalDateTime startsAt) {
         var offering = offerings.findById(professionalServiceId)
@@ -38,6 +38,6 @@ public class BookingPreviewService {
                 offering.getProfessional().getName(), startsAt, endsAt,
                 treatment.getDurationMinutes(), treatment.getCurrentPrice(),
                 treatment.getCurrentDeposit(), com.gestionesteticaintegral.payments.dto.PaymentConditionsResponse
-                        .from(treatment, bankSettings.current().configured(), mercadoPago.isConfigured()));
+                        .from(treatment, paymentSettings.current(), paymentSettings.accounts(), mercadoPago.isConfigured()));
     }
 }

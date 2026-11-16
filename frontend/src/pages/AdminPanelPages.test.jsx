@@ -6,8 +6,8 @@ import AdminHomePage from './AdminHomePage.jsx';
 import AdminPaymentsPage from './AdminPaymentsPage.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
-  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getBankTransferSettings, getStaffBookings, rejectTransfer,
-  saveBankTransferSettings,
+  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getPaymentSettings, getStaffBookings, rejectTransfer,
+  savePaymentSettings,
 } from '../api/bookingsApi.js';
 import { adminNavigation } from '../admin/adminNavigation.js';
 
@@ -15,7 +15,7 @@ vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
   getStaffBookings: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
-  getBankTransferSettings: vi.fn(), saveBankTransferSettings: vi.fn(),
+  getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(),
 }));
 
 afterEach(() => vi.resetAllMocks());
@@ -136,13 +136,13 @@ it('Pagos guarda los datos bancarios y queda restringido para colaboradores', as
   useAuth.mockReturnValue({ isAuthenticated: true, role: 'ADMIN' });
   const settings = { bankName: 'BROU', accountHolder: 'Leniza', accountType: 'CA', accountNumber: '123',
     currency: 'UYU', instructions: '' };
-  getBankTransferSettings.mockResolvedValue(settings);
-  saveBankTransferSettings.mockImplementation(async (value) => value);
+  getPaymentSettings.mockResolvedValue({ transferEnabled: true, cashEnabled: true, mercadoPagoEnabled: false, mercadoPagoAvailable: false, paymentHoldHours: 12, approvalHoldHours: 24, version: 0, accounts: [settings] });
+  savePaymentSettings.mockImplementation(async (value) => value);
   const view = render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
   fireEvent.change(await screen.findByLabelText('Banco'), { target: { value: 'Itaú' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar datos bancarios' }));
-  expect(await screen.findByText('Datos de transferencia guardados.')).toBeTruthy();
-  expect(saveBankTransferSettings).toHaveBeenCalledWith(expect.objectContaining({ bankName: 'Itaú' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
+  expect(await screen.findByText('Configuración de pagos guardada.')).toBeTruthy();
+  expect(savePaymentSettings).toHaveBeenCalledWith(expect.objectContaining({ accounts: [expect.objectContaining({ bankName: 'Itaú' })] }));
   view.unmount();
   useAuth.mockReturnValue({ isAuthenticated: true, role: 'COLLABORATOR' });
   render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
@@ -152,8 +152,31 @@ it('Pagos guarda los datos bancarios y queda restringido para colaboradores', as
 it('el menú del panel depende del rol y de los permisos', () => {
   const labels = (nav) => [...nav.daily, ...nav.settings].map((item) => item.label);
   expect(labels(adminNavigation('ADMIN'))).toEqual(['Hoy', 'Agenda', 'Pendientes', 'Servicios',
-    'Profesionales', 'Horarios del centro', 'Pagos', 'Usuarios y roles']);
+    'Profesionales', 'Horarios del centro', 'Configuración de pagos', 'Usuarios y roles']);
   expect(labels(adminNavigation('COLLABORATOR', []))).toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios']);
   expect(labels(adminNavigation('COLLABORATOR', ['MANAGE_SERVICES', 'MANAGE_AGENDA'])))
     .toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios', 'Servicios', 'Horarios del centro']);
+});
+
+it('permite agregar cuentas y cambiar los dos plazos globales', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getPaymentSettings.mockResolvedValue({ transferEnabled: false, cashEnabled: true,
+    mercadoPagoEnabled: false, mercadoPagoAvailable: false, paymentHoldHours: 12,
+    approvalHoldHours: 24, version: 4, accounts: [] });
+  savePaymentSettings.mockImplementation(async (value) => value);
+  render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
+  const paymentHours = await screen.findByLabelText(/Horas para pagar por Mercado Pago/);
+  fireEvent.change(paymentHours, { target: { value: '6' } });
+  fireEvent.change(screen.getByLabelText(/Horas para aprobar reservas/), { target: { value: '30' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar cuenta' }));
+  for (const [label, value] of [['Banco', 'Banco nuevo'], ['Titular', 'Leniza'],
+    ['Tipo de cuenta', 'CA'], ['Número de cuenta', '222']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByLabelText('Transferencia bancaria'));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
+  await waitFor(() => expect(savePaymentSettings).toHaveBeenCalledWith(expect.objectContaining({
+    paymentHoldHours: 6, approvalHoldHours: 30, version: 4, transferEnabled: true,
+    accounts: [expect.objectContaining({ accountNumber: '222', currency: 'UYU' })],
+  })));
 });

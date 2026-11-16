@@ -21,13 +21,15 @@ const preview = {
   professionalServiceId: offeringId, serviceName: 'Facial', professionalName: 'Leniza',
   startsAt: '2035-06-08T10:00:00', endsAt: '2035-06-08T11:00:00',
   durationMinutes: 60, price: 1000, deposit: 200,
+  paymentConditions: { paymentMode: 'DEPOSIT', mercadoPagoEnabled: true, mercadoPagoAvailable: true,
+    transferEnabled: false, transferAvailable: false, cashEnabled: true, version: 3, settingsVersion: 7 },
 };
 const result = {
   bookingId: '223e4567-e89b-42d3-a456-426614174000',
   professionalServiceId: offeringId, startsAt: preview.startsAt,
   endsAt: preview.endsAt, agreedPrice: 1000, agreedDeposit: 200,
-  heldUntil: '2035-06-07T10:00:00', paymentMethod: 'CASH',
-  status: 'PENDING_CASH_APPROVAL',
+  heldUntil: '2035-06-07T10:00:00', paymentMethod: 'MERCADO_PAGO',
+  status: 'PENDING_PAYMENT', requestedPaymentAmount: 200,
 };
 
 afterEach(() => vi.resetAllMocks());
@@ -47,7 +49,7 @@ function renderPage({ authenticated = true, initialPath = path } = {}) {
 it('sin horario seleccionado no inventa disponibilidad ni permite enviar una reserva', () => {
   renderPage({ initialPath: '/reservar' });
   expect(screen.getByRole('heading', { name: 'Elegí un tratamiento y un horario' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ })).toBeNull();
   expect(getBookingPreview).not.toHaveBeenCalled();
 });
 
@@ -78,18 +80,18 @@ it('envía la selección y muestra reserva pendiente, no confirmada', async () =
   vi.stubGlobal('crypto', { randomUUID: () => '323e4567-e89b-42d3-a456-426614174000' });
   renderPage();
   await screen.findByText('Facial');
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   expect(await screen.findByRole('heading', { name: 'Solicitud recibida' })).toBeTruthy();
   expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
   expect(screen.getByText(result.bookingId)).toBeTruthy();
-  expect(screen.getByText(/pagarás al asistir/)).toBeTruthy();
+  expect(screen.getByText(/Debés completar el pago en línea/)).toBeTruthy();
   expect(requestBooking).toHaveBeenCalledWith(
     { professionalServiceId: offeringId, startsAt: preview.startsAt },
-    'CASH', '323e4567-e89b-42d3-a456-426614174000', 'DEPOSIT', undefined
+    'MERCADO_PAGO', '323e4567-e89b-42d3-a456-426614174000', 'DEPOSIT', 3, 7, undefined
   );
 });
 
-it('crea la reserva pendiente por el precio completo y abre Checkout Pro', async () => {
+it('crea la reserva por la seña elegida y abre Checkout Pro', async () => {
   getBookingPreview.mockResolvedValue({ ...preview, paymentConditions: {
     paymentMode: 'DEPOSIT', mercadoPagoEnabled: true, mercadoPagoAvailable: true,
     transferEnabled: false, transferAvailable: true, cashEnabled: false, version: 3,
@@ -102,13 +104,13 @@ it('crea la reserva pendiente por el precio completo y abre Checkout Pro', async
   renderPage();
   await screen.findByText('Facial');
   expect(screen.getByRole('radio', { name: /Mercado Pago/ })).toBeChecked();
-  expect(screen.getByText(/pago del precio completo/)).toBeTruthy();
+  expect(screen.getByText(/pago del importe elegido/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Continuar a Mercado Pago' }));
   await waitFor(() => expect(redirectToMercadoPago).toHaveBeenCalledWith(
     'https://www.mercadopago.com.uy/checkout/test'));
   expect(requestBooking).toHaveBeenCalledWith(
     { professionalServiceId: offeringId, startsAt: preview.startsAt },
-    'MERCADO_PAGO', expect.any(String), 'FULL', 3);
+    'MERCADO_PAGO', expect.any(String), 'DEPOSIT', 3, undefined, undefined);
   expect(startMercadoPagoCheckout).toHaveBeenCalledWith(result.bookingId);
   expect(screen.getByText(/Todavía no está confirmado/)).toBeTruthy();
 });
@@ -133,31 +135,31 @@ it('oculta Mercado Pago para precio cero aunque esté habilitado y configurado',
 
 it('permite elegir el total y respeta los medios habilitados', async () => {
   getBookingPreview.mockResolvedValue({ ...preview, deposit: 0, paymentConditions: {
-    paymentMode: 'DEPOSIT', cashEnabled: true, transferEnabled: false, version: 4,
+    paymentMode: 'DEPOSIT', cashEnabled: true, transferEnabled: false, mercadoPagoEnabled: true, mercadoPagoAvailable: true, version: 4,
   } });
   requestBooking.mockResolvedValue({ ...result, requestedPaymentAmount: 1000 });
   renderPage();
   await screen.findByText('Facial');
   expect(screen.queryByRole('radio', { name: /Transferencia bancaria/ })).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: /Pagar total/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   await screen.findByRole('heading', { name: 'Solicitud recibida' });
-  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'CASH', expect.any(String), 'FULL', 4);
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'MERCADO_PAGO', expect.any(String), 'FULL', 4, undefined, undefined);
 });
 
 it('con seña cero solicita sin pagar y queda pendiente de aprobación administrativa', async () => {
   getBookingPreview.mockResolvedValue({ ...preview, deposit: 0, paymentConditions: {
-    paymentMode: 'DEPOSIT', cashEnabled: false, transferEnabled: false, version: 2,
+    paymentMode: 'DEPOSIT', cashEnabled: true, transferEnabled: false, version: 2,
   } });
   requestBooking.mockResolvedValue({ ...result, agreedDeposit: 0, requestedPaymentAmount: 0,
     paymentMethod: 'NO_UPFRONT', status: 'PENDING_ADMIN_APPROVAL' });
   renderPage();
   await screen.findByText('Facial');
-  expect(screen.getByRole('radio', { name: /Reservar sin anticipo/ })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  expect(screen.getByRole('radio', { name: /Pagar al asistir/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   await screen.findByRole('heading', { name: 'Solicitud recibida' });
   expect(screen.getByRole('heading', { name: 'Pendiente de aprobación administrativa' })).toBeTruthy();
-  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'NO_UPFRONT', expect.any(String), 'DEPOSIT', 2);
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'NO_UPFRONT', expect.any(String), 'DEPOSIT', 2, undefined, undefined);
 });
 
 it('pago total no ofrece la opción de pagar seña', async () => {
@@ -170,14 +172,35 @@ it('pago total no ofrece la opción de pagar seña', async () => {
   expect(screen.getByRole('radio', { name: /Pagar total/ })).toBeChecked();
 });
 
+it('envía la cuenta seleccionada y la versión global con el importe elegido', async () => {
+  getBookingPreview.mockResolvedValue({ ...preview, paymentConditions: {
+    paymentMode: 'DEPOSIT', transferEnabled: true, transferAvailable: true, settingsVersion: 8, version: 4,
+    paymentHoldHours: 6, approvalHoldHours: 30,
+    accounts: [
+      { id: 'MAIN', configured: true, bankName: 'Banco A', accountNumber: '111' },
+      { id: 'ACCOUNT_1', configured: true, bankName: 'Banco B', accountNumber: '222' },
+    ],
+  } });
+  requestBooking.mockResolvedValue({ ...result, paymentMethod: 'BANK_TRANSFER' });
+  renderPage();
+  const select = await screen.findByRole('combobox', { name: 'Cuenta para transferir' });
+  fireEvent.change(select, { target: { value: 'ACCOUNT_1' } });
+  await screen.findByText('Banco B');
+  expect(screen.getByText(/Plazos: 6 horas/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  await screen.findByRole('heading', { name: 'Solicitud recibida' });
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'BANK_TRANSFER', expect.any(String),
+    'DEPOSIT', 4, 8, 'ACCOUNT_1');
+});
+
 it('al perderse el horario informa el conflicto y retira la acción de envío', async () => {
   getBookingPreview.mockResolvedValue(preview);
   requestBooking.mockRejectedValue({ status: 409, code: 'SLOT_UNAVAILABLE' });
   renderPage();
   await screen.findByText('Facial');
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario acaba de ocuparse');
-  expect(screen.queryByRole('button', { name: 'Solicitar este turno' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ })).toBeNull();
 });
 
 it('reintenta con la misma clave si no se conoce el resultado del primer envío', async () => {
@@ -186,9 +209,9 @@ it('reintenta con la misma clave si no se conoce el resultado del primer envío'
   vi.stubGlobal('crypto', { randomUUID: () => '423e4567-e89b-42d3-a456-426614174000' });
   renderPage();
   await screen.findByText('Facial');
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Podés reintentar');
-  fireEvent.click(screen.getByRole('button', { name: 'Solicitar este turno' }));
+  fireEvent.click(screen.getByRole('button', { name: /Solicitar este turno|Continuar a Mercado Pago/ }));
   await waitFor(() => expect(requestBooking).toHaveBeenCalledTimes(2));
   expect(requestBooking.mock.calls[0][2]).toBe(requestBooking.mock.calls[1][2]);
 });

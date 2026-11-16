@@ -55,7 +55,7 @@ describe('Navegación pública', () => {
     expect(screen.getByRole('banner').classList.contains('admin-topbar')).toBe(true);
     expect(screen.queryByLabelText('Tipo de perfil')).toBeNull();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
-    ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios del centro', 'Pagos',
+    ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios del centro', 'Configuración de pagos',
       'Usuarios y roles'].forEach((name) => expect(within(navigation).getByRole('link', { name })).toBeTruthy());
     expect(within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')).toBe('page');
     const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
@@ -90,7 +90,7 @@ describe('Navegación pública', () => {
     expect(within(navigation).getByRole('link', { name: 'Mis turnos' }).getAttribute('href'))
       .toBe('/admin/turnos');
     expect(within(navigation).getByRole('link', { name: 'Mis horarios' })).toBeTruthy();
-    expect(within(navigation).queryByRole('link', { name: 'Pagos' })).toBeNull();
+    expect(within(navigation).queryByRole('link', { name: 'Configuración de pagos' })).toBeNull();
     expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
   });
 

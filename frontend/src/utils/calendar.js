@@ -1,4 +1,7 @@
-// Archivo .ics para que la clienta agregue el turno a su calendario (Google, Apple, Outlook).
+// Agregar el turno al calendario de la clienta:
+// - iPhone/iPad: el archivo .ics abre directo la app Calendario.
+// - Android y PC: un .ics solo se descarga, así que se abre Google Calendar con el turno cargado.
+//   El .ics queda como segunda opción para Outlook u otros calendarios.
 // Las horas del turno son de Uruguay; se escriben con TZID para que el calendario las ubique bien.
 import { BUSINESS_TIME_ZONE } from './dates.js';
 
@@ -32,4 +35,22 @@ export function downloadBookingCalendar(booking) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
+}
+
+/** Link de Google Calendar con el evento ya completo (la clienta solo toca «Guardar»). */
+export function googleCalendarUrl(booking, { location = 'Estética & Salud' } = {}) {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: booking.serviceName,
+    dates: `${stamp(booking.startsAt)}/${stamp(booking.endsAt || booking.startsAt)}`,
+    ctz: BUSINESS_TIME_ZONE,
+    details: 'Turno con ' + booking.professionalName,
+    location,
+  });
+  return 'https://calendar.google.com/calendar/render?' + params;
+}
+
+/** iPhone o iPad: ahí el .ics abre el Calendario en vez de quedar como descarga. */
+export function opensCalendarFiles(nav = window.navigator) {
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
 }

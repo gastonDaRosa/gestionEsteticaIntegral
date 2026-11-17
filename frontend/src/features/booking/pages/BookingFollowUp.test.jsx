@@ -117,4 +117,8 @@ it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago p
   expect(await screen.findByText(/te guardamos el horario/)).toBeTruthy();
   expect(screen.getByRole('alert')).toHaveTextContent('Mercado Pago no respondió.');
   expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled();
+  // Fuera del iPhone, Google Calendar con el turno cargado; el .ics queda como alternativa.
+  expect(screen.getByRole('link', { name: 'Agregar a Google Calendar' }).getAttribute('href'))
+    .toContain('calendar.google.com');
+  expect(screen.getByRole('button', { name: 'Otro calendario (.ics)' })).toBeTruthy();
 });

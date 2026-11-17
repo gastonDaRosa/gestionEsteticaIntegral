@@ -60,6 +60,7 @@
   justify-self: start;
 }
 .text-button:hover { text-decoration: underline; }
+.text-button--quiet { color: var(--color-muted); font-weight: 400; font-size: 0.875rem; }
 .chip-link {
   position: relative;
   z-index: 1;

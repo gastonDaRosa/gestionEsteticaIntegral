@@ -8,7 +8,7 @@ import { whatsappLink } from '../../../config/contact.js';
 import useApi from '../../../hooks/useApi.js';
 import useNow from '../../../hooks/useNow.js';
 import { dateParts, longAppointment } from '../../../utils/dates.js';
-import { downloadBookingCalendar } from '../../../utils/calendar.js';
+import { downloadBookingCalendar, googleCalendarUrl, opensCalendarFiles } from '../../../utils/calendar.js';
 import { formatMoney, formatMoneyShort } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
 import { bookingStatusInfo } from '../bookingStatus.js';
@@ -102,6 +102,7 @@ export default function BookingDetailsPage() {
   const pending = booking?.status === 'PENDING_PAYMENT';
   const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
+  const canAddToCalendar = booking && booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED');
   const hasPaymentStep = pending
     && (booking.paymentMethod === 'MERCADO_PAGO' || booking.paymentMethod === 'BANK_TRANSFER');
 
@@ -140,9 +141,14 @@ export default function BookingDetailsPage() {
         </dl>
 
         <div className="detail-links">
-          {booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED') && <button type="button"
-            className="text-button" onClick={() => downloadBookingCalendar(booking)}>
-            <Icon name="calendarPlus" size={18} />Agregar al calendario</button>}
+          {canAddToCalendar && (opensCalendarFiles() ? <button type="button" className="text-button"
+            onClick={() => downloadBookingCalendar(booking)}>
+            <Icon name="calendarPlus" size={18} />Agregar al calendario</button> : <>
+            <a className="text-button" href={googleCalendarUrl(booking)} target="_blank" rel="noreferrer">
+              <Icon name="calendarPlus" size={18} />Agregar a Google Calendar</a>
+            <button type="button" className="text-button text-button--quiet"
+              onClick={() => downloadBookingCalendar(booking)}>Otro calendario (.ics)</button>
+          </>)}
           {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
             <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
         </div>

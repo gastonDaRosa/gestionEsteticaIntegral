@@ -60,6 +60,7 @@
   justify-self: start;
 }
 .text-button:hover { text-decoration: underline; }
+.text-button--quiet { color: var(--color-muted); font-weight: 400; font-size: 0.875rem; }
 .chip-link {
   position: relative;
   z-index: 1;
@@ -570,3 +571,31 @@ fieldset:disabled .payment-option { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* Regreso desde Mercado Pago: resultado grande arriba, resumen y acciones. */
+.payment-result { max-width: 480px; }
+.payment-result__header { display: grid; justify-items: center; gap: 0.5rem; text-align: center; padding-top: 0.5rem; }
+.payment-result__header h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 6vw, 2rem); }
+.payment-result__header > p:not(.fine-print) { color: var(--color-muted); }
+.payment-result__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+}
+.payment-result__icon--ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+.payment-result__icon--action { background: var(--status-action-bg); color: var(--status-action-text); }
+.payment-result__icon--waiting { background: var(--status-waiting-bg); color: var(--status-waiting-text); }
+.payment-result__icon--closed { background: var(--status-closed-bg); color: var(--status-closed-text); }
+.payment-result__icon--verifying {
+  border: 6px solid var(--color-primary-light);
+  border-top-color: var(--color-primary);
+  animation: payment-result-spin 0.9s linear infinite;
+}
+@keyframes payment-result-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .payment-result__icon--verifying { animation-duration: 3s; } }
+.payment-result .summary-card { display: grid; gap: 0.3rem; justify-items: start; }
+.payment-result .summary-card .detail-facts { width: 100%; margin-top: 0.5rem; }
+.payment-result__actions { display: grid; gap: 0.6rem; }

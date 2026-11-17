@@ -95,7 +95,7 @@ información sensible de tarjetas. La suite automática no sustituye esa evidenc
 ### Evidencia automática de esta entrega
 
 - Suite backend: 279 pruebas aprobadas, incluidas nueve migraciones en PostgreSQL 16.
-- Suite frontend: 256 pruebas aprobadas.
+- Suite frontend: 259 pruebas aprobadas tras integrar el rediseño del retorno de Mercado Pago y los enlaces de calendario desde dev.
 - `npm.cmd run typecheck` y `npm.cmd run build`: correctos.
 - `npm.cmd run lint`: sin errores; se mantiene la advertencia existente de Fast Refresh en AuthContext.
 - La verificación de Mercado Pago se realizó con un cliente simulado; no se ejecutaron cobros reales ni una prueba contra la cuenta de Mercado Pago.

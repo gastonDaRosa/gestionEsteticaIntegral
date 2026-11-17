@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getMyBooking } from '../../../api/bookingsApi.js';
-import BookingStatus from '../components/BookingStatus.jsx';
-import PageHeading from '../../../components/ui/PageHeading.jsx';
-import '../../../styles/booking.css';
+import { bookingReference } from '../bookingState.js';
+import { bookingStatusInfo, bookingTone, TONES } from '../bookingStatus.js';
+import StatusChip from '../components/StatusChip.jsx';
+import Icon from '../../../components/ui/Icon.jsx';
+import { longAppointment } from '../../../utils/dates.js';
+import { formatMoney } from '../../../utils/money.js';
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_ATTEMPTS = 11;
@@ -15,10 +18,11 @@ const FINAL_PAYMENT_STATES = new Set([
   'APPROVED', 'APPROVED_BUT_BLOCKED', 'REJECTED', 'REFUNDED', 'COMPENSATED',
 ]);
 
+// Lo que dice la URL de retorno solo se usa para el texto mientras se verifica: no es confiable.
 const MESSAGES = {
-  aprobado: 'Mercado Pago recibió el pago. Esperamos su verificación segura antes de confirmar el turno.',
-  pendiente: 'Mercado Pago informó que la operación continúa pendiente.',
-  rechazado: 'El intento de pago no se completó. Verificaremos el estado real antes de liberar la reserva.',
+  aprobado: 'Mercado Pago nos avisó que recibió el pago. Lo estamos verificando para confirmar tu turno.',
+  pendiente: 'Mercado Pago informó que la operación sigue pendiente. Te avisamos apenas se acredite.',
+  rechazado: 'Mercado Pago informó que el pago no se completó. Estamos verificando el estado real.',
 };
 
 function isFinal(booking) {
@@ -31,9 +35,14 @@ function isFinal(booking) {
   return FINAL_BOOKING_STATES.has(booking?.status)
     || FINAL_PAYMENT_STATES.has(booking?.paymentStatus);
 }
-function money(value) {
-  return new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' })
-    .format(Number(value));
+
+/** Icono grande del resultado: reloj girando mientras se verifica, y después según el estado. */
+function ResultIcon({ verifying, tone }) {
+  if (verifying) return <span className="payment-result__icon payment-result__icon--verifying" aria-hidden="true" />;
+  const name = tone === TONES.OK ? 'check' : tone === TONES.CLOSED ? 'alert' : 'clock';
+  return <span className={`payment-result__icon payment-result__icon--${tone}`} aria-hidden="true">
+    <Icon name={name} size={32} />
+  </span>;
 }
 
 export default function MercadoPagoReturnPage() {
@@ -87,36 +96,37 @@ export default function MercadoPagoReturnPage() {
   }, [bookingId, location.pathname, location.search, navigate]);
 
   const stillVerifying = !isFinal(booking);
+  const [title, description] = booking ? bookingStatusInfo(booking) : [];
+  const paid = booking && Number(booking.requestedPaymentAmount ?? booking.agreedPrice);
 
-  return <section className="container page-section booking-page">
-    <PageHeading title="Resultado del pago" description="Consultá el estado real de tu reserva." />
-    <div className="booking-success" aria-live="polite">
-      {stillVerifying && <h2>Estamos verificando tu pago</h2>}
-      <p>{MESSAGES[result] || 'Estamos consultando el resultado informado por Mercado Pago.'}</p>
-      <p>El retorno a esta página no confirma el turno. El estado proviene de la verificación del backend.</p>
-      {booking && <>
-        <BookingStatus booking={booking} />
-        <dl>
-          <div><dt>Tratamiento</dt><dd>{booking.serviceName}</dd></div>
-          <div><dt>Profesional</dt><dd>{booking.professionalName}</dd></div>
-          <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', {
-            dateStyle: 'full', timeStyle: 'short',
-          })}</dd></div>
-          <div><dt>Importe</dt><dd>{money(booking.requestedPaymentAmount ?? booking.agreedPrice)}</dd></div>
-          <div><dt>Medio de pago</dt><dd>Mercado Pago</dd></div>
-          <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
-        </dl>
-      </>}
-      {error && <p className="booking-alert" role="alert">{error}</p>}
-      {finishedPolling && stillVerifying && <p role="status">
-        El pago continúa en verificación. Podés consultar el resultado más tarde desde Mis turnos.
-      </p>}
-      <div className="booking-actions">
-        <Link className="button button--primary" to={'/mis-turnos/' + bookingId}>
-          Ver detalle de la reserva
-        </Link>
-        <Link className="button button--secondary" to="/mis-turnos">Volver a Mis turnos</Link>
-      </div>
+  return <section className="container page-section client-page payment-result">
+    <div className="payment-result__header" aria-live="polite">
+      <ResultIcon verifying={stillVerifying} tone={booking ? bookingTone(booking) : TONES.WAITING} />
+      <h1>{stillVerifying ? 'Estamos verificando tu pago' : title}</h1>
+      <p>{stillVerifying ? (MESSAGES[result] || 'Estamos consultando el resultado del pago.') : description}</p>
+      {stillVerifying && !finishedPolling && <p className="fine-print">Esto suele tardar unos segundos. No hace falta que recargues.</p>}
     </div>
+
+    {error && <p className="notice notice--error" role="alert">{error}</p>}
+    {finishedPolling && stillVerifying && <p className="notice notice--warning" role="status">
+      El pago continúa en verificación. Te avisamos cuando se acredite, y podés verlo en Mis turnos.
+    </p>}
+
+    {booking && <section className="summary-card" aria-label="Resumen de la reserva">
+      <StatusChip booking={booking} />
+      <p className="summary-card__service">{booking.serviceName}</p>
+      <p className="summary-card__when">{longAppointment(booking.startsAt)}</p>
+      <p className="summary-card__meta">con {booking.professionalName}</p>
+      <dl className="detail-facts">
+        <div><dt>{booking.status === 'CONFIRMED' ? 'Pagaste' : 'Importe'}</dt><dd>{formatMoney(paid)}</dd></div>
+        <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
+      </dl>
+    </section>}
+
+    <div className="payment-result__actions">
+      <Link className="button button--primary button--block" to={'/mis-turnos/' + bookingId}>Ver mi turno</Link>
+      <Link className="button button--secondary button--block" to="/mis-turnos">Ir a Mis turnos</Link>
+    </div>
+    <p className="fine-print">Volver de Mercado Pago no confirma el turno por sí solo: lo confirma la verificación del cobro.</p>
   </section>;
 }

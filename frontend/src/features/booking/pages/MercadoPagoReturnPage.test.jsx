@@ -46,8 +46,9 @@ it('no confirma un turno solo por regresar a la URL de pago aprobado', async () 
   renderReturn('aprobado', '?status=approved&payment_id=no-confiable');
 
   expect(await screen.findByText('Pago en línea pendiente')).toBeTruthy();
-  expect(screen.getByText(/El retorno a esta página no confirma el turno/)).toBeTruthy();
-  expect(screen.queryByText('Turno confirmado')).toBeNull();
+  expect(screen.getByText(/no confirma el turno por sí solo/)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Estamos verificando tu pago' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Turno confirmado' })).toBeNull();
 });
 
 it('muestra el detalle y detiene la consulta al recibir un estado definitivo', async () => {
@@ -56,9 +57,11 @@ it('muestra el detalle y detiene la consulta al recibir un estado definitivo', a
   renderReturn();
 
   await act(async () => { await Promise.resolve(); });
-  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Turno confirmado' })).toBeTruthy();
   expect(screen.getByText('Depilación')).toBeTruthy();
   expect(screen.getByText('$ 1.250,00')).toBeTruthy();
+  expect(screen.getByText('223E4567')).toBeTruthy();
+  expect(screen.queryByText(bookingId)).toBeNull();
 
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
   expect(getMyBooking).toHaveBeenCalledTimes(1);
@@ -73,7 +76,7 @@ it('reconsulta cada 2,5 segundos hasta que el webhook confirma la reserva', asyn
   expect(screen.getByText('Pago en línea pendiente')).toBeTruthy();
 
   await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Turno confirmado' })).toBeTruthy();
   expect(getMyBooking).toHaveBeenCalledTimes(2);
 });
 
@@ -86,7 +89,7 @@ it('continúa verificando un hold vencido mientras el pago de Mercado Pago siga 
   expect(screen.getByRole('heading', { name: 'Estamos verificando tu pago' })).toBeTruthy();
 
   await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Turno confirmado' })).toBeTruthy();
   expect(getMyBooking).toHaveBeenCalledTimes(2);
 });
 
@@ -111,7 +114,7 @@ it('muestra un error temporal y vuelve a consultar sin cambiar el estado por la 
   expect(screen.getByRole('alert').textContent).toMatch(/Volveremos a intentarlo/);
 
   await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-  expect(screen.getByText('Turno confirmado')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Turno confirmado' })).toBeTruthy();
 });
 
 it('si la sesión vence redirige al ingreso conservando el retorno', async () => {
@@ -119,4 +122,11 @@ it('si la sesión vence redirige al ingreso conservando el retorno', async () =>
   renderReturn();
 
   expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+});
+
+it('muestra el importe elegido (la seña) y no el precio completo', async () => {
+  getMyBooking.mockResolvedValue({ ...confirmed, agreedPrice: 1800, requestedPaymentAmount: 500 });
+  renderReturn();
+  expect(await screen.findByText('$ 500,00')).toBeTruthy();
+  expect(screen.getByText('Pagaste')).toBeTruthy();
 });

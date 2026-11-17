@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { getBankTransferSettings, getMyBooking, startMercadoPagoCheckout, uploadTransferProof } from '../../../api/bookingsApi.js';
-import { redirectToMercadoPago } from '../../../api/mercadoPagoRedirect.js';
+import { getBankTransferSettings, getMyBooking, uploadTransferProof } from '../../../api/bookingsApi.js';
+import OnlinePaymentPanel from '../components/OnlinePaymentPanel.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { bookingReference, bookingSteps, isHoldExpired } from '../bookingState.js';
 import { whatsappLink } from '../../../config/contact.js';
@@ -76,45 +76,6 @@ function TransferStep({ booking, settings, onUploaded, now }) {
   );
 }
 
-function MercadoPagoStep({ booking, initialError, now }) {
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState(initialError || '');
-  const left = remainingTime(booking.heldUntil, now);
-  // Mercado Pago cobra lo que eligió la clienta: la seña o el total.
-  const amount = Number(booking.requestedPaymentAmount ?? booking.agreedPrice);
-  const balance = Number(booking.agreedPrice) - amount;
-
-  async function pay() {
-    if (opening) return;
-    setOpening(true);
-    setError('');
-    try {
-      const checkout = await startMercadoPagoCheckout(booking.bookingId);
-      redirectToMercadoPago(checkout.checkoutUrl);
-    } catch (cause) {
-      setError(cause.code === 'BOOKING_HOLD_EXPIRED'
-        ? 'Venció el plazo de esta reserva. Elegí un nuevo horario.'
-        : cause.message || 'No pudimos abrir Mercado Pago. Intentá nuevamente.');
-    } finally {
-      setOpening(false);
-    }
-  }
-
-  if (isHoldExpired(booking, now)) return <p className="notice notice--warning">Venció el plazo para pagar esta reserva.</p>;
-  return (
-    <section className="detail-card" aria-labelledby="online-title">
-      <h2 id="online-title" className="detail-card__title">Pago en línea</h2>
-      <p className="due-amount">{formatMoneyShort(amount)}</p>
-      {left && <p className="deadline">Tenés {left} para completar el pago.</p>}
-      {balance > 0 && <p className="fine-print">El resto, {formatMoneyShort(balance)}, lo pagás el día del turno.</p>}
-      <button className="button button--primary button--block" type="button" onClick={pay} disabled={opening}>
-        {opening ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
-      </button>
-      {error && <p role="alert" className="notice notice--error">{error}</p>}
-    </section>
-  );
-}
-
 /** "Tu turno": estado en pasos, qué falta y hasta cuándo, y los datos del turno. */
 export default function BookingDetailsPage() {
   const { bookingId } = useParams();
@@ -166,8 +127,8 @@ export default function BookingDetailsPage() {
           <p>{statusDescription}</p>
         </div>
 
-        {pending && booking.paymentMethod === 'MERCADO_PAGO'
-          && <MercadoPagoStep booking={booking} initialError={state?.checkoutError} now={now} />}
+        {booking.paymentMethod === 'MERCADO_PAGO'
+          && <OnlinePaymentPanel booking={booking} initialError={state?.checkoutError} now={now} onUpdated={reload} />}
         {pending && booking.paymentMethod === 'BANK_TRANSFER'
           && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
 

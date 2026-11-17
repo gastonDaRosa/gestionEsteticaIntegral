@@ -17,6 +17,12 @@ class MercadoPagoOrderTest {
         Booking booking = mock(Booking.class);
         Payment payment = mock(Payment.class);
         when(booking.getId()).thenReturn(UUID.randomUUID());
+        var offering = mock(ProfessionalService.class);
+        var treatment = mock(TreatmentService.class);
+        when(booking.getProfessionalService()).thenReturn(offering);
+        when(offering.getTreatmentService()).thenReturn(treatment);
+        when(treatment.getName()).thenReturn("Facial");
+        when(booking.getHeldUntil()).thenReturn(LocalDateTime.now().plusHours(12));
         when(booking.getPaymentMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
         when(payment.getBooking()).thenReturn(booking);
         when(payment.getMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
@@ -45,6 +51,12 @@ class MercadoPagoOrderTest {
         var booking = mock(Booking.class);
         var payment = mock(Payment.class);
         when(booking.getId()).thenReturn(UUID.randomUUID());
+        var offering = mock(ProfessionalService.class);
+        var treatment = mock(TreatmentService.class);
+        when(booking.getProfessionalService()).thenReturn(offering);
+        when(offering.getTreatmentService()).thenReturn(treatment);
+        when(treatment.getName()).thenReturn("Facial");
+        when(booking.getHeldUntil()).thenReturn(LocalDateTime.now().plusHours(12));
         when(booking.getPaymentMethod()).thenReturn(PaymentMethod.MERCADO_PAGO);
         when(booking.getRequestedPaymentAmount()).thenReturn(new BigDecimal("200"));
         when(payment.getBooking()).thenReturn(booking);
@@ -64,6 +76,12 @@ class MercadoPagoOrderTest {
         Booking booking = mock(Booking.class);
         Payment payment = mock(Payment.class);
         when(booking.getId()).thenReturn(UUID.randomUUID());
+        var offering = mock(ProfessionalService.class);
+        var treatment = mock(TreatmentService.class);
+        when(booking.getProfessionalService()).thenReturn(offering);
+        when(offering.getTreatmentService()).thenReturn(treatment);
+        when(treatment.getName()).thenReturn("Facial");
+        when(booking.getHeldUntil()).thenReturn(LocalDateTime.now().plusHours(12));
         when(booking.getPaymentMethod()).thenReturn(PaymentMethod.BANK_TRANSFER);
         when(payment.getBooking()).thenReturn(booking);
         when(payment.getMethod()).thenReturn(PaymentMethod.BANK_TRANSFER);

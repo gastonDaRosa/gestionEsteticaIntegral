@@ -12,12 +12,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.beans.factory.annotation.Value;
 
+import com.gestionesteticaintegral.payments.dto.MercadoPagoCheckoutResponse;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.MercadoPagoOrder;
 import com.gestionesteticaintegral.domain.Payment;
 import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.PaymentPurpose;
+import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.OnlinePaymentAttemptStatus;
+import com.gestionesteticaintegral.payments.dto.OnlinePaymentHistoryResponse;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
 import com.gestionesteticaintegral.repository.PaymentRepository;
@@ -41,42 +45,45 @@ public class MercadoPagoCheckoutService {
     @Value("${app.integrations.mercado-pago.currency:UYU}")
     private String currency;
 
-    public record Checkout(UUID bookingId, String orderId, String checkoutUrl,
-            BigDecimal amount, LocalDateTime heldUntil) { }
-
     private record Preparation(UUID bookingId, UUID localOrderId, UUID idempotencyKey,
             String serviceName, BigDecimal amount, LocalDateTime heldUntil,
-            String externalOrderId, String checkoutUrl) {
+            String externalOrderId, String checkoutUrl, Duration validity, boolean payable) {
         boolean ready() { return externalOrderId != null && checkoutUrl != null; }
-        Checkout checkout() {
-            return new Checkout(bookingId, externalOrderId, checkoutUrl, amount, heldUntil);
+        MercadoPagoCheckoutResponse checkout() {
+            return new MercadoPagoCheckoutResponse(bookingId, externalOrderId, checkoutUrl, amount, heldUntil);
         }
     }
 
-    public Checkout start(UUID userId, UUID bookingId) {
+    public MercadoPagoCheckoutResponse start(UUID userId, UUID bookingId) {
         var preparation = Objects.requireNonNull(transactions.execute(status -> prepare(userId, bookingId)));
         if (preparation.ready()) return preparation.checkout();
 
-        Duration validity = Duration.between(LocalDateTime.now(agendaClock), preparation.heldUntil());
-        if (validity.isNegative() || validity.isZero())
-            throw expired();
-        var created = client.create(new MercadoPagoOrdersClient.CreateOrder(
-                preparation.bookingId(), preparation.idempotencyKey(),
-                preparation.serviceName(), preparation.amount(), validity));
+        if (!LocalDateTime.now(agendaClock).isBefore(preparation.heldUntil())) throw expired();
+        final MercadoPagoOrdersClient.CreatedOrder created;
+        try {
+            created = client.create(new MercadoPagoOrdersClient.CreateOrder(
+                    preparation.bookingId(), preparation.idempotencyKey(),
+                    preparation.serviceName(), preparation.amount(), preparation.validity()));
+        } catch (RuntimeException exception) {
+            transactions.executeWithoutResult(status -> {
+                var order = orders.lockById(preparation.localOrderId()).orElseThrow();
+                if (!order.isReady()) order.recordStatus(
+                        exception instanceof BusinessRuleException
+                            ? OnlinePaymentAttemptStatus.TECHNICAL_ERROR : OnlinePaymentAttemptStatus.OUTCOME_UNKNOWN,
+                        "No se pudo completar el inicio. Se conserva el mismo intento para recuperarlo.");
+            });
+            throw exception;
+        }
 
         var result = Objects.requireNonNull(transactions.execute(status -> {
             var order = orders.lockById(preparation.localOrderId())
                     .orElseThrow(() -> new ResourceNotFoundException("Orden de pago no encontrada"));
             order.recordCheckout(created.id(), created.checkoutUrl());
-            var booking = order.getBooking();
-            return new Preparation(booking.getId(), order.getId(), order.getIdempotencyKey(),
-                    booking.getProfessionalService().getTreatmentService().getName(),
-                    order.getPayment().getAmount(), booking.getHeldUntil(),
-                    order.getExternalOrderId(), order.getCheckoutUrl());
+            return from(order);
         }));
         // The remote Order may exist even if the local hold ended while the API call ran.
         // Keep it linked for a late-payment webhook, but do not send the buyer to checkout.
-        if (result.heldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(result.heldUntil()))
+        if (!result.payable() || result.heldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(result.heldUntil()))
             throw expired();
         return result.checkout();
     }
@@ -84,28 +91,69 @@ public class MercadoPagoCheckoutService {
     private Preparation prepare(UUID userId, UUID bookingId) {
         var booking = bookings.lockOwnedById(bookingId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+        if (payments.findByBookingIdOrderByCreatedAtDesc(bookingId).stream().anyMatch(p ->
+                p.getStatus() == PaymentStatus.APPROVED || p.getStatus() == PaymentStatus.APPROVED_BUT_BLOCKED
+                || p.getStatus() == PaymentStatus.REFUNDED || p.getStatus() == PaymentStatus.COMPENSATED))
+            throw new ConflictException("PAYMENT_ALREADY_APPROVED", "Esta reserva ya tiene un pago aprobado");
         requirePayable(booking);
-        var existing = orders.findByBookingId(bookingId);
-        if (existing.isPresent()) return from(existing.get());
-        if (payments.existsByBookingId(bookingId))
-            throw new ConflictException("PAYMENT_ALREADY_EXISTS",
-                    "La reserva ya tiene un pago asociado");
+        var history = orders.findAllByBookingIdOrderByAttemptNumberDesc(bookingId);
+        if (payments.findByBookingIdOrderByCreatedAtDesc(bookingId).stream()
+                .anyMatch(p -> p.getStatus() != PaymentStatus.REJECTED
+                        && history.stream().noneMatch(o -> o.getPayment().getId().equals(p.getId()))))
+            throw new ConflictException("PAYMENT_ALREADY_EXISTS", "La reserva ya tiene un pago asociado");
+        if (history.stream().anyMatch(o -> o.getAttemptStatus() == OnlinePaymentAttemptStatus.APPROVED))
+            throw new ConflictException("PAYMENT_ALREADY_APPROVED", "Esta reserva ya tiene un pago aprobado");
+        var active = history.stream().filter(o -> o.getAttemptStatus().isActive()).findFirst();
+        if (active.isPresent()) {
+            var order = active.get();
+            if (order.getAttemptStatus() == OnlinePaymentAttemptStatus.PROCESSING)
+                throw new ConflictException("PAYMENT_PROCESSING", "Existe un pago en procesamiento. Consulta su estado antes de reintentar.");
+            return from(order);
+        }
 
         var now = LocalDateTime.now(agendaClock).truncatedTo(ChronoUnit.MICROS);
         var payment = payments.saveAndFlush(Payment.forBooking(
                 booking, booking.getRequestedPaymentAmount().compareTo(booking.getAgreedPrice()) < 0
                         ? PaymentPurpose.DEPOSIT : PaymentPurpose.FULL, booking.getRequestedPaymentAmount(), now));
-        var order = orders.saveAndFlush(new MercadoPagoOrder(
-                booking, payment, UUID.randomUUID(), currency, now));
+        var order = new MercadoPagoOrder(booking, payment, UUID.randomUUID(),
+                history.isEmpty() ? currency : history.getFirst().getCurrency(), now);
+        order.assignNumber(history.size() + 1);
+        orders.saveAndFlush(order);
         return from(order);
     }
 
     private Preparation from(MercadoPagoOrder order) {
         var booking = order.getBooking();
         return new Preparation(booking.getId(), order.getId(), order.getIdempotencyKey(),
-                booking.getProfessionalService().getTreatmentService().getName(),
-                order.getPayment().getAmount(), booking.getHeldUntil(),
-                order.getExternalOrderId(), order.getCheckoutUrl());
+                order.getConcept(), order.getAmount(), order.getExpiresAt(),
+                order.getExternalOrderId(), order.getCheckoutUrl(),
+                Duration.between(order.getCreatedAt(), order.getExpiresAt()),
+                booking.getStatus() == BookingStatus.PENDING_PAYMENT && booking.getHeldUntil() != null
+                    && LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()));
+    }
+
+    public OnlinePaymentHistoryResponse history(UUID userId, UUID bookingId) {
+        return Objects.requireNonNull(transactions.execute(status -> {
+            var booking = bookings.lockOwnedById(bookingId, userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+            var history = orders.findAllByBookingIdOrderByAttemptNumberDesc(bookingId);
+            boolean payable = booking.getRequestedPaymentAmount() != null && booking.getRequestedPaymentAmount().signum() > 0
+                    && booking.getPaymentMethod() == PaymentMethod.MERCADO_PAGO
+                    && booking.getStatus() == BookingStatus.PENDING_PAYMENT
+                    && booking.getHeldUntil() != null && LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil());
+            boolean approved = payments.findByBookingIdOrderByCreatedAtDesc(bookingId).stream()
+                    .anyMatch(p -> p.getStatus() == PaymentStatus.APPROVED
+                        || p.getStatus() == PaymentStatus.APPROVED_BUT_BLOCKED
+                        || p.getStatus() == PaymentStatus.REFUNDED || p.getStatus() == PaymentStatus.COMPENSATED);
+            var active = history.stream().filter(o -> o.getAttemptStatus().isActive()).findFirst();
+            boolean canContinue = payable && !approved && (active.isEmpty()
+                    || active.get().getAttemptStatus() != OnlinePaymentAttemptStatus.PROCESSING);
+            return new OnlinePaymentHistoryResponse(bookingId, booking.getRequestedPaymentAmount(),
+                    history.isEmpty() ? currency : history.getFirst().getCurrency(),
+                    booking.getHeldUntil(), canContinue, history.stream().map(o ->
+                        new OnlinePaymentHistoryResponse.Attempt(o.getId(), o.getAttemptStatus(), o.getAmount(),
+                            o.getCurrency(), o.getConcept(), o.getCreatedAt(), o.getStatusDetail())).toList());
+        }));
     }
 
     private void requirePayable(Booking booking) {

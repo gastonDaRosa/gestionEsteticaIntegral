@@ -57,6 +57,9 @@ const UNKNOWN = ['Estado de la reserva', 'ConsultÃ¡ con la estÃ©tica por esta re
 /** @param {BookingLike | null | undefined} booking */
 function statusRow(booking) {
   if (booking?.paymentStatus === 'APPROVED_BUT_BLOCKED') return PAID_TOO_LATE;
+  if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.paymentStatus === 'REJECTED' && booking.status === 'PENDING_PAYMENT')
+    return ['Pago rechazado, podés reintentar',
+      'El intento no fue aprobado. Podés volver a pagar mientras siga vigente el plazo original.', ACTION, WARNING];
   if (booking?.paymentStatus === 'REJECTED') return PAYMENT_REJECTED;
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') return ONLINE_PAYMENT_PENDING;
   return STATUSES[booking?.status ?? ''] || UNKNOWN;

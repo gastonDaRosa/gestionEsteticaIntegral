@@ -102,7 +102,7 @@ export default function MercadoPagoReturnPage() {
           <div><dt>Fecha y hora</dt><dd>{new Date(booking.startsAt).toLocaleString('es-UY', {
             dateStyle: 'full', timeStyle: 'short',
           })}</dd></div>
-          <div><dt>Importe</dt><dd>{money(booking.agreedPrice)}</dd></div>
+          <div><dt>Importe</dt><dd>{money(booking.requestedPaymentAmount ?? booking.agreedPrice)}</dd></div>
           <div><dt>Medio de pago</dt><dd>Mercado Pago</dd></div>
           <div><dt>Número de reserva</dt><dd>{booking.bookingId}</dd></div>
         </dl>

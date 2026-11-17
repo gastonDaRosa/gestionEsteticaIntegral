@@ -58,4 +58,16 @@ public class BookingConfirmationService {
 
         return booking;
     }
+    /** CU45 calls this only after rechecking availability under the agenda lock. */
+    @Transactional
+    public Booking confirmExpiredOnlinePayment(UUID bookingId) {
+        var booking = bookings.lockById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+        if (booking.getStatus() == BookingStatus.CONFIRMED) return booking;
+        booking.confirmExpiredAfterAvailabilityCheck();
+        auditLogs.save(new AuditLog(null, "Booking:CONFIRM", booking.getId(),
+                "EXPIRED", "CONFIRMED:" + ConfirmationSource.APPROVED_ONLINE_PAYMENT.name(), agendaClock.instant()));
+        events.publishEvent(new BookingConfirmedEvent(booking.getId(), ConfirmationSource.APPROVED_ONLINE_PAYMENT));
+        return booking;
+    }
 }

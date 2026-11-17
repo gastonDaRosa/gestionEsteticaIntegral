@@ -12,7 +12,11 @@ import com.gestionesteticaintegral.domain.MercadoPagoOrder;
 import jakarta.persistence.LockModeType;
 
 public interface MercadoPagoOrderRepository extends JpaRepository<MercadoPagoOrder, UUID> {
-    Optional<MercadoPagoOrder> findByBookingId(UUID bookingId);
+    Optional<MercadoPagoOrder> findFirstByBookingIdOrderByAttemptNumberDesc(UUID bookingId);
+
+    java.util.List<MercadoPagoOrder> findAllByBookingIdOrderByAttemptNumberDesc(UUID bookingId);
+
+    java.util.List<MercadoPagoOrder> findAllByBookingIdInOrderByAttemptNumberDesc(java.util.List<UUID> bookingIds);
 
     Optional<MercadoPagoOrder> findByExternalOrderId(String externalOrderId);
 

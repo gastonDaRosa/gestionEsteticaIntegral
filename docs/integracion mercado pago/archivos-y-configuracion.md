@@ -25,9 +25,9 @@ El ambiente compartido usa el frontend `https://esteticafront.z9.web.core.window
 | Archivo o grupo | Qué hace y qué se configura |
 | --- | --- |
 | `backend/src/main/resources/application.yml`, `.env.example` | Declaran las variables `MP_*`. Los secretos reales se suministran fuera de Git. |
-| `backend/src/main/resources/db/migration/V3__mercado_pago_orders.sql` | Crea la vinculación única entre reserva, pago, clave idempotente y order remota. |
+| `backend/src/main/resources/db/migration/V5__mercado_pago_orders.sql` | Crea la vinculación única entre reserva, pago, clave idempotente y order remota. |
 | `backend/src/main/resources/db/migration/V4__booking_payment_rejected.sql` | Permite `PAYMENT_REJECTED` en la restricción de estado de reserva. |
-| `backend/src/main/resources/db/migration/V5__mercado_pago_order_snapshot.sql` | Agrega la referencia, el importe y la moneda inmutables usados para contrastar la Order remota. |
+| `backend/src/main/resources/db/migration/V6__mercado_pago_order_snapshot.sql` | Agrega la referencia, el importe y la moneda inmutables usados para contrastar la Order remota. |
 | `backend/src/main/java/com/gestionesteticaintegral/domain/MercadoPagoOrder.java`, `repository/MercadoPagoOrderRepository.java` | Persisten el intento y su snapshot acordado, y evitan duplicar la order local para una reserva. |
 | `backend/src/main/java/com/gestionesteticaintegral/payments/service/MercadoPagoOrdersClient.java`, `HttpMercadoPagoOrdersClient.java` | Contrato y cliente HTTP de `POST /v1/orders` y `GET /v1/orders/{id}`. El importe se toma del precio histórico en la reserva. |
 | `backend/src/main/java/com/gestionesteticaintegral/payments/service/MercadoPagoCheckoutService.java`, `MercadoPagoCheckoutController.java` | Crean o reutilizan la order y entregan `checkout_url` al cliente autenticado. |
@@ -36,7 +36,7 @@ El ambiente compartido usa el frontend `https://esteticafront.z9.web.core.window
 | `backend/src/main/java/com/gestionesteticaintegral/bookings/service/BookingHoldExpirationService.java`, `bookings/service/AgendaService.java` | Vencen retenciones y revalidan el horario si un pago llega tarde. |
 | `backend/src/main/java/com/gestionesteticaintegral/payments/controller/LatePaymentIncidentController.java`, `repository/LatePaymentIncidentRepository.java`, `repository/NotificationRepository.java` | Registran el pago aprobado sin horario y lo muestran al administrador; también dejan una notificación en la base. **El envío por WhatsApp aún requiere un despachador n8n y no forma parte de esta integración.** |
 | `backend/src/main/java/com/gestionesteticaintegral/bookings/service/BookingQueryService.java`, `domain/Booking.java`, `domain/BookingStatus.java`, `repository/BookingRepository.java`, `repository/PaymentRepository.java` | Exponen estado de pago y reserva, vencimiento y motivos en detalle e historial. |
-| `frontend/src/pages/BookingPage.jsx`, `api/bookingsApi.js`, `api/mercadoPagoRedirect.js` | Inician la solicitud, piden la order y redirigen solo a un host HTTPS de Mercado Pago. |
+| `frontend/src/features/booking/pages/BookingPage.jsx`, `api/bookingsApi.js`, `api/mercadoPagoRedirect.js` | Inician la solicitud, piden la order y redirigen solo a un host HTTPS de Mercado Pago. |
 | `frontend/src/pages/MercadoPagoReturnPage.jsx`, `BookingDetailsPage.jsx`, `components/bookingStatusInfo.js` | Muestran el estado real leído desde el backend. El retorno consulta cada 2,5 segundos, hasta unos 25 segundos, y nunca confía en el estado de la URL. |
 | `frontend/src/auth/bookingReturnPath.js`, `frontend/src/App.jsx`, formularios de ingreso | Protegen las rutas de retorno, conservan únicamente destinos internos permitidos y regresan al cliente a la misma reserva después de autenticarse. |
 | `frontend/.env.azure-dev`, `frontend/public/404.html`, `frontend/src/spaFallback.js` | Construyen contra la API de Azure y recuperan rutas profundas cuando Azure Storage devuelve el documento de error del sitio estático. |

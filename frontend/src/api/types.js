@@ -167,3 +167,11 @@
  */
 
 export {};
+
+/**
+ * @typedef {'PREPARING'|'CHECKOUT_READY'|'PROCESSING'|'OUTCOME_UNKNOWN'|'TECHNICAL_ERROR'|'APPROVED'|'REJECTED'|'CANCELLED'} OnlinePaymentAttemptStatus
+ * @typedef {{attemptId: string, status: OnlinePaymentAttemptStatus, amount: number|string,
+ * currency: string, concept: string, createdAt: string, detail: string|null}} OnlinePaymentAttempt
+ * @typedef {{bookingId: string, amount: number|string, currency: string, heldUntil: string|null,
+ * canContinue: boolean, attempts: OnlinePaymentAttempt[]}} OnlinePaymentHistory
+ */

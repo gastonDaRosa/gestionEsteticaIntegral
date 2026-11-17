@@ -51,6 +51,15 @@ export function startMercadoPagoCheckout(bookingId) {
   });
 }
 
+/**
+ * @param {string} bookingId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./types.js').OnlinePaymentHistory>}
+ */
+export function getOnlinePaymentAttempts(bookingId, signal) {
+  return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/mercado-pago/attempts', { signal });
+}
+
 /** @param {AbortSignal} [signal] */
 export function getLatePaymentIncidents(signal) {
   return apiRequest('/admin/payment-incidents', { signal });

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentRepository;
+import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.Payment;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
@@ -25,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class BookingQueryService {
     private final BookingRepository bookings;
     private final PaymentRepository payments;
+    private final MercadoPagoOrderRepository onlineOrders;
 
     @Transactional(readOnly = true)
     public List<BookingQueryDetails> mine(UUID userId) {
@@ -35,6 +38,11 @@ public class BookingQueryService {
                 .sorted(Comparator.comparing(Payment::getCreatedAt).reversed())
                 .collect(Collectors.toMap(payment -> payment.getBooking().getId(),
                         Function.identity(), (first, ignored) -> first));
+        // Attempt numbers are monotonic even when two retries share the same timestamp.
+        var latestOnline = onlineOrders.findAllByBookingIdInOrderByAttemptNumberDesc(
+                owned.stream().map(Booking::getId).toList()).stream().collect(Collectors.toMap(
+                    order -> order.getBooking().getId(), order -> order.getPayment(), (first, ignored) -> first));
+        latest.putAll(latestOnline);
         return owned.stream()
                 .map(booking -> BookingQueryDetails.from(booking, latest.get(booking.getId())))
                 .toList();
@@ -46,6 +54,9 @@ public class BookingQueryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
         var payment = payments.findByBookingIdOrderByCreatedAtDesc(bookingId).stream()
                 .findFirst().orElse(null);
+        if (booking.getPaymentMethod() == PaymentMethod.MERCADO_PAGO)
+            payment = onlineOrders.findFirstByBookingIdOrderByAttemptNumberDesc(bookingId)
+                    .map(order -> order.getPayment()).orElse(payment);
         return BookingQueryDetails.from(booking, payment);
     }
 }

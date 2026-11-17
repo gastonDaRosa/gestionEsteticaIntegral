@@ -12,6 +12,7 @@ describe('estado de la reserva para la clienta', () => {
     expect(bookingTone(booking({ status: 'CONFIRMED' }))).toBe('ok');
     expect(bookingTone(booking({ status: 'EXPIRED' }))).toBe('closed');
     expect(bookingTone(booking({ paymentStatus: 'REJECTED' }))).toBe('closed');
+    expect(bookingTone(booking({ paymentMethod: 'MERCADO_PAGO', paymentStatus: 'REJECTED' }))).toBe('action');
   });
 
   it('pide acción solo mientras no venció la retención', () => {

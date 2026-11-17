@@ -3,12 +3,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyBookingsPage from './MyBookingsPage.jsx';
 import BookingDetailsPage from './BookingDetailsPage.jsx';
-import { getMyBooking, getMyBookings, uploadTransferProof } from '../../../api/bookingsApi.js';
+import { getMyBooking, getMyBookings, getOnlinePaymentAttempts, uploadTransferProof } from '../../../api/bookingsApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   getMyBookings: vi.fn(),
+  getOnlinePaymentAttempts: vi.fn(),
   getMyBooking: vi.fn(),
   getBankTransferSettings: vi.fn(),
   uploadTransferProof: vi.fn(),
@@ -30,6 +31,9 @@ const past = { ...booking, bookingId: '323e4567-e89b-42d3-a456-426614174000', se
   startsAt: '2020-01-10T15:00:00', status: 'ATTENDED', paymentMethod: 'CASH', transferDetails: null };
 
 beforeEach(() => useAuth.mockReturnValue({ profile: { firstName: 'Sofía', lastName: 'Pérez' } }));
+beforeEach(() => getOnlinePaymentAttempts.mockResolvedValue({
+  bookingId, amount: 200, currency: 'UYU', heldUntil: booking.heldUntil, canContinue: true, attempts: [],
+}));
 afterEach(() => vi.resetAllMocks());
 
 function open(path = '/mis-turnos') {
@@ -116,7 +120,7 @@ it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago p
   </MemoryRouter>);
   expect(await screen.findByText(/te guardamos el horario/)).toBeTruthy();
   expect(screen.getByRole('alert')).toHaveTextContent('Mercado Pago no respondió.');
-  expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled();
   // Fuera del iPhone, Google Calendar con el turno cargado; el .ics queda como alternativa.
   expect(screen.getByRole('link', { name: 'Agregar a Google Calendar' }).getAttribute('href'))
     .toContain('calendar.google.com');

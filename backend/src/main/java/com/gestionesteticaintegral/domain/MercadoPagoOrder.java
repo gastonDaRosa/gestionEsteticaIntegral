@@ -15,6 +15,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
@@ -22,7 +25,6 @@ import jakarta.validation.constraints.NotNull;
 /** Stable local intent for a single Checkout Pro Order and its booking payment. */
 @Entity
 @Table(name = "mercado_pago_orders", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_mp_orders_booking", columnNames = "booking_id"),
         @UniqueConstraint(name = "uk_mp_orders_payment", columnNames = "payment_id"),
         @UniqueConstraint(name = "uk_mp_orders_idempotency", columnNames = "idempotency_key"),
         @UniqueConstraint(name = "uk_mp_orders_external", columnNames = "external_order_id")
@@ -34,7 +36,7 @@ public class MercadoPagoOrder {
     private UUID id;
 
     @NotNull
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "booking_id", nullable = false,
             foreignKey = @ForeignKey(name = "fk_mp_orders_booking"))
     private Booking booking;
@@ -71,6 +73,28 @@ public class MercadoPagoOrder {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attempt_status", nullable = false, length = 30)
+    private OnlinePaymentAttemptStatus attemptStatus = OnlinePaymentAttemptStatus.PREPARING;
+
+    @Column(name = "concept", nullable = false, updatable = false, length = 150)
+    private String concept;
+
+    @Column(name = "expires_at", nullable = false, updatable = false)
+    private LocalDateTime expiresAt;
+
+    @Column(name = "status_detail", length = 500)
+    private String statusDetail;
+
+    @Column(name = "attempt_number", nullable = false, updatable = false)
+    private int attemptNumber = 1;
+
+    public void assignNumber(int number) {
+        if (id != null || number < 1) throw new IllegalStateException("Invalid attempt sequence");
+        attemptNumber = number;
+    }
+    public int getAttemptNumber() { return attemptNumber; }
+
     protected MercadoPagoOrder() { }
 
     public MercadoPagoOrder(Booking booking, Payment payment, UUID idempotencyKey,
@@ -95,6 +119,8 @@ public class MercadoPagoOrder {
         this.externalReference = booking.getId().toString();
         this.amount = payment.getAmount();
         this.currency = normalizedCurrency;
+        this.concept = booking.getProfessionalService().getTreatmentService().getName();
+        this.expiresAt = Objects.requireNonNull(booking.getHeldUntil(), "Payment deadline is required");
     }
 
     public void recordCheckout(String externalOrderId, String checkoutUrl) {
@@ -109,7 +135,24 @@ public class MercadoPagoOrder {
         }
         this.externalOrderId = externalOrderId;
         this.checkoutUrl = checkoutUrl;
+        if (attemptStatus == OnlinePaymentAttemptStatus.PREPARING
+                || attemptStatus == OnlinePaymentAttemptStatus.OUTCOME_UNKNOWN
+                || attemptStatus == OnlinePaymentAttemptStatus.TECHNICAL_ERROR) {
+            attemptStatus = OnlinePaymentAttemptStatus.CHECKOUT_READY;
+            statusDetail = null;
+        }
     }
+
+    public void recordStatus(OnlinePaymentAttemptStatus next, String detail) {
+        if (!attemptStatus.isActive()) return;
+        attemptStatus = Objects.requireNonNull(next);
+        statusDetail = detail;
+    }
+
+    public OnlinePaymentAttemptStatus getAttemptStatus() { return attemptStatus; }
+    public String getConcept() { return concept; }
+    public LocalDateTime getExpiresAt() { return expiresAt; }
+    public String getStatusDetail() { return statusDetail; }
 
     public boolean isReady() { return externalOrderId != null && checkoutUrl != null; }
     public UUID getId() { return id; }

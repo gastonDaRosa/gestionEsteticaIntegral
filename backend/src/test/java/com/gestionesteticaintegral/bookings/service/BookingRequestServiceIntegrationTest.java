@@ -410,7 +410,7 @@ class BookingRequestServiceIntegrationTest {
             var stored = continuationTasks.findById(task.getId()).orElseThrow();
             ReflectionTestUtils.setField(stored, "nextAttemptAt", LocalDateTime.now(agendaClock).minusSeconds(1));
         });
-        // Same persisted-queue path used after a restart; no gateway consultation is needed.
+        // Utiliza el mismo procesamiento de la cola persistente que tras un reinicio, sin consultar la pasarela.
         continuationWorker.processDue();
         notificationWorker.processDue();
         assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).status()).isEqualTo(BookingStatus.CONFIRMED);
@@ -1172,8 +1172,8 @@ class BookingRequestServiceIntegrationTest {
 
         var expiredBooking = bookings.findById(overdue.bookingId()).orElseThrow();
         assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
-        // Preserve the original deadline so a late Mercado Pago notification can be
-        // audited and reconciled against the hold that actually expired.
+        // Conserva el vencimiento original para que una notificación tardía de Mercado Pago pueda
+        // auditarse y conciliarse con la retención que efectivamente venció.
         assertThat(expiredBooking.getHeldUntil()).isNotNull();
         assertThat(expiredBooking.getHeldUntil()).isBeforeOrEqualTo(LocalDateTime.now(agendaClock));
 
@@ -1351,7 +1351,7 @@ class BookingRequestServiceIntegrationTest {
                 .isInstanceOf(BusinessRuleException.class);
         var policy = paymentConditions.get(fixture.treatmentId());
         assertThat(policy.cashEnabled()).isFalse();
-        // Legacy per-service method flags no longer determine availability.
+        // Los indicadores anteriores de medios de pago por servicio ya no determinan su disponibilidad.
         paymentConditions.update(fixture.treatmentId(),
                 new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(PaymentMode.DEPOSIT,
                         DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, false, policy.version()));

@@ -11,7 +11,7 @@ import com.gestionesteticaintegral.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** Durable CU49 handoff: preparing a notice cannot roll back an approved payment. */
+/** Entrega persistente a CU49: preparar un aviso no puede revertir un pago aprobado. */
 @Service @RequiredArgsConstructor @Slf4j
 public class OnlinePaymentNotificationService {
     private final OnlinePaymentNoticeRepository notices;

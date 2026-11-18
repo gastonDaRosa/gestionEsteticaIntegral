@@ -22,7 +22,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
 
-/** Stable local intent for a single Checkout Pro Order and its booking payment. */
+/** Intento local persistente asociado a una Checkout Pro Order y al pago de su reserva. */
 @Entity
 @Table(name = "mercado_pago_orders", uniqueConstraints = {
         @UniqueConstraint(name = "uk_mp_orders_payment", columnNames = "payment_id"),

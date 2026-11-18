@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import jakarta.persistence.*;
 
-/** Sanitized evidence: no signatures, credentials, card data or raw gateway payloads. */
+/** Evidencia sin firmas, credenciales, datos de tarjetas ni el payload completo de la pasarela. */
 @Entity
 @Table(name = "online_payment_verifications")
 public class OnlinePaymentVerification {
@@ -27,7 +27,7 @@ public class OnlinePaymentVerification {
         this.order = order;
         externalOrderId = externalId != null && externalId.matches("[A-Za-z0-9_-]{1,150}") ? externalId : null;
         this.result = result; remoteStatus = bounded(status, 50); this.remoteDetail = bounded(remoteDetail, 150);
-        // An invalid/unbounded gateway value must not prevent recording the discrepancy.
+        // Un valor inválido o fuera de rango recibido de la pasarela no debe impedir registrar la discrepancia.
         remoteAmount = amount != null && amount.scale() <= 2 && amount.abs().compareTo(new BigDecimal("9999999999.99")) <= 0 ? amount : null;
         remoteCurrency = bounded(currency, 10); this.detail = detail; reviewRequired = review; createdAt = now;
     }

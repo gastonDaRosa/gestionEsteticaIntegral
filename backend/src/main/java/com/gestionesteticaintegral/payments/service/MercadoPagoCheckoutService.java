@@ -31,7 +31,7 @@ import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import lombok.RequiredArgsConstructor;
 
-/** Persist the local intent before calling Mercado Pago so retries use the same key. */
+/** Guarda el intento local antes de llamar a Mercado Pago para que los reintentos utilicen la misma clave. */
 @Service
 @RequiredArgsConstructor
 public class MercadoPagoCheckoutService {
@@ -81,8 +81,8 @@ public class MercadoPagoCheckoutService {
             order.recordCheckout(created.id(), created.checkoutUrl());
             return from(order);
         }));
-        // The remote Order may exist even if the local hold ended while the API call ran.
-        // Keep it linked for a late-payment webhook, but do not send the buyer to checkout.
+        // La Order remota puede existir aunque la retención local haya terminado durante la llamada a la API.
+        // Conserva la vinculación para procesar un webhook de pago tardío, sin redirigir al cliente al checkout.
         if (!result.payable() || result.heldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(result.heldUntil()))
             throw expired();
         return result.checkout();

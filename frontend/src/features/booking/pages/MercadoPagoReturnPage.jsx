@@ -27,9 +27,9 @@ const MESSAGES = {
 
 function isFinal(booking) {
   if (booking?.paymentStatus === 'APPROVED' && booking.paymentContinuationStatus === 'PENDING') return false;
-  // An expired hold with a still-pending Mercado Pago payment is not final:
-  // the signed webhook may arrive afterwards and either confirm the free slot
-  // or create an approved-but-blocked incident for administrative resolution.
+  // Una retención vencida con un pago de Mercado Pago todavía pendiente no es un resultado definitivo:
+  // el webhook firmado puede llegar después y permitir confirmar el horario si continúa disponible
+  // o generar una incidencia de pago aprobado sin horario para su resolución administrativa.
   if (booking?.paymentMethod === 'MERCADO_PAGO'
       && booking?.status === 'EXPIRED'
       && booking?.paymentStatus === 'PENDING') return false;

@@ -40,7 +40,7 @@ public class BookingQueryService {
                 .sorted(Comparator.comparing(Payment::getCreatedAt).reversed())
                 .collect(Collectors.toMap(payment -> payment.getBooking().getId(),
                         Function.identity(), (first, ignored) -> first));
-        // Attempt numbers are monotonic even when two retries share the same timestamp.
+        // Los números de intento son crecientes incluso si dos reintentos tienen el mismo timestamp.
         var latestOnline = onlineOrders.findAllByBookingIdInOrderByAttemptNumberDesc(
                 owned.stream().map(Booking::getId).toList()).stream().collect(Collectors.toMap(
                     order -> order.getBooking().getId(), order -> order.getPayment(), (first, ignored) -> first));

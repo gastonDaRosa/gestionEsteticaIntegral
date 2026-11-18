@@ -13,7 +13,7 @@ import com.gestionesteticaintegral.notifications.service.OnlinePaymentNotificati
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** A signed event triggers an authenticated lookup; financial evidence commits before CU46. */
+/** Un evento firmado inicia una consulta autenticada; la evidencia del pago se guarda mediante commit antes de ejecutar CU46. */
 @Service @RequiredArgsConstructor @Slf4j
 public class MercadoPagoWebhookService {
     public enum Outcome { APPLIED, IGNORED, INVALID, RETRY_LATER }
@@ -56,7 +56,7 @@ public class MercadoPagoWebhookService {
             evidence.failure(orderId, "PERSISTENCE_ERROR", "No se pudo guardar el resultado. Se requiere reprocesamiento seguro.");
             return Outcome.RETRY_LATER;
         }
-        // These workers each use independent transactions. Their failures leave durable pending work.
+        // Cada worker utiliza transacciones independientes. Si falla, conserva las tareas pendientes en la base de datos.
         if (result.orderId() != null && result.outcome() != Outcome.INVALID) {
             try { continuationWorker.processForOrder(result.orderId()); }
             catch (RuntimeException exception) { log.warn("La continuacion CU45 se recuperara desde su tarea persistente", exception); }

@@ -31,7 +31,7 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
       : history.data?.attempts.length ? 'Volver a intentar el pago' : 'Pagar con Mercado Pago';
 
   const refreshHistory = history.reload;
-  // Reading state never creates a payment. Poll even after expiry to show late confirmations.
+  // Consultar el estado nunca crea un pago. Mantiene el polling tras el vencimiento para mostrar confirmaciones tardías.
   useEffect(() => {
     if (!activeId) return undefined;
     const timer = window.setInterval(() => {

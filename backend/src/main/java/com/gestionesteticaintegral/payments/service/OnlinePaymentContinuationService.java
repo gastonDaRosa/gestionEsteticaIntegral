@@ -36,7 +36,7 @@ public class OnlinePaymentContinuationService {
             tx().executeWithoutResult(status -> {
                 var bookingId = continuations.findBookingId(id).orElse(null);
                 if (bookingId == null) return;
-                // Same lock order as reservation creation: agenda, booking, order, work.
+                // Mismo orden de bloqueos que al crear una reserva: agenda, reserva, orden y tarea.
                 agenda.lockForPaymentProcessing();
                 var booking = bookings.lockById(bookingId).orElseThrow();
                 var task = continuations.lockById(id).orElseThrow();

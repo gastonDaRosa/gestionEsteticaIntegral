@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
 
-/** Allows an administrator to safely re-run the same idempotent reconciliation as a webhook. */
+/** Permite a la administración repetir de forma segura la misma conciliación idempotente que utiliza el webhook. */
 @RestController
 @RequestMapping("/admin/mercado-pago/orders")
 @RequiredArgsConstructor

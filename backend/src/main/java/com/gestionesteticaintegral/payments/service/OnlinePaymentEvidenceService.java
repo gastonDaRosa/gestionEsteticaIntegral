@@ -21,7 +21,7 @@ public class OnlinePaymentEvidenceService {
             tx.executeWithoutResult(status -> verifications.save(new OnlinePaymentVerification(null,
                     externalId, result, null, null, null, null, detail, true, LocalDateTime.now(agendaClock))));
         } catch (RuntimeException exception) {
-            // Keep a sanitized fallback when the database itself is unavailable.
+            // Si la base de datos no está disponible, conserva un registro alternativo del error sin información sensible.
             log.warn("No se pudo persistir evidencia CU45 ({})", result, exception);
         }
     }

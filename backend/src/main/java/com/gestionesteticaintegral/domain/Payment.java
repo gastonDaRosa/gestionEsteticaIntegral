@@ -22,7 +22,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.Check;
 
-/** Money movement for exactly one booking or voucher purchase. */
+/** Movimiento de dinero asociado a una única reserva o compra de cuponera. */
 @Entity
 @Table(name = "payments")
 @Check(constraints = "(booking_id IS NULL AND purchase_id IS NOT NULL) OR "
@@ -134,7 +134,7 @@ public class Payment {
         status = PaymentStatus.APPROVED;
     }
 
-    /** The slot is occupied; the payment remains approved and requires a human resolution. */
+    /** El horario no puede asignarse; el pago sigue aprobado y requiere resolución administrativa. */
     public void markApprovedButBlocked(String reason) {
         if (booking == null || booking.getStatus() != BookingStatus.EXPIRED
                 && booking.getStatus() != BookingStatus.CANCELLED_BY_CLIENT

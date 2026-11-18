@@ -59,7 +59,7 @@ public class BookingConfirmationService {
 
         return booking;
     }
-    /** CU45 only calls this after the approval has committed. */
+    /** CU45 llama a este método solo después del commit que conserva la aprobación del pago. */
     @Transactional
     public boolean continueApprovedOnlinePayment(UUID bookingId) {
         agenda.lockForPaymentProcessing();
@@ -79,7 +79,7 @@ public class BookingConfirmationService {
         confirmExpiredOnlinePayment(bookingId); return true;
     }
 
-    /** Called only inside the locked continuation transaction after availability revalidation. */
+    /** Solo se llama dentro de la transacción de continuación, con el bloqueo adquirido y la disponibilidad revalidada. */
     private Booking confirmExpiredOnlinePayment(UUID bookingId) {
         var booking = bookings.lockById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));

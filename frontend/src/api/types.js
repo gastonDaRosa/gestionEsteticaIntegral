@@ -161,7 +161,7 @@
  */
 
 /**
- * Pago en Mercado Pago iniciado (payment/MercadoPagoCheckoutService.Checkout).
+ * Pago iniciado en Mercado Pago (payments/dto/MercadoPagoCheckoutResponse).
  * @typedef {object} MercadoPagoCheckout
  * @property {string} bookingId
  * @property {string} checkoutUrl

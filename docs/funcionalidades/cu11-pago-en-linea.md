@@ -102,3 +102,12 @@ información sensible de tarjetas. La suite automática no sustituye esa evidenc
 
 Comandos: `mvn test` con JDK 25 desde `backend/`; `npm.cmd test`,
 `npm.cmd run lint`, `npm.cmd run typecheck` y `npm.cmd run build` desde `frontend/`.
+
+## Continuación de la entrega en CU45
+
+El procesamiento posterior a la aprobación se completa en
+[CU45](cu45-confirmacion-pago-en-linea.md). La aprobación se guarda antes de
+intentar CU46; la continuación y los avisos usan tareas persistentes recuperables.
+El cliente puede ver un pago aprobado cuyo turno aún está pendiente, sin que
+eso habilite otro cobro. Se conserva la confirmación automática tardía únicamente
+tras una nueva validación completa y asignación atómica del horario.

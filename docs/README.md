@@ -11,6 +11,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 ## Funcionalidades
 
+- [Confirmación de pagos en línea (CU45, issue #23)](funcionalidades/cu45-confirmacion-pago-en-linea.md)
+
 - [Pago en línea para reservas (CU11, issue #22)](funcionalidades/cu11-pago-en-linea.md)
 
 - [Condiciones de pago de servicios (CU21, issue #17)](funcionalidades/cu21-condiciones-pago.md)

@@ -57,7 +57,7 @@ public class AgendaService {
             throw new BusinessRuleException("UNAVAILABLE_SERVICES", "La restricción solo admite servicios publicados existentes");
 
         var now = LocalDateTime.now(agendaClock);
-        // Only future/current reservations matter. Lead time never invalidates an existing reservation.
+        // Solo se consideran las reservas actuales y futuras. La antelación mínima no invalida una reserva existente.
         for (var booking : bookings.overlapping(now, LocalDateTime.of(9999, 12, 31, 23, 59), ACTIVE)) {
             var offering = booking.getProfessionalService();
             var serviceId = offering.getTreatmentService().getId();
@@ -76,7 +76,7 @@ public class AgendaService {
         try {
             return snapshot(repository.saveAndFlush(current));
         } catch (org.springframework.dao.DataIntegrityViolationException exception) {
-            // Concurrent first saves have no row to lock yet. Only a duplicate PK is an edit conflict.
+            // Los primeros guardados concurrentes todavía no tienen una fila que bloquear. Solo una PK duplicada representa un conflicto de edición.
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
                 if (firstSave && cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState()))
                     throw new ConflictException("AGENDA_CHANGED", "La agenda cambió. Recargá los datos antes de guardar");
@@ -85,15 +85,19 @@ public class AgendaService {
         }
     }
 
-    /** CU01 preview. Recheck a selected slot in CU02 before inserting a booking. */
+    /** Consulta previa de CU01. CU02 vuelve a validar el horario seleccionado antes de guardar la reserva. */
     public boolean isAvailable(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
         var snapshot = get();
         return snapshot.version() >= 0
                 && available(snapshot.definition(), professionalServiceId, start, end);
     }
 
-    /** CU02: call inside the booking insertion transaction. The centre configuration lock
-     * serializes reservation writers with each other and with agenda edits. */
+    /** Serializa la continuación del pago con la creación de reservas y las modificaciones de agenda. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockForPaymentProcessing() { repository.lockConfiguration(); }
+
+    /** CU02: se llama dentro de la transacción que crea la reserva. El bloqueo de la configuración del centro
+     * serializa la creación de reservas entre sí y con las modificaciones de agenda. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireAvailableForBooking(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
         var definition = repository.lockConfiguration().orElseThrow(() ->
@@ -102,8 +106,8 @@ public class AgendaService {
             throw new ConflictException("SLOT_UNAVAILABLE", "El profesional no está disponible en el horario seleccionado");
     }
 
-    /** Rechecks a paid booking after its hold expired. Existing schedules and conflicts still
-     * apply, but the normal advance notice must not discard a payment already collected. */
+    /** Revalida una reserva pagada cuya retención venció. Se siguen considerando los horarios y conflictos,
+     * pero la antelación mínima habitual no debe descartar un pago ya cobrado. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public boolean availableForLatePayment(UUID professionalServiceId, LocalDateTime start,
             LocalDateTime end) {
@@ -156,7 +160,7 @@ public class AgendaService {
                         && start.toLocalTime().isBefore(rule.getEndTime())
                         && rule.getStartTime().isBefore(end.toLocalTime())))
             return false;
-        // Look back by the maximum configurable wait, then compare exact occupied intervals.
+        // Busca hacia atrás según la espera máxima configurable y compara los intervalos de ocupación exactos.
         return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE,
                 LocalDateTime.now(agendaClock))
                 .stream().noneMatch(booking -> booking.getEndsAt().plusMinutes(
@@ -175,7 +179,7 @@ public class AgendaService {
         return false;
     }
 
-    /** Slots every 15 minutes from each configured professional window's start. */
+    /** Genera horarios cada 15 minutos desde el inicio de cada franja configurada del profesional. */
     public List<LocalDateTime> availableStarts(ProfessionalService offering, LocalDate date) {
         var snapshot = get();
         if (snapshot.version() < 0) return List.of();

@@ -132,6 +132,7 @@
  * @property {Omit<BankTransferSettings, 'configured'> | null} transferDetails
  * @property {number | null} requestedPaymentAmount
  * @property {string | null} paymentStatus
+ * @property {'PENDING'|'CONFIRMED'|'REVIEW'|null} [paymentContinuationStatus]
  * @property {string | null} paymentStatusReason
  */
 
@@ -160,7 +161,7 @@
  */
 
 /**
- * Pago en Mercado Pago iniciado (payment/MercadoPagoCheckoutService.Checkout).
+ * Pago iniciado en Mercado Pago (payments/dto/MercadoPagoCheckoutResponse).
  * @typedef {object} MercadoPagoCheckout
  * @property {string} bookingId
  * @property {string} checkoutUrl
@@ -174,4 +175,12 @@ export {};
  * currency: string, concept: string, createdAt: string, detail: string|null}} OnlinePaymentAttempt
  * @typedef {{bookingId: string, amount: number|string, currency: string, heldUntil: string|null,
  * canContinue: boolean, attempts: OnlinePaymentAttempt[]}} OnlinePaymentHistory
+ */
+
+/**
+ * @typedef {{id: string, bookingId: string, orderId: string, status: 'PENDING'|'CONFIRMED'|'REVIEW',
+ * amount: number|string, currency: string, attempts: number, nextAttemptAt: string, lastError: string|null}} PaymentContinuation
+ * @typedef {{id: string, bookingId: string|null, orderId: string|null, result: string,
+ * remoteStatus: string|null, remoteDetail: string|null, amount: number|string|null, currency: string|null,
+ * detail: string, reviewRequired: boolean, createdAt: string}} PaymentVerification
  */

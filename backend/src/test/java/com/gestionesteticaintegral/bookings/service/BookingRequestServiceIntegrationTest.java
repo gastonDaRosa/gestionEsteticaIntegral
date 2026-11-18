@@ -128,6 +128,12 @@ class BookingRequestServiceIntegrationTest {
     @Autowired LatePaymentIncidentRepository latePaymentIncidents;
     @MockitoSpyBean NotificationRepository notifications;
     @Autowired MercadoPagoWebhookService mercadoPagoWebhooks;
+    @MockitoSpyBean BookingConfirmationService confirmations;
+    @MockitoSpyBean com.gestionesteticaintegral.repository.OnlinePaymentContinuationRepository continuationTasks;
+    @Autowired com.gestionesteticaintegral.repository.OnlinePaymentNoticeRepository noticeTasks;
+    @Autowired com.gestionesteticaintegral.repository.OnlinePaymentVerificationRepository verificationHistory;
+    @Autowired com.gestionesteticaintegral.payments.service.OnlinePaymentContinuationService continuationWorker;
+    @Autowired com.gestionesteticaintegral.notifications.service.OnlinePaymentNotificationService notificationWorker;
     @Autowired StaffBookingService staffBookings;
     @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
     @Autowired com.gestionesteticaintegral.payments.service.PaymentConditionsService paymentConditions;
@@ -381,6 +387,171 @@ class BookingRequestServiceIntegrationTest {
         assertThatThrownBy(() -> mercadoPagoCheckouts.start(ownerOf(fixture), created.bookingId()))
                 .isInstanceOf(ConflictException.class);
         verify(mercadoPagoClient, times(1)).create(any());
+    }
+
+    @Test void approvedPaymentSurvivesFailedConfirmationAndDurableRecoveryDoesNotChargeAgain() {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 1, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        when(mercadoPagoClient.get(externalId)).thenReturn(snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00"));
+        doThrow(new IllegalStateException("CU46 temporary failure")).when(confirmations).continueApprovedOnlinePayment(created.bookingId());
+        try {
+            assertThat(mercadoPagoWebhooks.process(externalId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        } finally { reset(confirmations); }
+        var order = mercadoPagoOrders.findByExternalOrderId(externalId).orElseThrow();
+        var details = bookingQueries.mineById(ownerOf(fixture), created.bookingId());
+        assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(details.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(details.paymentContinuationStatus()).isEqualTo(com.gestionesteticaintegral.domain.PaymentContinuationStatus.PENDING);
+        var task = continuationTasks.findByOrderId(order.getId()).orElseThrow();
+        assertThat(task.getAttempts()).isEqualTo(1);
+        assertThat(task.getLastError()).isNotBlank();
+        transactions.executeWithoutResult(status -> {
+            var stored = continuationTasks.findById(task.getId()).orElseThrow();
+            ReflectionTestUtils.setField(stored, "nextAttemptAt", LocalDateTime.now(agendaClock).minusSeconds(1));
+        });
+        // Utiliza el mismo procesamiento de la cola persistente que tras un reinicio, sin consultar la pasarela.
+        continuationWorker.processDue();
+        notificationWorker.processDue();
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(continuationTasks.findById(task.getId()).orElseThrow().getStatus())
+                .isEqualTo(com.gestionesteticaintegral.domain.PaymentContinuationStatus.CONFIRMED);
+        verify(mercadoPagoClient, times(1)).get(externalId);
+        verify(mercadoPagoClient, times(1)).create(any());
+    }
+
+    @Test void failedFinancialPersistenceNeverExecutesCU46AndCanBeReprocessed() {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 2, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        when(mercadoPagoClient.get(externalId)).thenReturn(snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00"));
+        doThrow(new DataIntegrityViolationException("Cannot persist continuation"))
+                .when(continuationTasks).save(any(com.gestionesteticaintegral.domain.OnlinePaymentContinuation.class));
+        try {
+            assertThat(mercadoPagoWebhooks.process(externalId)).isEqualTo(MercadoPagoWebhookService.Outcome.RETRY_LATER);
+        } finally { reset(continuationTasks); }
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).paymentStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(confirmations, never()).continueApprovedOnlinePayment(any());
+        assertThat(verificationHistory.findByExternalOrderId(externalId, org.springframework.data.domain.PageRequest.of(0, 50))
+                .stream().map(value -> value.getResult())).contains("PERSISTENCE_ERROR");
+        assertThat(mercadoPagoWebhooks.process(externalId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).status()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test void concurrentWebhooksApproveAndContinueExactlyOnce() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 3, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        var both = new CountDownLatch(2);
+        when(mercadoPagoClient.get(externalId)).thenAnswer(invocation -> {
+            both.countDown();
+            if (!both.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Webhook overlap timeout");
+            return snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00");
+        });
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> mercadoPagoWebhooks.process(externalId));
+            var second = executor.submit(() -> mercadoPagoWebhooks.process(externalId));
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(MercadoPagoWebhookService.Outcome.APPLIED, MercadoPagoWebhookService.Outcome.IGNORED);
+        }
+        var order = mercadoPagoOrders.findByExternalOrderId(externalId).orElseThrow();
+        assertThat(continuationTasks.findByOrderId(order.getId()).orElseThrow().getAttempts()).isEqualTo(1);
+        assertThat(auditLogs.findAll().stream().filter(log -> created.bookingId().equals(log.getEntityId())
+                && "Booking:CONFIRM".equals(log.getEntity()))).hasSize(1);
+        assertThat(noticeTasks.findAll().stream().filter(task -> task.getOrder().getId().equals(order.getId())))
+                .hasSize(2).allMatch(task -> task.isCompleted());
+    }
+
+    @Test void approvedPaymentForCancelledBookingIsPreservedForAdministrativeResolution() {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 4, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        transactions.executeWithoutResult(status -> bookings.findById(created.bookingId()).orElseThrow()
+                .cancelByBusiness(LocalDateTime.now(agendaClock), "Cancelled before confirmation"));
+        when(mercadoPagoClient.get(externalId)).thenReturn(snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00"));
+        assertThat(mercadoPagoWebhooks.process(externalId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        var details = bookingQueries.mineById(ownerOf(fixture), created.bookingId());
+        assertThat(details.status()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+        assertThat(details.paymentContinuationStatus()).isEqualTo(com.gestionesteticaintegral.domain.PaymentContinuationStatus.REVIEW);
+    }
+
+    @Test void invalidCommunicationAndMismatchedCurrencyHavePersistentReviewEvidence() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 5, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        mvc.perform(post("/api/v1/webhooks/mercado-pago/orders").queryParam("data.id", externalId)
+                .queryParam("type", "order").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"order\",\"data\":{\"id\":\"" + externalId + "\"}}"))
+                .andExpect(status().isUnauthorized());
+        when(mercadoPagoClient.get(externalId)).thenReturn(new MercadoPagoOrdersClient.OrderSnapshot(
+                externalId, created.bookingId().toString(), "USD", new BigDecimal("1000"), new BigDecimal("1000"),
+                "processed", "accredited", "seller-test-123", "application-test-456"));
+        assertThat(mercadoPagoWebhooks.process(externalId)).isEqualTo(MercadoPagoWebhookService.Outcome.INVALID);
+        var results = verificationHistory.findByExternalOrderId(externalId, org.springframework.data.domain.PageRequest.of(0, 50));
+        assertThat(results.stream().map(row -> row.getResult())).contains("INVALID_COMMUNICATION", "DISCREPANCY");
+        assertThat(results).allMatch(row -> row.isReviewRequired());
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).paymentStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(confirmations, never()).continueApprovedOnlinePayment(any());
+    }
+
+    @Test void latePaymentAndNewReservationCannotBothAcquireTheSameSlot() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 6, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        expireHold(created.bookingId()); holdExpiration.expireDueHolds();
+        var anotherClient = newClient();
+        when(mercadoPagoClient.get(externalId)).thenReturn(snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00"));
+        var start = new CountDownLatch(1);
+        BookingRequestResult replacement;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var payment = executor.submit(() -> { start.await(); return mercadoPagoWebhooks.process(externalId); });
+            var reservation = executor.submit(() -> {
+                start.await();
+                try { return requests.request(new BookingRequestCommand(anotherClient, fixture.offeringId(),
+                        fixture.startsAt(), PaymentMethod.CASH, UUID.randomUUID())); }
+                catch (ConflictException occupied) { return null; }
+            });
+            start.countDown();
+            assertThat(payment.get(20, TimeUnit.SECONDS)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+            replacement = reservation.get(20, TimeUnit.SECONDS);
+        }
+        var details = bookingQueries.mineById(ownerOf(fixture), created.bookingId());
+        if (replacement == null) {
+            assertThat(details.status()).isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED);
+        } else {
+            assertThat(details.status()).isEqualTo(BookingStatus.EXPIRED);
+            assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+            assertThat(bookings.findById(replacement.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+        }
+    }
+
+    @Test void processingReviewAndContinuationRetryAreRestrictedToAdministrators() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 7, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        var externalId = prepareCheckout(fixture, created.bookingId());
+        when(mercadoPagoClient.get(externalId)).thenReturn(snapshot(externalId, created.bookingId(), "processed", "accredited", "1000.00"));
+        doThrow(new IllegalStateException("Temporary confirmation failure")).when(confirmations).continueApprovedOnlinePayment(created.bookingId());
+        try { mercadoPagoWebhooks.process(externalId); } finally { reset(confirmations); }
+        var order = mercadoPagoOrders.findByExternalOrderId(externalId).orElseThrow();
+        var task = continuationTasks.findByOrderId(order.getId()).orElseThrow();
+        var tokens = transactions.execute(status -> {
+            var admin = User.createAdministrativeUser("processing-admin-" + UUID.randomUUID() + "@example.test", null, Role.ADMIN);
+            entities.persist(admin); entities.flush();
+            return List.of(jwt.generateToken(entities.find(Client.class, fixture.clientId()).getUser()), jwt.generateToken(admin));
+        });
+        var endpoint = "/api/v1/admin/mercado-pago/continuations/" + task.getId() + "/retry";
+        mvc.perform(get("/api/v1/admin/mercado-pago/verifications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/mercado-pago/continuations").header("Authorization", "Bearer " + tokens.get(0)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).header("Authorization", "Bearer " + tokens.get(0))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/mercado-pago/continuations").header("Authorization", "Bearer " + tokens.get(1)))
+                .andExpect(status().isOk());
+        mvc.perform(post(endpoint).header("Authorization", "Bearer " + tokens.get(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        verify(mercadoPagoClient, times(1)).get(externalId);
     }
 
     @Test void signedWebhookConfirmsOnlyAfterAuthoritativeOrderCheckAndIgnoresDuplicates() throws Exception {
@@ -1001,8 +1172,8 @@ class BookingRequestServiceIntegrationTest {
 
         var expiredBooking = bookings.findById(overdue.bookingId()).orElseThrow();
         assertThat(expiredBooking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
-        // Preserve the original deadline so a late Mercado Pago notification can be
-        // audited and reconciled against the hold that actually expired.
+        // Conserva el vencimiento original para que una notificación tardía de Mercado Pago pueda
+        // auditarse y conciliarse con la retención que efectivamente venció.
         assertThat(expiredBooking.getHeldUntil()).isNotNull();
         assertThat(expiredBooking.getHeldUntil()).isBeforeOrEqualTo(LocalDateTime.now(agendaClock));
 
@@ -1180,7 +1351,7 @@ class BookingRequestServiceIntegrationTest {
                 .isInstanceOf(BusinessRuleException.class);
         var policy = paymentConditions.get(fixture.treatmentId());
         assertThat(policy.cashEnabled()).isFalse();
-        // Legacy per-service method flags no longer determine availability.
+        // Los indicadores anteriores de medios de pago por servicio ya no determinan su disponibilidad.
         paymentConditions.update(fixture.treatmentId(),
                 new com.gestionesteticaintegral.payments.dto.PaymentConditionsRequest(PaymentMode.DEPOSIT,
                         DepositType.FIXED_AMOUNT, new BigDecimal("200"), true, true, false, policy.version()));

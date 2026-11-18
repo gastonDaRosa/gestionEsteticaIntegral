@@ -1,9 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import AdminPendingPage from './AdminPendingPage.jsx';
 import AdminHomePage from './AdminHomePage.jsx';
 import AdminPaymentsPage from './AdminPaymentsPage.jsx';
+import { getPaymentContinuations, getPaymentVerifications } from '../../../api/paymentProcessingApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
   approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getPaymentSettings, getStaffBookings, rejectTransfer,
@@ -11,6 +12,10 @@ import {
 } from '../../../api/bookingsApi.js';
 import { adminNavigation } from '../adminNavigation.js';
 
+vi.mock('../../../api/paymentProcessingApi.js', () => ({
+  getPaymentContinuations: vi.fn().mockResolvedValue([]), getPaymentVerifications: vi.fn().mockResolvedValue([]),
+  retryPaymentContinuation: vi.fn(),
+}));
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
@@ -18,6 +23,7 @@ vi.mock('../../../api/bookingsApi.js', () => ({
   getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(),
 }));
 
+beforeEach(() => { getPaymentContinuations.mockResolvedValue([]); getPaymentVerifications.mockResolvedValue([]); });
 afterEach(() => vi.resetAllMocks());
 
 const inHours = (hours) => new Date(Date.now() + hours * 3600000).toISOString();

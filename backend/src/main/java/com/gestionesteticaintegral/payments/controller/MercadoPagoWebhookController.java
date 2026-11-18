@@ -30,12 +30,16 @@ public class MercadoPagoWebhookController {
             @RequestParam(value = "type", required = false) String type,
             @RequestBody JsonNode body) {
         if (!signatures.isConfigured()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        if (!signatures.valid(signature, requestId, dataId))
+        if (!signatures.valid(signature, requestId, dataId)) {
+            webhooks.recordRejectedCommunication(dataId, "Firma ausente, invalida o fuera de tolerancia.");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         if (body == null || dataId == null || !"order".equals(type)
                 || !"order".equals(body.path("type").asText())
-                || !dataId.equals(body.path("data").path("id").asText()))
+                || !dataId.equals(body.path("data").path("id").asText())) {
+            webhooks.recordRejectedCommunication(dataId, "El tipo de evento o su identificador no coinciden.");
             return ResponseEntity.unprocessableEntity().build();
+        }
         var outcome = webhooks.process(dataId);
         return switch (outcome) {
             case RETRY_LATER -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();

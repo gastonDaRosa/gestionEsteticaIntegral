@@ -20,16 +20,18 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
   const request = useCallback((signal) => getOnlinePaymentAttempts(booking.bookingId, signal), [booking.bookingId]);
   const history = useApi(request, { keepData: true });
   const active = history.data?.attempts.find((attempt) => ACTIVE.has(attempt.status));
-  const activeId = active?.attemptId;
+  const paid = booking.paymentStatus === 'APPROVED' || booking.paymentStatus === 'APPROVED_BUT_BLOCKED';
+  const continuationPending = booking.paymentStatus === 'APPROVED' && booking.paymentContinuationStatus === 'PENDING';
+  const activeId = active?.attemptId || (continuationPending ? 'continuation-' + booking.bookingId : null);
   const left = remainingTime(booking.heldUntil, now);
-  const eligible = booking.status === 'PENDING_PAYMENT' && history.data?.canContinue && !isHoldExpired(booking, now);
+  const eligible = !paid && booking.status === 'PENDING_PAYMENT' && history.data?.canContinue && !isHoldExpired(booking, now);
   const unknown = active?.status === 'OUTCOME_UNKNOWN' || active?.status === 'TECHNICAL_ERROR';
   const action = active?.status === 'CHECKOUT_READY' ? 'Continuar en Mercado Pago'
     : unknown ? 'Recuperar intento de pago'
       : history.data?.attempts.length ? 'Volver a intentar el pago' : 'Pagar con Mercado Pago';
 
   const refreshHistory = history.reload;
-  // Reading state never creates a payment. Poll even after expiry to show late confirmations.
+  // Consultar el estado nunca crea un pago. Mantiene el polling tras el vencimiento para mostrar confirmaciones tardías.
   useEffect(() => {
     if (!activeId) return undefined;
     const timer = window.setInterval(() => {
@@ -61,8 +63,8 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
     <h2 id="online-title" className="detail-card__title">Pago en línea</h2>
     <p>{booking.serviceName} · Mercado Pago · {history.data?.currency || 'UYU'}</p>
     <p className="due-amount">{formatMoney(history.data?.amount ?? booking.requestedPaymentAmount)}</p>
-    {left && booking.status === 'PENDING_PAYMENT' && <p className="deadline">Tenés {left} para completar el pago. Reintentar no extiende este plazo.</p>}
-    {isHoldExpired(booking, now) && <p className="notice notice--warning">Venció el plazo para pagar esta reserva.</p>}
+    {!paid && left && booking.status === 'PENDING_PAYMENT' && <p className="deadline">Tenés {left} para completar el pago. Reintentar no extiende este plazo.</p>}
+    {!paid && isHoldExpired(booking, now) && <p className="notice notice--warning">Venció el plazo para pagar esta reserva.</p>}
     <p className="fine-print">El turno se confirma al verificar el pago. Los importes corresponden a las condiciones acordadas al reservar.</p>
     {unknown && <p role="status">El resultado todavía es desconocido. Recuperar reutiliza el mismo intento; no inicia otro cobro.</p>}
     {active?.status === 'PROCESSING' && <p role="status">Existe un pago en procesamiento. Esperá su confirmación antes de iniciar otro.</p>}

@@ -92,6 +92,10 @@ public class AgendaService {
                 && available(snapshot.definition(), professionalServiceId, start, end);
     }
 
+    /** Serializes payment continuation with reservation writers and agenda edits. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockForPaymentProcessing() { repository.lockConfiguration(); }
+
     /** CU02: call inside the booking insertion transaction. The centre configuration lock
      * serializes reservation writers with each other and with agenda edits. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)

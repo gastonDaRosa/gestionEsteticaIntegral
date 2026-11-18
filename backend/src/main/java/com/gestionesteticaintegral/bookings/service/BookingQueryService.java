@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.repository.OnlinePaymentContinuationRepository;
 import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.Payment;
@@ -28,6 +29,7 @@ public class BookingQueryService {
     private final BookingRepository bookings;
     private final PaymentRepository payments;
     private final MercadoPagoOrderRepository onlineOrders;
+    private final OnlinePaymentContinuationRepository continuations;
 
     @Transactional(readOnly = true)
     public List<BookingQueryDetails> mine(UUID userId) {
@@ -43,8 +45,10 @@ public class BookingQueryService {
                 owned.stream().map(Booking::getId).toList()).stream().collect(Collectors.toMap(
                     order -> order.getBooking().getId(), order -> order.getPayment(), (first, ignored) -> first));
         latest.putAll(latestOnline);
+        var continuationStates = continuations.findByOrderBookingIdIn(owned.stream().map(Booking::getId).toList())
+                .stream().collect(Collectors.toMap(work -> work.getOrder().getBooking().getId(), work -> work.getStatus()));
         return owned.stream()
-                .map(booking -> BookingQueryDetails.from(booking, latest.get(booking.getId())))
+                .map(booking -> BookingQueryDetails.from(booking, latest.get(booking.getId()), continuationStates.get(booking.getId())))
                 .toList();
     }
 
@@ -57,6 +61,7 @@ public class BookingQueryService {
         if (booking.getPaymentMethod() == PaymentMethod.MERCADO_PAGO)
             payment = onlineOrders.findFirstByBookingIdOrderByAttemptNumberDesc(bookingId)
                     .map(order -> order.getPayment()).orElse(payment);
-        return BookingQueryDetails.from(booking, payment);
+        return BookingQueryDetails.from(booking, payment, continuations.findByOrderBookingId(bookingId)
+                .map(work -> work.getStatus()).orElse(null));
     }
 }

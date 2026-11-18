@@ -7,6 +7,7 @@ import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import Toast from '../components/Toast.jsx';
+import PaymentProcessingReview from '../components/PaymentProcessingReview.jsx';
 
 const FIELDS = [
   ['bankName', 'Banco', 120],
@@ -161,6 +162,7 @@ function PaymentsContent() {
           </Button>
         </div>
       </form>}
+      <PaymentProcessingReview />
       {message && !message.ok && <p role="alert" className="admin-alert">{message.text}</p>}
       <Toast message={message?.ok ? message.text : ''} onDismiss={() => setMessage(null)} />
       <p className="admin-muted">

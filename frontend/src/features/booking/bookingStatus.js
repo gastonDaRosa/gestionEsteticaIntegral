@@ -20,7 +20,7 @@ const { WARNING, SUCCESS, DANGER, NEUTRAL } = PANEL_TONES;
 
 /**
  * Lo mínimo de una reserva que hace falta para saber su estado (sirve para la clienta y el panel).
- * @typedef {{ status: string, paymentStatus?: string | null, paymentMethod?: string | null }} BookingLike
+ * @typedef {{ status: string, paymentStatus?: string | null, paymentMethod?: string | null, paymentContinuationStatus?: string | null }} BookingLike
  */
 
 // estado: [título, descripción para la clienta, color en el sitio, color en el panel]
@@ -56,10 +56,13 @@ const UNKNOWN = ['Estado de la reserva', 'Consultá con la estética por esta re
 
 /** @param {BookingLike | null | undefined} booking */
 function statusRow(booking) {
+  if (booking?.paymentStatus === 'APPROVED' && booking.paymentContinuationStatus === 'PENDING')
+    return ['Pago aprobado, turno pendiente',
+      'El pago ya está registrado. Estamos completando la confirmación del turno; no vuelvas a pagar.', WAITING, WARNING];
   if (booking?.paymentStatus === 'APPROVED_BUT_BLOCKED') return PAID_TOO_LATE;
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.paymentStatus === 'REJECTED' && booking.status === 'PENDING_PAYMENT')
-    return ['Pago rechazado, pod�s reintentar',
-      'El intento no fue aprobado. Pod�s volver a pagar mientras siga vigente el plazo original.', ACTION, WARNING];
+    return ['Pago rechazado, podés reintentar',
+      'El intento no fue aprobado. Podés volver a pagar mientras siga vigente el plazo original.', ACTION, WARNING];
   if (booking?.paymentStatus === 'REJECTED') return PAYMENT_REJECTED;
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') return ONLINE_PAYMENT_PENDING;
   return STATUSES[booking?.status ?? ''] || UNKNOWN;

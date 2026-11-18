@@ -29,6 +29,7 @@ public class BookingConfirmationService {
     private final Clock agendaClock;
     private final AuditLogRepository auditLogs;
     private final ApplicationEventPublisher events;
+    private final AgendaService agenda;
 
     @Transactional
     public Booking confirm(UUID bookingId, ConfirmationSource source, User actor) {
@@ -58,9 +59,28 @@ public class BookingConfirmationService {
 
         return booking;
     }
-    /** CU45 calls this only after rechecking availability under the agenda lock. */
+    /** CU45 only calls this after the approval has committed. */
     @Transactional
-    public Booking confirmExpiredOnlinePayment(UUID bookingId) {
+    public boolean continueApprovedOnlinePayment(UUID bookingId) {
+        agenda.lockForPaymentProcessing();
+        var booking = bookings.lockById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+        if (booking.getStatus() == BookingStatus.CONFIRMED) return true;
+        var now = LocalDateTime.now(agendaClock);
+        if (booking.getStatus() == BookingStatus.PENDING_PAYMENT && booking.getHeldUntil() != null) {
+            if (now.isBefore(booking.getHeldUntil())) {
+                confirm(bookingId, ConfirmationSource.APPROVED_ONLINE_PAYMENT, null); return true;
+            }
+            booking.expire(now);
+        }
+        if (booking.getStatus() != BookingStatus.EXPIRED) return false;
+        if (!agenda.availableForLatePayment(booking.getProfessionalService().getId(),
+                booking.getStartsAt(), booking.getEndsAt())) return false;
+        confirmExpiredOnlinePayment(bookingId); return true;
+    }
+
+    /** Called only inside the locked continuation transaction after availability revalidation. */
+    private Booking confirmExpiredOnlinePayment(UUID bookingId) {
         var booking = bookings.lockById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
         if (booking.getStatus() == BookingStatus.CONFIRMED) return booking;

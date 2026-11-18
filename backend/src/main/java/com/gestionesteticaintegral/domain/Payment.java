@@ -137,6 +137,8 @@ public class Payment {
     /** The slot is occupied; the payment remains approved and requires a human resolution. */
     public void markApprovedButBlocked(String reason) {
         if (booking == null || booking.getStatus() != BookingStatus.EXPIRED
+                && booking.getStatus() != BookingStatus.CANCELLED_BY_CLIENT
+                && booking.getStatus() != BookingStatus.CANCELLED_BY_BUSINESS
                 || status != PaymentStatus.APPROVED)
             throw new IllegalStateException("Only a late approved booking payment can be blocked");
         if (reason == null || reason.isBlank() || reason.trim().length() > 500)

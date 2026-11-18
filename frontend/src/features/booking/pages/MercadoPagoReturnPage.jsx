@@ -26,6 +26,7 @@ const MESSAGES = {
 };
 
 function isFinal(booking) {
+  if (booking?.paymentStatus === 'APPROVED' && booking.paymentContinuationStatus === 'PENDING') return false;
   // An expired hold with a still-pending Mercado Pago payment is not final:
   // the signed webhook may arrive afterwards and either confirm the free slot
   // or create an approved-but-blocked incident for administrative resolution.
@@ -96,20 +97,22 @@ export default function MercadoPagoReturnPage() {
   }, [bookingId, location.pathname, location.search, navigate]);
 
   const stillVerifying = !isFinal(booking);
+  const awaitingReservation = booking?.paymentStatus === 'APPROVED' && booking.paymentContinuationStatus === 'PENDING';
   const [title, description] = booking ? bookingStatusInfo(booking) : [];
   const paid = booking && Number(booking.requestedPaymentAmount ?? booking.agreedPrice);
 
   return <section className="container page-section client-page payment-result">
     <div className="payment-result__header" aria-live="polite">
       <ResultIcon verifying={stillVerifying} tone={booking ? bookingTone(booking) : TONES.WAITING} />
-      <h1>{stillVerifying ? 'Estamos verificando tu pago' : title}</h1>
-      <p>{stillVerifying ? (MESSAGES[result] || 'Estamos consultando el resultado del pago.') : description}</p>
+      <h1>{awaitingReservation ? 'Pago aprobado, turno pendiente' : stillVerifying ? 'Estamos verificando tu pago' : title}</h1>
+      <p>{stillVerifying && !awaitingReservation ? (MESSAGES[result] || 'Estamos consultando el resultado del pago.') : description}</p>
       {stillVerifying && !finishedPolling && <p className="fine-print">Esto suele tardar unos segundos. No hace falta que recargues.</p>}
     </div>
 
     {error && <p className="notice notice--error" role="alert">{error}</p>}
     {finishedPolling && stillVerifying && <p className="notice notice--warning" role="status">
-      El pago continúa en verificación. Te avisamos cuando se acredite, y podés verlo en Mis turnos.
+      {awaitingReservation ? 'Tu pago está aprobado. La confirmación del turno sigue pendiente; no vuelvas a pagar.'
+        : 'El pago continúa en verificación. Te avisamos cuando se acredite, y podés verlo en Mis turnos.'}
     </p>}
 
     {booking && <section className="summary-card" aria-label="Resumen de la reserva">

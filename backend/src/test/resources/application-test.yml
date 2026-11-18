@@ -1,6 +1,9 @@
 # La base de datos de los tests la provee Testcontainers (ver TestcontainersConfiguration):
 # Postgres 16 real, esquema aplicado por Flyway y validado por Hibernate.
 app:
+  payments:
+    processing:
+      enabled: false
   business-rules:
     hold-expiration-enabled: false
   security:

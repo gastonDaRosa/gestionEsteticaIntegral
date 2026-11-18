@@ -130,3 +130,16 @@ it('muestra el importe elegido (la seña) y no el precio completo', async () => 
   expect(await screen.findByText('$ 500,00')).toBeTruthy();
   expect(screen.getByText('Pagaste')).toBeTruthy();
 });
+
+it('conserva el pago aprobado y consulta la continuacion sin presentarla como un nuevo cobro', async () => {
+  vi.useFakeTimers();
+  getMyBooking.mockResolvedValueOnce({ ...pending, paymentStatus: 'APPROVED', paymentContinuationStatus: 'PENDING' })
+    .mockResolvedValueOnce({ ...confirmed, paymentContinuationStatus: 'CONFIRMED' });
+  renderReturn();
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByRole('heading', { name: 'Pago aprobado, turno pendiente' })).toBeTruthy();
+  expect(screen.getByText(/no vuelvas a pagar/)).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+  expect(screen.getByRole('heading', { name: 'Turno confirmado' })).toBeTruthy();
+  expect(getMyBooking).toHaveBeenCalledTimes(2);
+});

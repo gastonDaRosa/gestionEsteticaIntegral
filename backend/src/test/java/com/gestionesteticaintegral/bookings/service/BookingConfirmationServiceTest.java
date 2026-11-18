@@ -160,7 +160,7 @@ class BookingConfirmationServiceTest {
     }
 
     private BookingConfirmationService service(Clock clock) {
-        return new BookingConfirmationService(bookings, clock, auditLogs, events);
+        return new BookingConfirmationService(bookings, clock, auditLogs, events, org.mockito.Mockito.mock(AgendaService.class));
     }
 
     private static Clock clockAt(LocalDateTime time) {

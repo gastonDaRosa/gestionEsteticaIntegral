@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.payments.controller;
 
 import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.payments.dto.PaymentReconciliationResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,12 +20,11 @@ import lombok.RequiredArgsConstructor;
 public class MercadoPagoReconciliationController {
     private final MercadoPagoWebhookService webhooks;
 
-    public record Result(String orderId, MercadoPagoWebhookService.Outcome outcome) { }
 
     @PostMapping("/{orderId}/reconcile")
-    public ResponseEntity<Result> reconcile(@PathVariable String orderId) {
+    public ResponseEntity<PaymentReconciliationResponse> reconcile(@PathVariable String orderId) {
         var outcome = webhooks.process(orderId);
-        var body = new Result(orderId, outcome);
+        var body = new PaymentReconciliationResponse(orderId, outcome);
         return switch (outcome) {
             case RETRY_LATER -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
             case INVALID -> ResponseEntity.unprocessableEntity().body(body);

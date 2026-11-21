@@ -59,3 +59,19 @@ export function bookingSteps(booking) {
 export function bookingReference(bookingId) {
   return (bookingId || '').replace(/-/g, '').slice(0, 8).toUpperCase();
 }
+
+/** @param {MyBooking[]} bookings @param {string} tone */
+export function filterByTone(bookings, tone) {
+  if (tone === 'all') return bookings;
+  return bookings.filter((booking) => bookingTone(booking) === tone);
+}
+
+/** @param {MyBooking[]} bookings */
+export function countByTone(bookings) {
+  const counts = Object.fromEntries(Object.values(TONES).map((tone) => [tone, 0]));
+  for (const booking of bookings) {
+    const tone = bookingTone(booking);
+    counts[tone]++;
+  }
+  return counts;
+}

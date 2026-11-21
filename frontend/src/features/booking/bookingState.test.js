@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingReference, bookingSteps, bookingTone, needsClientAction, splitBookings } from './bookingState.js';
+import { bookingReference, bookingSteps, bookingTone, needsClientAction, splitBookings, filterByTone, countByTone } from './bookingState.js';
 
 const now = new Date('2026-11-15T12:00:00').getTime();
 const booking = (overrides) => ({ bookingId: 'b1', startsAt: '2026-11-16T10:00:00',
@@ -43,5 +43,16 @@ describe('estado de la reserva para la clienta', () => {
 
   it('acorta el número de reserva', () => {
     expect(bookingReference('b1b1b1b1-0000-0000-0000-000000000001')).toBe('B1B1B1B1');
+  });
+
+  it('filtra y cuenta las reservas por familia de estado', () => {
+    const pending = booking({ bookingId: 'pending' });                // da 'action'
+    const review = booking({ bookingId: 'review', status: 'PENDING_TRANSFER_VALIDATION' }); // 'waiting'
+    const confirmed = booking({ bookingId: 'confirmed', status: 'CONFIRMED' });             // 'ok'
+    const list = [pending, review, confirmed];
+
+    expect(filterByTone(list, 'all')).toEqual(list);
+    expect(filterByTone(list, 'ok').map((b) => b.bookingId)).toEqual(['confirmed']);
+    expect(countByTone(list)).toEqual({ action: 1, waiting: 1, ok: 1, closed: 0 });
   });
 });

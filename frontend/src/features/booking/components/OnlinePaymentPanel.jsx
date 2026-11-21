@@ -4,7 +4,7 @@ import { redirectToMercadoPago } from '../../../api/mercadoPagoRedirect.js';
 import useApi from '../../../hooks/useApi.js';
 import { formatMoney } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
-import { isHoldExpired } from '../bookingState.js';
+import { isHoldExpired, bookingReference } from '../bookingState.js';
 
 const LABELS = {
   PREPARING: 'Preparando el pago', CHECKOUT_READY: 'Listo para continuar en Mercado Pago',
@@ -76,14 +76,15 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
     </button>}
     <button className="text-button" type="button" onClick={refresh} disabled={history.loading}>Actualizar estado del pago</button>
     {error && <p role="alert" className="notice notice--error">{error}</p>}
-    {history.data?.attempts.length > 0 && <>
-      <h3>Historial de intentos</h3>
+    {history.data?.attempts.length > 0 && <details open={history.data.attempts.length === 1}>
+      <summary>Ver intentos de pago ({history.data.attempts.length})</summary>
       <ol aria-label="Intentos de pago">{history.data.attempts.map((attempt) => <li key={attempt.attemptId}>
         <strong>{LABELS[attempt.status] || 'Estado pendiente'}</strong>
+        {attempt.status === 'APPROVED' && <p>Este pago confirmó tu turno.</p>}
         <p>{formatMoney(attempt.amount)} {attempt.currency} · {attempt.concept}</p>
-        <p>Referencia: {attempt.attemptId} · <time dateTime={attempt.createdAt}>{new Date(attempt.createdAt).toLocaleString('es-UY')}</time></p>
+        <p>Referencia: {bookingReference(attempt.attemptId)} · <time dateTime={attempt.createdAt}>{new Date(attempt.createdAt).toLocaleString('es-UY')}</time></p>
         {attempt.detail && <p>{attempt.detail}</p>}
       </li>)}</ol>
-    </>}
+    </details>}
   </section>;
 }

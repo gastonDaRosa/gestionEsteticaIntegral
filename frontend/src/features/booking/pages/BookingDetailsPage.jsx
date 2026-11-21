@@ -11,7 +11,7 @@ import { dateParts, longAppointment } from '../../../utils/dates.js';
 import { downloadBookingCalendar, googleCalendarUrl, opensCalendarFiles } from '../../../utils/calendar.js';
 import { formatMoney, formatMoneyShort } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
-import { bookingStatusInfo } from '../bookingStatus.js';
+import { bookingStatusInfo, paymentStatusLabel } from '../bookingStatus.js';
 import BookingProgress from '../components/BookingProgress.jsx';
 import CopyField from '../components/CopyField.jsx';
 import ProofUpload from '../components/ProofUpload.jsx';
@@ -135,6 +135,7 @@ export default function BookingDetailsPage() {
 
         <dl className="detail-facts">
           <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>
+          <div><dt>Pago</dt><dd>{paymentStatusLabel(booking)}</dd></div>
           <div><dt>Precio</dt><dd>{formatMoney(booking.agreedPrice)}</dd></div>
           {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
           <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>

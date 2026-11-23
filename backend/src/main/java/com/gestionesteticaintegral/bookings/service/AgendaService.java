@@ -38,6 +38,8 @@ public class AgendaService {
             BookingStatus.PENDING_TRANSFER_VALIDATION, BookingStatus.PENDING_CASH_APPROVAL, BookingStatus.PENDING_ADMIN_APPROVAL,
             BookingStatus.CONFIRMED, BookingStatus.PENDING_ATTENDANCE_CONFIRMATION);
 
+    private enum Availability { AVAILABLE, RESTRICTED, OCCUPIED }
+
     private record Window(LocalDateTime start, LocalDateTime end) { }
 
     public AgendaSnapshot get() {
@@ -106,6 +108,18 @@ public class AgendaService {
             throw new ConflictException("SLOT_UNAVAILABLE", "El profesional no está disponible en el horario seleccionado");
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireAvailableForReschedule(Booking booking, LocalDateTime start, LocalDateTime end) {
+        var definition = repository.lockConfiguration().orElseThrow(() ->
+                new BusinessRuleException("AGENDA_NOT_CONFIGURED", "La agenda aún no está configurada")).getDefinition();
+        var availability = availability(definition, booking.getProfessionalService().getId(),
+                start, end, true, booking.getId());
+        if (availability == Availability.RESTRICTED)
+            throw new ConflictException("SLOT_RESTRICTED", "El horario está bloqueado o restringido para este servicio");
+        if (availability == Availability.OCCUPIED)
+            throw new ConflictException("SLOT_UNAVAILABLE", "El horario seleccionado ya está ocupado");
+    }
+
     /** Revalida una reserva pagada cuya retención venció. Se siguen considerando los horarios y conflictos,
      * pero la antelación mínima habitual no debe descartar un pago ya cobrado. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
@@ -123,34 +137,45 @@ public class AgendaService {
 
     private boolean available(AgendaDefinition definition, UUID professionalServiceId,
             LocalDateTime start, LocalDateTime end, boolean enforceAdvance) {
+        return available(definition, professionalServiceId, start, end, enforceAdvance, null);
+    }
+
+    private boolean available(AgendaDefinition definition, UUID professionalServiceId,
+            LocalDateTime start, LocalDateTime end, boolean enforceAdvance, UUID excludedBookingId) {
+        return availability(definition, professionalServiceId, start, end, enforceAdvance, excludedBookingId)
+                == Availability.AVAILABLE;
+    }
+
+    private Availability availability(AgendaDefinition definition, UUID professionalServiceId,
+            LocalDateTime start, LocalDateTime end, boolean enforceAdvance, UUID excludedBookingId) {
         if (professionalServiceId == null || start == null || end == null || !start.isBefore(end))
-            return false;
+            return Availability.RESTRICTED;
         var offering = offerings.findById(professionalServiceId).orElse(null);
         if (offering == null || !offering.isEnabled()
                 || !offering.getTreatmentService().isPublished()
                 || offering.getProfessional().getUser().getStatus() != UserStatus.ACTIVE
                 || !offering.getProfessional().getUser().getRole().canBeProfessional())
-            return false;
+            return Availability.RESTRICTED;
         var treatment = offering.getTreatmentService();
         if (!start.plusMinutes(treatment.getDurationMinutes()).equals(end)
                 || (enforceAdvance && !AgendaRules.meetsAdvance(definition, start, agendaClock)))
-            return false;
+            return Availability.RESTRICTED;
 
         boolean centrePermits = offering.getAvailabilityMode() == AvailabilityMode.SPECIFIC_WINDOWS
                 ? AgendaRules.permitsRestrictions(definition, treatment.getId(), start, end)
                 : AgendaRules.permits(definition, treatment.getId(), start, end);
         if (!centrePermits || !professionalScheduleCovers(definition, offering, start, end))
-            return false;
+            return Availability.RESTRICTED;
 
         var professional = offering.getProfessional();
         var occupiedUntil = end.plusMinutes(treatment.getWaitingMinutes());
         if (!blocks.overlapping(professional, start, occupiedUntil).isEmpty())
-            return false;
+            return Availability.RESTRICTED;
         if (datedSchedules.exclusiveForProfessional(professional, start, end).stream()
                 .anyMatch(window -> !window.getProfessionalService().getId().equals(offering.getId())
                         && window.getProfessionalService().isEnabled()
                         && window.getProfessionalService().getTreatmentService().isPublished()))
-            return false;
+            return Availability.RESTRICTED;
         if (recurringSpecialSchedules.exclusiveForProfessionalOn(professional,
                 start.getDayOfWeek().getValue(), start.toLocalDate()).stream()
                 .filter(rule -> rule.occursOn(start.toLocalDate()))
@@ -159,12 +184,14 @@ public class AgendaService {
                         && rule.getProfessionalService().getTreatmentService().isPublished()
                         && start.toLocalTime().isBefore(rule.getEndTime())
                         && rule.getStartTime().isBefore(end.toLocalTime())))
-            return false;
+            return Availability.RESTRICTED;
         // Busca hacia atrás según la espera máxima configurable y compara los intervalos de ocupación exactos.
-        return bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE,
+        var occupied = bookings.overlappingForProfessional(professional.getId(), start.minusDays(1), occupiedUntil, ACTIVE,
                 LocalDateTime.now(agendaClock))
-                .stream().noneMatch(booking -> booking.getEndsAt().plusMinutes(
+                .stream().filter(booking -> !booking.getId().equals(excludedBookingId))
+                .anyMatch(booking -> booking.getEndsAt().plusMinutes(
                         booking.getProfessionalService().getTreatmentService().getWaitingMinutes()).isAfter(start));
+        return occupied ? Availability.OCCUPIED : Availability.AVAILABLE;
     }
 
     private boolean professionalScheduleCovers(AgendaDefinition definition, ProfessionalService offering,
@@ -181,6 +208,10 @@ public class AgendaService {
 
     /** Genera horarios cada 15 minutos desde el inicio de cada franja configurada del profesional. */
     public List<LocalDateTime> availableStarts(ProfessionalService offering, LocalDate date) {
+        return availableStarts(offering, date, null);
+    }
+
+    public List<LocalDateTime> availableStarts(ProfessionalService offering, LocalDate date, UUID excludedBookingId) {
         var snapshot = get();
         if (snapshot.version() < 0) return List.of();
         var candidates = new java.util.TreeSet<LocalDateTime>();
@@ -192,7 +223,7 @@ public class AgendaService {
             for (; start.isBefore(limit); start = start.plusMinutes(15)) candidates.add(start);
         }
         return candidates.stream().filter(start -> available(snapshot.definition(), offering.getId(),
-                start, start.plusMinutes(offering.getTreatmentService().getDurationMinutes()))).toList();
+                start, start.plusMinutes(offering.getTreatmentService().getDurationMinutes()), true, excludedBookingId)).toList();
     }
 
     private List<Window> professionalWindows(AgendaDefinition definition, ProfessionalService offering,

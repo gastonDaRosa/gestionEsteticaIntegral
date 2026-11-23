@@ -1,5 +1,6 @@
 package com.gestionesteticaintegral.bookings.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,11 +11,15 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
 import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
+import com.gestionesteticaintegral.bookings.service.BookingRescheduleService;
+import jakarta.validation.Valid;
 import com.gestionesteticaintegral.bookings.service.StaffBookingService;
 import com.gestionesteticaintegral.domain.Role;
 
@@ -26,6 +31,20 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class StaffBookingController {
     private final StaffBookingService bookings;
+    private final BookingRescheduleService reschedules;
+
+    @GetMapping("/{bookingId}/reschedule")
+    public BookingReschedule.Options rescheduleOptions(@AuthenticationPrincipal UUID userId,
+            Authentication authentication, @PathVariable UUID bookingId, @RequestParam LocalDate date) {
+        return reschedules.options(userId, role(authentication), bookingId, date);
+    }
+
+    @PostMapping("/{bookingId}/reschedule")
+    public BookingReschedule.Result reschedule(@AuthenticationPrincipal UUID userId,
+            Authentication authentication, @PathVariable UUID bookingId,
+            @Valid @RequestBody BookingReschedule.Request request) {
+        return reschedules.reschedule(userId, role(authentication), bookingId, request);
+    }
 
     @GetMapping
     public List<StaffBookingPending> history(@AuthenticationPrincipal UUID userId,

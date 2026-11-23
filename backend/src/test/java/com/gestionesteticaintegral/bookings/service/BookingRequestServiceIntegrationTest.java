@@ -50,6 +50,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
 import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
@@ -108,6 +109,7 @@ import jakarta.persistence.EntityManager;
 class BookingRequestServiceIntegrationTest {
     @Autowired AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
+    @Autowired BookingRescheduleService reschedules;
     @Autowired com.gestionesteticaintegral.payments.service.PaymentSettingsService globalPayments;
     @Autowired com.gestionesteticaintegral.repository.PaymentSettingsRepository paymentSettingsRepository;
     @Autowired BookingHoldExpirationService holdExpiration;
@@ -1247,6 +1249,99 @@ class BookingRequestServiceIntegrationTest {
             assertThat(log.getNewState()).isEqualTo("CONFIRMED:APPROVED_CASH");
             assertThat(log.getActorUser()).isNull();
         });
+    }
+
+    @Test
+    void assignedProfessionalReschedulesConfirmedBookingAndReleasesOriginalSlot() {
+        var original = LocalDateTime.of(2035, 7, 27, 10, 0);
+        var fixture = fixture(original);
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var bookingId = created.bookingId();
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var destination = original.plusHours(2);
+        var command = new BookingReschedule.Request(original, destination);
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        staffBookings.approveCash(actor, Role.COLLABORATOR, bookingId);
+        assertThatThrownBy(() -> reschedules.options(UUID.randomUUID(), Role.COLLABORATOR,
+                bookingId, original.toLocalDate()))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ResourceNotFoundException.class);
+        assertThat(reschedules.options(actor, Role.COLLABORATOR, bookingId, original.toLocalDate()).starts())
+                .contains(original.plusMinutes(15), destination).doesNotContain(original);
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId,
+                new BookingReschedule.Request(original, original.withHour(18))))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        failure -> assertThat(failure.getCode()).isEqualTo("SLOT_RESTRICTED"));
+        assertThat(bookings.findById(bookingId).orElseThrow().getStartsAt()).isEqualTo(original);
+
+        var result = reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command);
+        assertThat(result.noticeQueued()).isFalse();
+        assertThat(result.booking().bookingId()).isEqualTo(bookingId);
+        assertThat(result.booking().startsAt()).isEqualTo(destination);
+        assertThat(result.booking().status()).isEqualTo(BookingStatus.CONFIRMED);
+        var moved = bookings.findById(bookingId).orElseThrow();
+        assertThat(moved.getEndsAt()).isEqualTo(destination.plusHours(1));
+        assertThat(moved.getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(auditLogs.findByEntityId(bookingId)).filteredOn(log -> log.getEntity().equals("Booking:RESCHEDULE"))
+                .singleElement().satisfies(log -> {
+                    assertThat(log.getPreviousState()).startsWith(original.toString());
+                    assertThat(log.getNewState()).startsWith(destination.toString());
+                });
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        assertThat(bookings.findById(bookingId).orElseThrow().getStartsAt()).isEqualTo(destination);
+        assertThat(agenda.isAvailable(fixture.offeringId(), original, original.plusHours(1))).isTrue();
+    }
+
+    @Test
+    void simultaneousReschedulesPreserveTheLosersOriginalSlot() throws Exception {
+        var firstStart = LocalDateTime.of(2035, 7, 29, 10, 0);
+        var fixture = fixture(firstStart);
+        allowCashWithoutDeposit(fixture);
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var secondStart = firstStart.plusHours(2);
+        var first = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var second = requests.request(new BookingRequestCommand(newClient(), fixture.offeringId(),
+                secondStart, PaymentMethod.CASH, UUID.randomUUID()));
+        staffBookings.approveCash(actor, Role.COLLABORATOR, first.bookingId());
+        staffBookings.approveCash(actor, Role.COLLABORATOR, second.bookingId());
+        var destination = firstStart.plusHours(4);
+        var ready = new CountDownLatch(2);
+        var gate = new CountDownLatch(1);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var attempts = new ArrayList<Future<Boolean>>();
+            for (var booking : List.of(first, second)) {
+                var original = booking == first ? firstStart : secondStart;
+                attempts.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        reschedules.reschedule(actor, Role.COLLABORATOR, booking.bookingId(),
+                                new BookingReschedule.Request(original, destination));
+                        return true;
+                    } catch (ConflictException failure) {
+                        assertThat(failure.getCode()).isEqualTo("SLOT_UNAVAILABLE");
+                        return false;
+                    }
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            gate.countDown();
+            boolean firstWon = attempts.get(0).get(15, TimeUnit.SECONDS);
+            boolean secondWon = attempts.get(1).get(15, TimeUnit.SECONDS);
+            assertThat(firstWon).isNotEqualTo(secondWon);
+            assertThat(bookings.findById(first.bookingId()).orElseThrow().getStartsAt())
+                    .isEqualTo(firstWon ? destination : firstStart);
+            assertThat(bookings.findById(second.bookingId()).orElseThrow().getStartsAt())
+                    .isEqualTo(secondWon ? destination : secondStart);
+        }
     }
 
     @Test

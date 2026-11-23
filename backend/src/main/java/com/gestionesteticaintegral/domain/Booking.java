@@ -269,6 +269,15 @@ public class Booking {
         heldUntil = null;
     }
 
+    public void reschedule(LocalDateTime startsAt, LocalDateTime endsAt) {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed bookings can be rescheduled");
+        }
+        requireWindow(startsAt, endsAt);
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+    }
+
     public void cancelByClient(LocalDateTime cancelledAt, String reason) {
         cancel(cancelledAt, reason, BookingStatus.CANCELLED_BY_CLIENT);
     }

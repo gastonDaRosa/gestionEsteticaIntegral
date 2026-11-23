@@ -205,3 +205,26 @@ export const savePaymentSettings = ({ transferEnabled, cashEnabled, mercadoPagoE
   body: JSON.stringify({ transferEnabled, cashEnabled, mercadoPagoEnabled,
     paymentHoldHours, approvalHoldHours, version, accounts }),
 });
+
+/**
+ * @param {string} bookingId
+ * @param {string} date
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{booking: import('./types.js').StaffBooking, starts: string[]}>}
+ */
+export function getRescheduleOptions(bookingId, date, signal) {
+  const query = new URLSearchParams({ date });
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reschedule?' + query, { signal });
+}
+
+/**
+ * @param {string} bookingId
+ * @param {string} expectedStartsAt
+ * @param {string} startsAt
+ * @returns {Promise<{booking: import('./types.js').StaffBooking, noticeQueued: boolean}>}
+ */
+export function rescheduleStaffBooking(bookingId, expectedStartsAt, startsAt) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reschedule', {
+    method: 'POST', body: JSON.stringify({ expectedStartsAt, startsAt }),
+  });
+}

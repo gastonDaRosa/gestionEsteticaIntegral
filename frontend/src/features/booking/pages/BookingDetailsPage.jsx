@@ -102,7 +102,7 @@ export default function BookingDetailsPage() {
   const pending = booking?.status === 'PENDING_PAYMENT';
   const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
-  const canAddToCalendar = booking && booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED');
+  const canAddToCalendar = booking && booking.status !== 'EXPIRED' && booking.status !== 'CASH_REJECTED' && !booking.status.startsWith('CANCELLED');
   const hasPaymentStep = pending
     && (booking.paymentMethod === 'MERCADO_PAGO' || booking.paymentMethod === 'BANK_TRANSFER');
 

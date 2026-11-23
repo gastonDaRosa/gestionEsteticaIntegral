@@ -7,7 +7,7 @@ import AdminPaymentsPage from './AdminPaymentsPage.jsx';
 import { getPaymentContinuations, getPaymentVerifications } from '../../../api/paymentProcessingApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
-  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getPaymentSettings, getStaffBookings, rejectTransfer,
+  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getPaymentSettings, getStaffBookings, rejectCashBooking, rejectTransfer,
   savePaymentSettings,
 } from '../../../api/bookingsApi.js';
 import { adminNavigation } from '../adminNavigation.js';
@@ -18,7 +18,7 @@ vi.mock('../../../api/paymentProcessingApi.js', () => ({
 }));
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
-  approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectTransfer: vi.fn(),
+  approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectCashBooking: vi.fn(), rejectTransfer: vi.fn(),
   getStaffBookings: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
   getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(),
 }));
@@ -61,6 +61,24 @@ it('Pendientes ordena por plazo y aprueba con confirmación en un modal', async 
   expect(approveCashBooking).toHaveBeenCalledWith('cash-1');
   expect(refreshPending).toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('rechaza efectivo al asistir con motivo opcional y actualiza la bandeja', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockResolvedValueOnce([{ ...cash, cashHistory: { previousBookings: 3, noShows: 1 } }])
+    .mockResolvedValueOnce([]);
+  rejectCashBooking.mockResolvedValue();
+  const refreshPending = renderInPanel(<AdminPendingPage />);
+
+  expect(await screen.findByText(/Reservas anteriores: 3/)).toHaveTextContent('Inasistencias: 1');
+  fireEvent.click(screen.getByRole('button', { name: 'Rechazar turno de Ana Pérez' }));
+  expect(rejectCashBooking).not.toHaveBeenCalled();
+  fireEvent.submit(screen.getByRole('form', { name: 'Rechazar solicitud en efectivo' }));
+
+  expect(await screen.findByText('Solicitud rechazada. El horario quedó libre.')).toBeTruthy();
+  expect(rejectCashBooking).toHaveBeenCalledWith('cash-1', '');
+  expect(rejectTransfer).not.toHaveBeenCalled();
+  expect(refreshPending).toHaveBeenCalled();
 });
 
 it('Pendientes muestra la misma referencia corta que ve la clienta', async () => {

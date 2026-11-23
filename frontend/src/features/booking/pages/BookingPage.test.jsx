@@ -172,7 +172,7 @@ it('un tratamiento gratis se reserva sin anticipo aunque Mercado Pago esté habi
 
 it('con seña cero y pago al asistir habilitado solicita sin pagar', async () => {
   getBookingPreview.mockResolvedValue(withTerms({ cashEnabled: true, version: 2 }, { deposit: 0 }));
-  requestBooking.mockResolvedValue({ ...result, paymentMethod: 'NO_UPFRONT', status: 'PENDING_ADMIN_APPROVAL' });
+  requestBooking.mockResolvedValue({ ...result, paymentMethod: 'CASH', status: 'PENDING_CASH_APPROVAL' });
   renderPage();
   await screen.findByText('Facial');
   expect(screen.getByRole('radio', { name: /Pagar al asistir/ })).toBeChecked();
@@ -180,7 +180,7 @@ it('con seña cero y pago al asistir habilitado solicita sin pagar', async () =>
   expect(screen.getByText(/La estética tiene 24 horas para responder/)).toBeTruthy();
   reserve();
   await screen.findByText(/Detalle/);
-  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'NO_UPFRONT', expect.any(String), 'DEPOSIT', 2, 7, undefined);
+  expect(requestBooking).toHaveBeenCalledWith(expect.anything(), 'CASH', expect.any(String), 'DEPOSIT', 2, 7, undefined);
 });
 
 it('con seña cero sin pago al asistir solo ofrece pagar el total', async () => {

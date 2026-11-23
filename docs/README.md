@@ -11,6 +11,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 ## Funcionalidades
 
+- [Resolución de solicitudes de efectivo al asistir (CU24, issue #36)](funcionalidades/cu24-decision-efectivo.md)
+
 - [Reprogramación administrativa de reservas (CU31, issue #35)](funcionalidades/cu31-reprogramacion-administrativa.md)
 
 - [Confirmación de pagos en línea (CU45, issue #23)](funcionalidades/cu45-confirmacion-pago-en-linea.md)

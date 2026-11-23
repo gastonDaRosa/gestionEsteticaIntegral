@@ -7,6 +7,7 @@ import { bookingReference } from '../../booking/bookingState.js';
 import useApi from '../../../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
+import BookingRescheduleDialog from '../components/BookingRescheduleDialog.jsx';
 import Dialog from '../components/Dialog.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -37,12 +38,14 @@ function weekTitle(start) {
     : `${dayMonth.format(start)} al ${dayMonth.format(end)}`;
 }
 
-function BookingDetail({ item, isAdmin, onClose }) {
+function BookingDetail({ item, isAdmin, onClose, onReschedule }) {
   const deadline = ['PENDING_ADMIN_APPROVAL', 'PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
     ? deadlineLabel(item.heldUntil) : null;
   return (
     <Dialog title={item.clientName} onClose={onClose}
-      footer={needsAction(item, isAdmin)
+      footer={item.status === 'CONFIRMED'
+        ? <button className="button button--primary" type="button" onClick={onReschedule}>Reprogramar</button>
+        : needsAction(item, isAdmin)
         ? <Link className="button button--primary" to="/admin/pendientes">Resolver en Pendientes</Link>
         : null}>
       <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
@@ -62,8 +65,10 @@ function BookingDetail({ item, isAdmin, onClose }) {
 function WeekView({ professionalId, isAdmin }) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selected, setSelected] = useState(null);
+  const [rescheduling, setRescheduling] = useState(false);
+  const [result, setResult] = useState(null);
   const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
-  const { data, error: loadError } = useApi(loadBookings);
+  const { data, error: loadError, reload, setData } = useApi(loadBookings, { keepData: true });
   const bookings = data && (Array.isArray(data) ? data : []);
   const error = loadError ? loadError.message || 'No pudimos cargar la agenda.' : '';
 
@@ -122,7 +127,22 @@ function WeekView({ professionalId, isAdmin }) {
         <li><span className="agenda-slot--warning" />Esperando pago o aprobación</li>
         <li><span className="agenda-slot--neutral" />Atendido o cerrado</li>
       </ul>}
-      {selected && <BookingDetail item={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} />}
+      {result && <p role={result.noticeQueued ? 'status' : 'alert'} className="admin-alert">
+        {result.noticeQueued ? 'La reserva fue reprogramada.' : 'La reserva fue reprogramada, pero no se pudo registrar el aviso al cliente.'}
+      </p>}
+      {selected && !rescheduling && <BookingDetail item={selected} isAdmin={isAdmin}
+        onClose={() => setSelected(null)} onReschedule={() => { setResult(null); setRescheduling(true); }} />}
+      {selected && rescheduling && <BookingRescheduleDialog item={selected}
+        onClose={() => { setRescheduling(false); setSelected(null); reload(); }}
+        onSaved={(updated) => {
+          setData((current) => current?.map((item) =>
+            item.bookingId === updated.booking.bookingId ? updated.booking : item) ?? []);
+          setWeekStart(startOfWeek(new Date(updated.booking.startsAt)));
+          setResult(updated);
+          setRescheduling(false);
+          setSelected(null);
+          reload();
+        }} />}
     </div>
   );
 }
@@ -170,7 +190,7 @@ export default function AdminBookingsPage() {
     </section>}
     {error && <p role="alert" className="admin-alert">{error}</p>}
     {view === 'WEEK'
-      ? <WeekView professionalId={professionalId} isAdmin={isAdmin} />
+      ? <WeekView key={professionalId ?? 'all'} professionalId={professionalId} isAdmin={isAdmin} />
       : <StaffPendingBookings professionalId={professionalId} canReviewTransfers={isAdmin} initialFilter="UPCOMING" />}
   </section>;
 }

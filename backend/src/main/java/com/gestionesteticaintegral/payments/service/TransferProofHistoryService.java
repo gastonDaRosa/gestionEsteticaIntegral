@@ -1,5 +1,8 @@
 package com.gestionesteticaintegral.payments.service;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,11 +26,13 @@ public class TransferProofHistoryService {
     public static final int MAX_SIZE = 50;
 
     private final PaymentProofRepository proofs;
+    private final Clock agendaClock;
 
     @Transactional(readOnly = true)
     public TransferProofPage list(PaymentProofStatus reviewStatus, BookingStatus bookingStatus, int page, int size) {
+        var now = LocalDateTime.now(agendaClock);
         var request = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, MAX_SIZE));
         return TransferProofPage.from(proofs.findForAdministration(reviewStatus, bookingStatus, request)
-                .map(TransferProofRecord::from));
+                .map(proof -> TransferProofRecord.from(proof, now)));
     }
 }

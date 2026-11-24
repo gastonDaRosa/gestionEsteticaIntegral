@@ -3,11 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import AdminTransferProofsPage from './AdminTransferProofsPage.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { fetchTransferProof, getTransferProofHistory, proofFileName } from '../../../api/bookingsApi.js';
+import {
+  approveLateTransfer, fetchTransferProof, getTransferProofHistory, proofFileName,
+} from '../../../api/bookingsApi.js';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   getTransferProofHistory: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
+  approveLateTransfer: vi.fn(),
 }));
 
 afterEach(() => vi.resetAllMocks());
@@ -100,4 +103,66 @@ it('abre el mismo visor del resto del panel para ver y descargar', async () => {
   expect(fetchTransferProof).toHaveBeenCalledWith('proof-accepted');
   expect(screen.getByRole('link', { name: 'Descargar comprobante' }).getAttribute('download'))
     .toBe('comprobante-proof-accepted.png');
+});
+
+const lateReviewable = { ...expired, lateReviewAvailable: true };
+
+it('solo ofrece la revisión tardía en comprobantes pendientes de reservas vencidas', async () => {
+  getTransferProofHistory.mockResolvedValue(pageOf([lateReviewable, { ...accepted, lateReviewAvailable: false }]));
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Revisar la transferencia vencida de Cliente Vencida' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Revisar la transferencia vencida de Cliente Confirmada' })).toBeNull();
+});
+
+it('exige confirmar que se verificó la transferencia y confirma el turno', async () => {
+  getTransferProofHistory.mockResolvedValueOnce(pageOf([lateReviewable]))
+    .mockResolvedValue(pageOf([{ ...lateReviewable, reviewStatus: 'ACCEPTED', bookingStatus: 'CONFIRMED',
+      lateReviewAvailable: false }]));
+  approveLateTransfer.mockResolvedValue({ proofId: 'proof-expired', bookingId: expired.bookingId,
+    outcome: 'CONFIRMED', bookingStatus: 'CONFIRMED' });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Revisar la transferencia vencida de Cliente Vencida' }));
+  const dialog = screen.getByRole('dialog', { name: 'Revisar la transferencia vencida de Cliente Vencida' });
+  expect(dialog).toHaveTextContent('no se cambia nada y hay que coordinar con la clienta');
+  expect(dialog).toHaveTextContent('Importe a verificar');
+  const confirm = within(dialog).getByRole('button', { name: 'Confirmar transferencia y turno' });
+  expect(confirm).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(approveLateTransfer).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole('checkbox',
+    { name: 'Verifiqué en la cuenta bancaria que la transferencia se acreditó.' }));
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Transferencia confirmada. El turno de Cliente Vencida quedó confirmado.')).toBeTruthy();
+  expect(approveLateTransfer).toHaveBeenCalledWith('proof-expired');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  // Se recarga la lista: el comprobante ya figura aceptado y sin la acción.
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Revisar la transferencia vencida/ })).toBeNull());
+  expect(getTransferProofHistory).toHaveBeenCalledTimes(2);
+});
+
+it('si el horario ya no está libre explica que hay que coordinar y no cierra el diálogo', async () => {
+  getTransferProofHistory.mockResolvedValue(pageOf([lateReviewable]));
+  approveLateTransfer.mockRejectedValue(Object.assign(new Error('El horario ya no está disponible (está ocupado, '
+    + 'bloqueado o el servicio o la profesional ya no atienden). La reserva no se confirmó: coordiná manualmente '
+    + 'con la clienta'), { status: 409, code: 'LATE_TRANSFER_SLOT_UNAVAILABLE' }));
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Revisar la transferencia vencida de Cliente Vencida' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('checkbox'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar transferencia y turno' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('La reserva no se confirmó: coordiná manualmente');
+  expect(screen.queryByText(/Transferencia confirmada/)).toBeNull();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+it('un reintento de una revisión ya hecha lo informa sin repetir cambios', async () => {
+  getTransferProofHistory.mockResolvedValue(pageOf([lateReviewable]));
+  approveLateTransfer.mockResolvedValue({ outcome: 'ALREADY_CONFIRMED', bookingStatus: 'CONFIRMED' });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Revisar la transferencia vencida de Cliente Vencida' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar transferencia y turno' }));
+  expect(await screen.findByText('El turno de Cliente Vencida ya estaba confirmado; no se repitió ningún cambio.'))
+    .toBeTruthy();
 });

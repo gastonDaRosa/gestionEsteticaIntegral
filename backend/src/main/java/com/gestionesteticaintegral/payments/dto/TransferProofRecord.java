@@ -16,9 +16,14 @@ import com.gestionesteticaintegral.domain.PaymentProofStatus;
 public record TransferProofRecord(UUID proofId, PaymentProofStatus reviewStatus, LocalDateTime submittedAt,
         LocalDateTime reviewedAt, BigDecimal amount, UUID bookingId, BookingStatus bookingStatus,
         String clientName, String serviceName, String professionalName, LocalDateTime startsAt,
-        LocalDateTime endsAt, LocalDateTime heldUntil) {
+        LocalDateTime endsAt, LocalDateTime heldUntil, boolean lateReviewAvailable) {
 
-    public static TransferProofRecord from(PaymentProof proof) {
+    /**
+     * @param now hora de la agenda. lateReviewAvailable indica que ADMIN puede intentar la revisión tardía:
+     *            comprobante sin revisar y reserva vencida (persistida o con el plazo ya cumplido). La
+     *            disponibilidad del horario se comprueba recién al confirmarla.
+     */
+    public static TransferProofRecord from(PaymentProof proof, LocalDateTime now) {
         var payment = proof.getPayment();
         var booking = payment.getBooking();
         var client = booking.getClient();
@@ -27,6 +32,10 @@ public record TransferProofRecord(UUID proofId, PaymentProofStatus reviewStatus,
                 proof.getReviewedAt(), payment.getAmount(), booking.getId(), booking.getStatus(),
                 client.getFirstName() + (client.getLastName() == null ? "" : " " + client.getLastName()),
                 offering.getTreatmentService().getName(), offering.getProfessional().getName(),
-                booking.getStartsAt(), booking.getEndsAt(), booking.getHeldUntil());
+                booking.getStartsAt(), booking.getEndsAt(), booking.getHeldUntil(),
+                proof.getReviewStatus() == PaymentProofStatus.PENDING
+                        && (booking.getStatus() == BookingStatus.EXPIRED
+                        || booking.getStatus() == BookingStatus.PENDING_TRANSFER_VALIDATION
+                        && booking.getHeldUntil() != null && !now.isBefore(booking.getHeldUntil())));
     }
 }

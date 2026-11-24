@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { getTransferProofHistory } from '../../../api/bookingsApi.js';
+import { approveLateTransfer, getTransferProofHistory } from '../../../api/bookingsApi.js';
 import useApi from '../../../hooks/useApi.js';
 import { proofStatusLabel } from '../../../components/proofs/transferProofs.js';
 import { statusLabel, statusTone } from '../../booking/bookingStatus.js';
@@ -11,6 +11,8 @@ import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
+import LateTransferDialog from '../components/LateTransferDialog.jsx';
+import Toast from '../components/Toast.jsx';
 import '../../../styles/booking.css';
 
 export const PAGE_SIZE = 20;
@@ -33,7 +35,7 @@ const BOOKING_FILTERS = [
 
 const REVIEW_TONES = { PENDING: 'warning', ACCEPTED: 'success', REJECTED: 'danger' };
 
-function ProofRow({ item, onView }) {
+function ProofRow({ item, onView, onLateReview }) {
   const booking = { status: item.bookingStatus, paymentMethod: 'BANK_TRANSFER' };
   return (
     <article className="booking-list-item">
@@ -59,6 +61,10 @@ function ProofRow({ item, onView }) {
           aria-label={`Ver comprobante de ${item.clientName} del ${formatDateTime(item.submittedAt, 'short')}`}>
           Ver comprobante
         </button>
+        {item.lateReviewAvailable && <button type="button" className="button button--primary"
+          aria-label={`Revisar la transferencia vencida de ${item.clientName}`} onClick={() => onLateReview(item)}>
+          Revisar transferencia vencida
+        </button>}
       </div>
     </article>
   );
@@ -69,11 +75,34 @@ function TransferProofHistory() {
   const [bookingStatus, setBookingStatus] = useState('');
   const [page, setPage] = useState(0);
   const [viewing, setViewing] = useState(null);
+  const [reviewing, setReviewing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [lateError, setLateError] = useState('');
+  const [notice, setNotice] = useState('');
   const load = useCallback((signal) => getTransferProofHistory({ reviewStatus, bookingStatus, page, size: PAGE_SIZE },
     signal), [reviewStatus, bookingStatus, page]);
   const { data, error, loading, reload } = useApi(load, { keepData: true });
   const items = data?.items;
   const totalPages = data?.totalPages ?? 0;
+
+  async function confirmLateReview() {
+    const item = reviewing;
+    setBusy(true);
+    setLateError('');
+    try {
+      const result = await approveLateTransfer(item.proofId);
+      setReviewing(null);
+      setNotice(result.outcome === 'ALREADY_CONFIRMED'
+        ? `El turno de ${item.clientName} ya estaba confirmado; no se repitió ningún cambio.`
+        : `Transferencia confirmada. El turno de ${item.clientName} quedó confirmado.`);
+      reload();
+    } catch (cause) {
+      // El backend explica si el turno pasó o el horario ya no está libre; en ese caso no se cambió nada.
+      setLateError(cause.message || 'No pudimos confirmar la transferencia.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // Cambiar un filtro vuelve a la primera página: la anterior puede no existir con el filtro nuevo.
   function changeFilter(setter) {
@@ -106,7 +135,8 @@ function TransferProofHistory() {
         {page > 0 && <> <button type="button" className="text-button" onClick={() => setPage(0)}>Ir a la primera página</button></>}
       </p>}
       {items?.length > 0 && <div className="booking-list" aria-label="Comprobantes">
-        {items.map((item) => <ProofRow key={item.proofId} item={item} onView={setViewing} />)}
+        {items.map((item) => <ProofRow key={item.proofId} item={item} onView={setViewing}
+          onLateReview={(selected) => { setLateError(''); setNotice(''); setReviewing(selected); }} />)}
       </div>}
       {data && (page > 0 || totalPages > 1) && <nav className="user-pagination" aria-label="Páginas de comprobantes">
         <Button variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((value) => value - 1)}>Anterior</Button>
@@ -115,6 +145,9 @@ function TransferProofHistory() {
           Siguiente
         </Button>
       </nav>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
+      {reviewing && <LateTransferDialog item={reviewing} busy={busy} error={lateError}
+        onConfirm={confirmLateReview} onClose={() => setReviewing(null)} />}
       {viewing && <TransferProofDialog item={viewing}
         proof={{ proofId: viewing.proofId, reviewStatus: viewing.reviewStatus }} onClose={() => setViewing(null)} />}
     </section>

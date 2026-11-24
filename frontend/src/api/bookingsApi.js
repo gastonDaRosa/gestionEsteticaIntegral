@@ -157,6 +157,15 @@ export function approveTransfer(proofId) {
 }
 
 /**
+ * Revisión tardía (solo ADMIN): confirma la transferencia de una reserva vencida si el turno sigue libre.
+ * @param {string} proofId
+ * @returns {Promise<{ proofId: string, bookingId: string, outcome: 'CONFIRMED' | 'ALREADY_CONFIRMED', bookingStatus: string }>}
+ */
+export function approveLateTransfer(proofId) {
+  return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/late-approval', { method: 'POST' });
+}
+
+/**
  * @param {string} proofId
  * @param {string} reason
  */

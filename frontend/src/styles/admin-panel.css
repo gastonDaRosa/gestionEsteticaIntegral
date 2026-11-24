@@ -1200,3 +1200,5 @@
 .proof-states div { display: flex; align-items: center; gap: 0.4rem; }
 .proof-states dt { font-size: 0.875rem; color: var(--color-muted); }
 .proof-states dd { margin: 0; }
+.admin-check { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
+.admin-check input { width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; flex: none; }

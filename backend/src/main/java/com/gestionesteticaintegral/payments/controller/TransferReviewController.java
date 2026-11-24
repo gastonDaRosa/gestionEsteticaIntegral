@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.PaymentProofStatus;
+import com.gestionesteticaintegral.payments.dto.LateTransferApproval;
 import com.gestionesteticaintegral.payments.dto.TransferProofPage;
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.payments.dto.TransferReviewRejection;
+import com.gestionesteticaintegral.payments.service.LateTransferReviewService;
 import com.gestionesteticaintegral.payments.service.TransferProofAccessService;
 import com.gestionesteticaintegral.payments.service.TransferProofHistoryService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
@@ -33,6 +35,7 @@ public class TransferReviewController {
     private final TransferReviewService reviews;
     private final TransferProofAccessService access;
     private final TransferProofHistoryService history;
+    private final LateTransferReviewService lateReviews;
 
     @GetMapping("/pending")
     public List<TransferReviewPending> pending() { return reviews.pending(); }
@@ -55,6 +58,12 @@ public class TransferReviewController {
     public ResponseEntity<Void> approve(@AuthenticationPrincipal UUID userId, @PathVariable UUID proofId) {
         reviews.approve(userId, proofId);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Revisión tardía: confirma una transferencia de una reserva vencida si el turno sigue disponible. */
+    @PostMapping("/{proofId}/late-approval")
+    public LateTransferApproval approveLate(@AuthenticationPrincipal UUID userId, @PathVariable UUID proofId) {
+        return lateReviews.approve(userId, proofId);
     }
 
     @PostMapping("/{proofId}/reject")

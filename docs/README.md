@@ -32,6 +32,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
 - [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)
+- [Comprobantes en Azure: persistencia y descarga (issue #24)](pruebas/issue-24-comprobantes-azure.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 
 ## Entregas históricas

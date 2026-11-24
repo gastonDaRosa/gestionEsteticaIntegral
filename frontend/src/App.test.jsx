@@ -102,6 +102,11 @@ describe('Navegación pública', () => {
     expect(within(navigation).queryByRole('link', { name: 'Usuarios y roles' })).toBeNull();
   });
 
+  it.each(['ADMIN', 'COLLABORATOR'])('con sesión, %s que ya está en /ingresar va al panel', async (role) => {
+    renderApp('/ingresar', role);
+    expect(await screen.findByRole('navigation', { name: 'Navegación administrativa' })).toBeTruthy();
+  });
+
   it('redirige la antigua pantalla de transferencias a Pendientes', async () => {
     renderApp('/admin/transferencias', 'ADMIN');
     expect(await screen.findByRole('heading', { level: 1, name: 'Pendientes' })).toBeTruthy();

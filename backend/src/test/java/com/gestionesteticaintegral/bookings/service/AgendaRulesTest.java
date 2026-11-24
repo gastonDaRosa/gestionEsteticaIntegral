@@ -78,4 +78,50 @@ class AgendaRulesTest {
         assertThat(AgendaRules.meetsAdvance(config, friday.atTime(10, 0), midnight)).isFalse();
         assertThat(AgendaRules.meetsAdvance(AgendaDefinition.empty(2), friday.atTime(10, 0), beforeMidnight)).isFalse();
     }
+
+    // Jornada Especial: viernes 8 de 14:00 a 18:00. Domingo 10 cerrado habitualmente.
+    private SpecialDay jornada(LocalDate date, int start, int end) {
+        return new SpecialDay(UUID.randomUUID(), date, LocalTime.of(start, 0), LocalTime.of(end, 0));
+    }
+    private AgendaDefinition withJornada(SpecialDay... days) {
+        return new AgendaDefinition(List.of(slot(5, 9, 18)), List.of(), 1, List.of(days));
+    }
+    @Test void jornadaServicesOnlyFitInsideTheJornadaEvenOnClosedDays() {
+        var sunday = friday.plusDays(2);
+        var config = withJornada(jornada(friday, 14, 18), jornada(sunday, 10, 12));
+        assertThat(AgendaRules.centrePermits(config, true, false, service, friday.atTime(14, 0), friday.atTime(14, 45))).isTrue();
+        assertThat(AgendaRules.centrePermits(config, true, false, service, friday.atTime(17, 30), friday.atTime(18, 15))).isFalse();
+        assertThat(AgendaRules.centrePermits(config, true, false, service, friday.atTime(10, 0), friday.atTime(10, 45))).isFalse();
+        assertThat(AgendaRules.centrePermits(config, true, false, service, sunday.atTime(10, 0), sunday.atTime(10, 45))).isTrue();
+        assertThat(AgendaRules.centrePermits(config, true, false, service, friday.plusDays(1).atTime(10, 0),
+                friday.plusDays(1).atTime(10, 45))).isFalse();
+    }
+    @Test void regularServicesCannotBeBookedAnyTimeOnAJornadaDay() {
+        var config = withJornada(jornada(friday, 14, 18));
+        assertThat(AgendaRules.centrePermits(config, false, false, service, friday.atTime(9, 0), friday.atTime(10, 0))).isFalse();
+        assertThat(AgendaRules.centrePermits(config, false, false, service, friday.plusDays(7).atTime(9, 0),
+                friday.plusDays(7).atTime(10, 0))).isTrue();
+    }
+    @Test void validatesJornadaTimesAndOverlapsOnTheSameDay() {
+        assertThatCode(() -> AgendaRules.validate(withJornada(jornada(friday, 9, 12), jornada(friday, 12, 14))))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> AgendaRules.validate(withJornada(jornada(friday, 9, 13), jornada(friday, 12, 14))))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> AgendaRules.validate(withJornada(jornada(friday, 14, 10))))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void alignsRegularStartsOnTheHourAndJornadaStartsInBlocks() {
+        var config = withJornada(jornada(friday, 14, 18));
+        assertThat(AgendaRules.alignedStart(config, false, 60, friday.atTime(10, 0))).isTrue();
+        assertThat(AgendaRules.alignedStart(config, false, 60, friday.atTime(10, 15))).isFalse();
+        assertThat(AgendaRules.alignedStart(config, true, 45, friday.atTime(14, 45))).isTrue();
+        assertThat(AgendaRules.alignedStart(config, true, 45, friday.atTime(15, 0))).isFalse();
+        assertThat(AgendaRules.alignedStart(config, true, 30, friday.atTime(15, 30))).isTrue();
+    }
+    @Test void readsAgendasSavedBeforeJornadasExisted() throws Exception {
+        var legacy = "{\"weeklySlots\":[],\"restrictions\":[],\"minimumAdvanceDays\":1}";
+        var restored = new com.gestionesteticaintegral.domain.AgendaConfiguration.DefinitionConverter()
+                .convertToEntityAttribute(legacy);
+        assertThat(restored.specialDays()).isEmpty();
+    }
 }

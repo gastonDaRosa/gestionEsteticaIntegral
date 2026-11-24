@@ -44,6 +44,62 @@ public final class AgendaRules {
                 require(!commonDates || !commonTimes, "Las restricciones no pueden superponerse");
             }
         }
+        var specialIds = new HashSet<UUID>();
+        var specialDays = definition.specialDays();
+        for (int i = 0; i < specialDays.size(); i++) {
+            var day = specialDays.get(i);
+            require(specialIds.add(day.id()), "Hay identificadores de jornadas duplicados");
+            require(day.startTime().isBefore(day.endTime()), "El inicio de la jornada debe ser anterior al fin");
+            for (int j = 0; j < i; j++) {
+                var other = specialDays.get(j);
+                require(!day.date().equals(other.date())
+                        || !overlaps(day.startTime(), day.endTime(), other.startTime(), other.endTime()),
+                        "Las jornadas especiales de un mismo día no pueden superponerse");
+            }
+        }
+    }
+
+    /**
+     * Regla del centro para una reserva. Los servicios de Jornada Especial solo entran dentro de una jornada
+     * (aunque el centro esté cerrado); los demás no se reservan en un día con jornada. Las restricciones
+     * del centro se aplican a ambos.
+     */
+    public static boolean centrePermits(AgendaDefinition definition, boolean specialDayService,
+            boolean specificWindows, UUID serviceId, LocalDateTime start, LocalDateTime end) {
+        if (specialDayService)
+            return withinSpecialDay(definition, start, end) && permitsRestrictions(definition, serviceId, start, end);
+        if (validWindow(start, end) && hasSpecialDay(definition, start.toLocalDate())) return false;
+        return specificWindows ? permitsRestrictions(definition, serviceId, start, end)
+                : permits(definition, serviceId, start, end);
+    }
+
+    public static boolean hasSpecialDay(AgendaDefinition definition, LocalDate date) {
+        return definition.specialDays().stream().anyMatch(day -> day.date().equals(date));
+    }
+
+    public static java.util.List<AgendaDefinition.SpecialDay> specialDaysOn(AgendaDefinition definition, LocalDate date) {
+        return definition.specialDays().stream().filter(day -> day.date().equals(date))
+                .sorted(java.util.Comparator.comparing(AgendaDefinition.SpecialDay::startTime)).toList();
+    }
+
+    private static boolean withinSpecialDay(AgendaDefinition definition, LocalDateTime start, LocalDateTime end) {
+        return validWindow(start, end) && specialDaysOn(definition, start.toLocalDate()).stream()
+                .anyMatch(day -> !start.toLocalTime().isBefore(day.startTime())
+                        && !end.toLocalTime().isAfter(day.endTime()));
+    }
+
+    /**
+     * Inicios ofrecidos a las clientas: los servicios habituales, en hora en punto; los de Jornada Especial,
+     * en bloques consecutivos de su duración más la espera, contados desde el inicio de la jornada.
+     */
+    public static boolean alignedStart(AgendaDefinition definition, boolean specialDayService,
+            int blockMinutes, LocalDateTime start) {
+        if (start.getSecond() != 0 || start.getNano() != 0) return false;
+        if (!specialDayService) return start.getMinute() == 0;
+        return specialDaysOn(definition, start.toLocalDate()).stream().anyMatch(day -> {
+            long offset = java.time.Duration.between(day.startTime(), start.toLocalTime()).toMinutes();
+            return offset >= 0 && offset % blockMinutes == 0;
+        });
     }
 
     /** General services must fit the centre's recurring opening hours and restrictions. */

@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import lombok.extern.slf4j.Slf4j;
 import com.gestionesteticaintegral.payments.service.MercadoPagoCommunicationException;
+import com.gestionesteticaintegral.payments.service.TransferProofFileMissingException;
 
 /**
  * Traduce las excepciones de la aplicación a respuestas HTTP con formato
@@ -68,6 +69,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    // 404 con código propio: el comprobante existe, pero falta su archivo en el almacenamiento.
+    // Se registra como error porque indica una pérdida de datos, no un identificador equivocado.
+    @ExceptionHandler(TransferProofFileMissingException.class)
+    public ProblemDetail handleProofFileMissing(TransferProofFileMissingException exception) {
+        log.error("Falta el archivo del comprobante {}", exception.getProofId(), exception);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setProperty("code", "PROOF_FILE_MISSING");
+        return problem;
     }
 
     // 409: el estado cambió mientras tanto (horario ya tomado, pago ya procesado)

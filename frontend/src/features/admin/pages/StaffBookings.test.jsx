@@ -5,13 +5,15 @@ import AdminBookingsPage from './AdminBookingsPage.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
-import { approveCashBooking, getLatePaymentIncidents, getStaffBookings } from '../../../api/bookingsApi.js';
+import {
+  approveCashBooking, fetchTransferProof, getLatePaymentIncidents, getStaffBookings, proofFileName,
+} from '../../../api/bookingsApi.js';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
-  approveTransfer: vi.fn(), downloadTransferProof: vi.fn(),
+  approveTransfer: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
   getLatePaymentIncidents: vi.fn(),
 }));
 
@@ -174,4 +176,131 @@ it('al aprobar desde el historial actualiza el contador del menú', async () => 
   fireEvent.click(await screen.findByRole('button', { name: 'Aprobar turno de Cliente Uno' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aprobar turno' }));
   await waitFor(() => expect(refreshPending).toHaveBeenCalled());
+});
+
+// El backend envía en "proofs" solo los comprobantes que la sesión puede ver; "proofId" es el que espera revisión.
+const acceptedProof = { proofId: 'proof-approved', reviewStatus: 'ACCEPTED', submittedAt: '2035-06-01T09:00:00' };
+const rejectedProof = { proofId: 'proof-rejected', reviewStatus: 'REJECTED', submittedAt: '2035-06-01T10:00:00' };
+const approvedTransfer = { ...first, bookingId: '55555555-5555-4555-8555-555555555555',
+  clientName: 'Cliente Aprobada', paymentMethod: 'BANK_TRANSFER', status: 'CONFIRMED', proofId: null,
+  proofs: [acceptedProof] };
+const rejectedTransfer = { ...first, bookingId: '66666666-6666-4666-8666-666666666666',
+  clientName: 'Cliente Rechazada', paymentMethod: 'BANK_TRANSFER', status: 'CANCELLED_BY_BUSINESS',
+  proofId: null, proofs: [rejectedProof] };
+
+function showAll() {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Estado o período' }), { target: { value: 'ALL' } });
+}
+
+function mockObjectUrls(url = 'blob:comprobante') {
+  Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => url), configurable: true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+}
+
+it('Admin consulta desde el historial el comprobante de una transferencia ya revisada', async () => {
+  mockObjectUrls('blob:comprobante-aprobado');
+  getStaffBookings.mockResolvedValue([approvedTransfer, rejectedTransfer]);
+  fetchTransferProof.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  proofFileName.mockReturnValue('comprobante-proof-approved.png');
+
+  render(<StaffPendingBookings canReviewTransfers />);
+  // Ya revisadas: no vuelven a la bandeja de turnos por aprobar.
+  expect(await screen.findByText('No hay turnos para este filtro.')).toBeTruthy();
+  showAll();
+  expect(screen.getByRole('button', { name: 'Ver comprobante de Cliente Rechazada' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Aprobar turno/ })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ver comprobante de Cliente Aprobada' }));
+  const dialog = screen.getByRole('dialog', { name: 'Comprobante de Cliente Aprobada' });
+  expect(dialog).toHaveTextContent('Estado: Aceptado');
+  expect(await within(dialog).findByAltText('Comprobante de transferencia de Cliente Aprobada')).toBeTruthy();
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-approved');
+  const download = screen.getByRole('link', { name: 'Descargar comprobante' });
+  expect(download.getAttribute('href')).toBe('blob:comprobante-aprobado');
+  expect(download.getAttribute('download')).toBe('comprobante-proof-approved.png');
+});
+
+it('sin comprobantes no hay acción para ver el comprobante', async () => {
+  const withoutProof = { ...approvedTransfer, clientName: 'Cliente Sin Comprobante', proofs: [] };
+  getStaffBookings.mockResolvedValue([withoutProof]);
+  render(<StaffPendingBookings canReviewTransfers />);
+  await screen.findByText('No hay turnos para este filtro.');
+  showAll();
+  expect(screen.getByText(/Cliente Sin Comprobante/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Ver comprobante/ })).toBeNull();
+  expect(fetchTransferProof).not.toHaveBeenCalled();
+});
+
+it('el colaborador ve los comprobantes de sus turnos, pero no puede aprobarlos', async () => {
+  mockObjectUrls();
+  const awaitingReview = { ...approvedTransfer, status: 'PENDING_TRANSFER_VALIDATION', proofId: 'proof-pending',
+    proofs: [{ proofId: 'proof-pending', reviewStatus: 'PENDING', submittedAt: '2035-06-01T09:00:00' }] };
+  getStaffBookings.mockResolvedValue([awaitingReview]);
+  fetchTransferProof.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+  render(<StaffPendingBookings />);
+  await screen.findByText('No hay turnos para este filtro.');
+  showAll();
+  expect(screen.queryByRole('button', { name: /Aprobar turno/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver comprobante de Cliente Aprobada' }));
+  const dialog = screen.getByRole('dialog', { name: 'Comprobante de Cliente Aprobada' });
+  expect(dialog).toHaveTextContent('Estado: En revisión');
+  expect(await within(dialog).findByTitle('Comprobante de transferencia de Cliente Aprobada en PDF')).toBeTruthy();
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-pending');
+});
+
+it('si un turno tiene varios comprobantes los distingue por número y estado', async () => {
+  mockObjectUrls();
+  const several = { ...rejectedTransfer, status: 'PENDING_TRANSFER_VALIDATION', proofId: 'proof-new',
+    proofs: [rejectedProof, { proofId: 'proof-new', reviewStatus: 'PENDING', submittedAt: '2035-06-02T09:00:00' }] };
+  getStaffBookings.mockResolvedValue([several]);
+  fetchTransferProof.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  render(<StaffPendingBookings canReviewTransfers />);
+  expect(await screen.findByText(/Cliente Rechazada/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ver comprobante 1 de 2 de Cliente Rechazada, rechazado' }))
+    .toHaveTextContent('Comprobante 1 de 2 · Rechazado');
+  fireEvent.click(screen.getByRole('button', { name: 'Ver comprobante 2 de 2 de Cliente Rechazada, en revisión' }));
+  const dialog = screen.getByRole('dialog', { name: 'Comprobante 2 de 2 de Cliente Rechazada' });
+  expect(await within(dialog).findByAltText('Comprobante de transferencia de Cliente Rechazada')).toBeTruthy();
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-new');
+  // No hay acciones para cargar o reemplazar comprobantes.
+  expect(screen.queryByRole('button', { name: /Subir|Reemplazar|Eliminar/ })).toBeNull();
+});
+
+it('informa si falta el archivo del comprobante', async () => {
+  getStaffBookings.mockResolvedValue([approvedTransfer]);
+  fetchTransferProof.mockRejectedValue(Object.assign(
+    new Error('El archivo del comprobante no está disponible'), { status: 404, code: 'PROOF_FILE_MISSING' }));
+  render(<StaffPendingBookings canReviewTransfers />);
+  await screen.findByText('No hay turnos para este filtro.');
+  showAll();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver comprobante de Cliente Aprobada' }));
+  expect(await within(screen.getByRole('dialog')).findByRole('alert'))
+    .toHaveTextContent('El archivo del comprobante no está disponible');
+  expect(screen.queryByRole('link', { name: 'Descargar comprobante' })).toBeNull();
+});
+
+it('desde el detalle de la agenda semanal se ve el comprobante y se vuelve al turno', async () => {
+  mockObjectUrls();
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockResolvedValue([
+    { ...approvedTransfer, startsAt: thisWeek(10), endsAt: thisWeek(11) },
+    { ...first, bookingId: 'sin-comprobante', clientName: 'Cliente Efectivo', status: 'CONFIRMED',
+      startsAt: thisWeek(12), endsAt: thisWeek(13), proofs: [] },
+  ]);
+  fetchTransferProof.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+
+  fireEvent.click(await screen.findByRole('button', { name: /Cliente Efectivo/ }));
+  expect(within(screen.getByRole('dialog', { name: 'Cliente Efectivo' }))
+    .queryByRole('button', { name: /Ver comprobante/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+  fireEvent.click(screen.getByRole('button', { name: /Cliente Aprobada/ }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Cliente Aprobada' }))
+    .getByRole('button', { name: 'Ver comprobante de Cliente Aprobada' }));
+  const proofDialog = screen.getByRole('dialog', { name: 'Comprobante de Cliente Aprobada' });
+  expect(await within(proofDialog).findByAltText('Comprobante de transferencia de Cliente Aprobada')).toBeTruthy();
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-approved');
+  fireEvent.click(within(proofDialog).getByRole('button', { name: 'Cerrar' }));
+  expect(screen.getByRole('dialog', { name: 'Cliente Aprobada' })).toBeTruthy();
 });

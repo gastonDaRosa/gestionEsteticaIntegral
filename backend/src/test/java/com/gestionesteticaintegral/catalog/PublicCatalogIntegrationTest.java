@@ -42,6 +42,7 @@ class PublicCatalogIntegrationTest {
     @Autowired Clock agendaClock;
     @Autowired BookingRepository bookings;
     @Autowired BookingRequestService requests;
+    @Autowired com.gestionesteticaintegral.catalog.service.ServiceManagementService serviceManagement;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder decoder;
     TreatmentService treatment;
     ProfessionalService offering;
@@ -105,7 +106,9 @@ class PublicCatalogIntegrationTest {
         var times = catalog.availability(treatment.getId(), date).stream()
                 .map(PublicCatalogService.Slot::startsAt).toList();
         assertThat(times).doesNotContain(date.atTime(9, 0), date.atTime(10, 0), date.atTime(11, 0));
-        assertThat(times).contains(date.atTime(11, 15));
+        // Las clientas solo ven horas en punto: el próximo inicio libre tras 11:15 es 12:00.
+        assertThat(times).contains(date.atTime(12, 0)).doesNotContain(date.atTime(11, 15));
+        assertThat(times).allMatch(start -> start.getMinute() == 0);
         assertThat(agenda.isAvailable(offering.getId(), date.atTime(11, 0), date.atTime(12, 0))).isFalse();
     }
 
@@ -148,5 +151,61 @@ class PublicCatalogIntegrationTest {
                 .filter(slot -> slot.startsAt().equals(date.atTime(9, 0)))
                 .map(PublicCatalogService.Slot::professionalServiceId).toList();
         assertThat(atNine).containsExactly(otherOffering.getId());
+    }
+
+    /** Jornada Especial: bloques de la duración del servicio, día cerrado habilitado y servicios habituales cerrados. */
+    @Test void jornadaEspecialOffersDurationBlocksAndClosesRegularServicesThatDay() {
+        var special = new TreatmentService("Depilación jornada", 45, new BigDecimal("900"), BigDecimal.ZERO);
+        special.setSpecialDay(true);
+        special.publish();
+        entities.persist(special);
+        var specialOffering = new ProfessionalService(professional, special, AvailabilityMode.GENERAL);
+        entities.persist(specialOffering);
+        var closedDay = date.plusDays(1);
+        var weekly = agenda.get().definition().weeklySlots();
+        agenda.replace(agenda.get().version(), new AgendaDefinition(weekly, List.of(), 1, List.of(
+                new AgendaDefinition.SpecialDay(UUID.randomUUID(), closedDay, LocalTime.of(14, 0), LocalTime.of(16, 0)),
+                new AgendaDefinition.SpecialDay(UUID.randomUUID(), date, LocalTime.of(11, 0), LocalTime.of(12, 0)))));
+        entities.flush();
+
+        assertThat(catalog.availability(special.getId(), closedDay).stream().map(PublicCatalogService.Slot::startsAt))
+                .containsExactly(closedDay.atTime(14, 0), closedDay.atTime(14, 45));
+        assertThat(catalog.availability(special.getId(), date.plusDays(2))).isEmpty();
+        // El día con jornada no se reservan servicios habituales, ni siquiera fuera del horario de la jornada.
+        assertThat(catalog.availability(treatment.getId(), date)).isEmpty();
+
+        var user = User.registerCustomer(UUID.randomUUID() + "@example.test", null);
+        entities.persist(user);
+        var client = new Client(user, "Cliente", "Jornada", RegistrationSource.WEB);
+        entities.persist(client); entities.flush();
+        assertThatThrownBy(() -> requests.request(new BookingRequestCommand(client.getId(), specialOffering.getId(),
+                closedDay.atTime(14, 15), PaymentMethod.CASH, UUID.randomUUID())))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        requests.request(new BookingRequestCommand(client.getId(), specialOffering.getId(),
+                closedDay.atTime(14, 45), PaymentMethod.CASH, UUID.randomUUID()));
+        entities.flush();
+        assertThat(catalog.availability(special.getId(), closedDay).stream().map(PublicCatalogService.Slot::startsAt))
+                .containsExactly(closedDay.atTime(14, 0));
+
+        // Con reservas vigentes no se quita la jornada ni se cambia el tipo de servicio.
+        assertThatThrownBy(() -> agenda.replace(agenda.get().version(), new AgendaDefinition(weekly, List.of(), 1)))
+                .isInstanceOfSatisfying(com.gestionesteticaintegral.shared.exception.ConflictException.class,
+                        failure -> assertThat(failure.getCode()).isEqualTo("EXISTING_BOOKINGS"));
+        assertThatThrownBy(() -> serviceManagement.update(special.getId(), new com.gestionesteticaintegral.catalog.dto.ServiceRequest(
+                special.getName(), 45, new BigDecimal("900"), BigDecimal.ZERO, null, null, 0, false)))
+                .isInstanceOfSatisfying(com.gestionesteticaintegral.shared.exception.ConflictException.class,
+                        failure -> assertThat(failure.getCode()).isEqualTo("SERVICE_HAS_ACTIVE_BOOKINGS"));
+    }
+
+    @Test void customersCannotRequestAStartOffTheHour() {
+        var user = User.registerCustomer(UUID.randomUUID() + "@example.test", null);
+        entities.persist(user);
+        var client = new Client(user, "Cliente", "Hora", RegistrationSource.WEB);
+        entities.persist(client); entities.flush();
+        assertThatThrownBy(() -> requests.request(new BookingRequestCommand(client.getId(), offering.getId(),
+                date.atTime(9, 30), PaymentMethod.CASH, UUID.randomUUID())))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        assertThat(agenda.isAvailable(offering.getId(), date.atTime(9, 30), date.atTime(10, 30))).isFalse();
+        assertThat(agenda.isAvailable(offering.getId(), date.atTime(9, 0), date.atTime(10, 0))).isTrue();
     }
 }

@@ -75,6 +75,14 @@ public class TreatmentService {
     @Column(nullable = false)
     private int waitingMinutes;
 
+    /** Servicio de Jornada Especial: solo se reserva dentro de una jornada, en bloques de su duración. */
+    @ColumnDefault("false")
+    @Column(name = "special_day", nullable = false)
+    private boolean specialDay;
+
+    public boolean isSpecialDay() { return specialDay; }
+    public void setSpecialDay(boolean specialDay) { this.specialDay = specialDay; }
+
     public void updatePublicDetails(String description, String conditions, Integer waitingMinutes) {
         if ((description != null && description.length() > 4000)
                 || (conditions != null && conditions.length() > 4000)

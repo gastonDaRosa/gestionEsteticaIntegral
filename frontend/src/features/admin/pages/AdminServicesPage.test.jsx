@@ -69,7 +69,7 @@ it('muestra carga y listado vacío antes de crear un servicio', async () => {
   fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
   expect(await screen.findByText('Servicio creado correctamente.')).toBeTruthy();
   expect(createService).toHaveBeenCalledWith({
-    description: '', conditions: '', waitingMinutes: 0,
+    description: '', conditions: '', waitingMinutes: 0, specialDay: false,
     name: 'Facial',
     durationMinutes: 60,
     currentPrice: '1000',
@@ -214,4 +214,20 @@ it('filtra los servicios por estado', async () => {
   expect(screen.queryByRole('heading', { name: 'Facial' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
   expect(screen.getByRole('heading', { name: 'Facial' })).toBeTruthy();
+});
+
+it('marca un servicio nuevo como de Jornada Especial', async () => {
+  listServices.mockResolvedValue([]);
+  createService.mockResolvedValue({ ...service, specialDay: true });
+  renderPage();
+  await screen.findByText(/Todavía no hay servicios/);
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo servicio' }));
+  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Depilación' } });
+  fireEvent.change(screen.getByLabelText('Duración (minutos)'), { target: { value: '45' } });
+  fireEvent.change(screen.getByLabelText('Precio ($ UYU)'), { target: { value: '900' } });
+  fireEvent.change(screen.getByLabelText('Seña ($ UYU)'), { target: { value: '0' } });
+  fireEvent.click(screen.getByLabelText('Servicio de Jornada Especial'));
+  fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
+  await screen.findByText('Servicio creado correctamente.');
+  expect(createService).toHaveBeenCalledWith(expect.objectContaining({ name: 'Depilación', specialDay: true }));
 });

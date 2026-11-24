@@ -17,6 +17,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 - [Confirmación de pagos en línea (CU45, issue #23)](funcionalidades/cu45-confirmacion-pago-en-linea.md)
 
+- [Comprobantes de transferencia: consulta, historial y revisión tardía](funcionalidades/comprobantes-transferencia.md)
+
 - [Pago en línea para reservas (CU11, issue #22)](funcionalidades/cu11-pago-en-linea.md)
 
 - [Condiciones de pago de servicios (CU21, issue #17)](funcionalidades/cu21-condiciones-pago.md)
@@ -34,6 +36,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
 - [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)
+- [Comprobantes en Azure: persistencia y descarga (issue #24)](pruebas/issue-24-comprobantes-azure.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 
 ## Entregas históricas

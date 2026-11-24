@@ -175,3 +175,31 @@ it('changes the minimum advance with the stepper without going below one day', a
     definition: expect.objectContaining({ minimumAdvanceDays: 3 }),
   }));
 });
+it('adds a Jornada Especial and saves it with the agenda', async () => {
+  listServices.mockResolvedValue([{ id: 'laser', name: 'Depilación láser', status: 'PUBLISHED', specialDay: true }]);
+  saveAgenda.mockImplementation(async (value) => ({ ...value, version: 0 }));
+  page();
+  await screen.findByText('No hay jornadas especiales configuradas.');
+  expect(screen.getByText('Servicios de jornada: Depilación láser.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva jornada' }));
+  const form = screen.getByRole('form', { name: 'Configurar jornada especial' });
+  fireEvent.change(form.querySelector('input[type="date"]'), { target: { value: '2035-06-10' } });
+  const [start, end] = form.querySelectorAll('input[type="time"]');
+  fireEvent.change(start, { target: { value: '18:00' } });
+  fireEvent.change(end, { target: { value: '14:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar a los cambios' }));
+  expect(screen.getByRole('alert').textContent).toBe('La hora de inicio debe ser anterior a la de fin.');
+  fireEvent.change(start, { target: { value: '14:00' } });
+  fireEvent.change(end, { target: { value: '18:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar a los cambios' }));
+  expect(screen.getByText('2035-06-10 · 14:00 a 18:00')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+  await screen.findByText('Configuración guardada correctamente.');
+  expect(saveAgenda).toHaveBeenCalledWith({ version: -1, definition: { ...empty.definition,
+    specialDays: [expect.objectContaining({ date: '2035-06-10', startTime: '14:00', endTime: '18:00' })] } });
+});
+it('warns when no service is marked for Jornada Especial', async () => {
+  page();
+  expect(await screen.findByText('Ningún servicio está marcado como de Jornada Especial. Marcalo desde Servicios.')).toBeTruthy();
+});

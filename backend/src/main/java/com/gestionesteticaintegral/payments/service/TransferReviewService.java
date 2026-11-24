@@ -1,8 +1,5 @@
 package com.gestionesteticaintegral.payments.service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,16 +35,6 @@ public class TransferReviewService {
                 .stream().map(TransferReviewPending::from).toList();
     }
 
-    @Transactional(readOnly = true)
-    public byte[] content(UUID proofId) {
-        var proof = find(proofId);
-        try {
-            return Files.readAllBytes(Path.of(proof.getFileReference()));
-        } catch (IOException exception) {
-            throw new IllegalStateException("No se pudo leer el comprobante", exception);
-        }
-    }
-
     @Transactional
     public void approve(UUID userId, UUID proofId) {
         var proof = lock(proofId);
@@ -77,11 +64,6 @@ public class TransferReviewService {
         proof.getPayment().reject(reason);
         proof.reject(now);
         booking.cancelByBusiness(now, reason);
-    }
-
-    private PaymentProof find(UUID id) {
-        return proofs.findBookingProofById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Comprobante no encontrado"));
     }
 
     private PaymentProof lock(UUID id) {

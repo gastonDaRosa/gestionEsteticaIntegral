@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentRepository;
+import com.gestionesteticaintegral.repository.PaymentProofRepository;
+import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
 import com.gestionesteticaintegral.repository.OnlinePaymentContinuationRepository;
 import com.gestionesteticaintegral.domain.PaymentMethod;
@@ -30,6 +32,7 @@ public class BookingQueryService {
     private final PaymentRepository payments;
     private final MercadoPagoOrderRepository onlineOrders;
     private final OnlinePaymentContinuationRepository continuations;
+    private final PaymentProofRepository proofs;
 
     @Transactional(readOnly = true)
     public List<BookingQueryDetails> mine(UUID userId) {
@@ -61,7 +64,10 @@ public class BookingQueryService {
         if (booking.getPaymentMethod() == PaymentMethod.MERCADO_PAGO)
             payment = onlineOrders.findFirstByBookingIdOrderByAttemptNumberDesc(bookingId)
                     .map(order -> order.getPayment()).orElse(payment);
+        // Comprobantes en cualquier estado: la clienta los sigue viendo después de la revisión, sin poder cambiarlos.
+        var bookingProofs = proofs.findBookingProofsByBookingIds(List.of(bookingId)).stream()
+                .map(TransferProofSummary::from).toList();
         return BookingQueryDetails.from(booking, payment, continuations.findByOrderBookingId(bookingId)
-                .map(work -> work.getStatus()).orElse(null));
+                .map(work -> work.getStatus()).orElse(null), bookingProofs);
     }
 }

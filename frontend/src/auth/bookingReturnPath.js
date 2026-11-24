@@ -15,7 +15,7 @@ export function bookingReturnPath(search) {
 }
 
 const adminPaths = ['/admin', '/admin/pendientes', '/admin/turnos', '/admin/servicios', '/admin/profesionales',
-  '/admin/agenda', '/admin/pagos', '/admin/usuarios'];
+  '/admin/agenda', '/admin/pagos', '/admin/usuarios', '/admin/comprobantes'];
 export function adminReturnPath(search) {
   const target = new URLSearchParams(search).get('returnTo');
   return adminPaths.includes(target) ? target : '/admin';
@@ -23,12 +23,30 @@ export function adminReturnPath(search) {
 
 const STAFF_ROLES = ['ADMIN', 'COLLABORATOR'];
 
+export function isStaffRole(role) {
+  return STAFF_ROLES.includes(role);
+}
+
+/** Inicio de cada rol: el personal (ADMIN y COLLABORATOR) va al panel; las clientas, a "Mi cuenta". */
+export function homePathForRole(role) {
+  return isStaffRole(role) ? '/admin' : '/mi-cuenta';
+}
+
 /**
  * Destino después de ingresar desde el sitio público. Si venía de una reserva, vuelve a ella;
- * si no, el personal va al panel y las clientas a "Mi cuenta".
+ * si no, va al inicio de su rol.
  */
 export function postLoginPath(search, role) {
   const booking = bookingReturnPath(search);
   if (booking !== '/mi-cuenta') return booking;
-  return STAFF_ROLES.includes(role) ? '/admin' : '/mi-cuenta';
+  return homePathForRole(role);
+}
+
+/**
+ * Destino después de ingresar desde cualquier formulario. `staffReturnTo` (la sección del panel que
+ * se pidió desde /admin/ingresar) solo se respeta para el personal: una clienta nunca termina en /admin.
+ */
+export function loginDestination(search, role, staffReturnTo) {
+  if (staffReturnTo && isStaffRole(role)) return staffReturnTo;
+  return postLoginPath(search, role);
 }

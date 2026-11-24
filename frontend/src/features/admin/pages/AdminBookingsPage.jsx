@@ -45,11 +45,14 @@ function BookingDetail({ item, isAdmin, onClose, onReschedule, onViewProof }) {
     ? deadlineLabel(item.heldUntil) : null;
   return (
     <Dialog title={item.clientName} onClose={onClose}
-      footer={item.status === 'CONFIRMED'
-        ? <button className="button button--primary" type="button" onClick={onReschedule}>Reprogramar</button>
-        : needsAction(item, isAdmin)
-        ? <Link className="button button--primary" to="/admin/pendientes">Resolver en Pendientes</Link>
-        : null}>
+      footer={(item.proofs?.length > 0 || item.status === 'CONFIRMED' || needsAction(item, isAdmin)) && <>
+        {item.proofs?.length > 0 && <TransferProofButtons item={item} onView={onViewProof} />}
+        {item.status === 'CONFIRMED'
+          ? <button className="button button--primary" type="button" onClick={onReschedule}>Reprogramar</button>
+          : needsAction(item, isAdmin)
+          ? <Link className="button button--primary" to="/admin/pendientes">Resolver en Pendientes</Link>
+          : null}
+      </>}>
       <StatusBadge tone={statusTone(item)}>{statusLabel(item)}</StatusBadge>
       <dl className="admin-summary">
         <div><dt>Servicio</dt><dd>{item.serviceName}</dd></div>
@@ -60,9 +63,6 @@ function BookingDetail({ item, isAdmin, onClose, onReschedule, onViewProof }) {
         <div><dt>Reserva</dt><dd className="mono">{bookingReference(item.bookingId)}</dd></div>
         {deadline && <div><dt>Plazo</dt><dd>{deadline}</dd></div>}
       </dl>
-      {item.proofs?.length > 0 && <div className="admin-actions">
-        <TransferProofButtons item={item} onView={onViewProof} />
-      </div>}
     </Dialog>
   );
 }

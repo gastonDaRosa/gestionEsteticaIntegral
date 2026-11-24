@@ -31,6 +31,7 @@ const AdminPendingPage = lazy(() => import('./features/admin/pages/AdminPendingP
 const AdminPaymentsPage = lazy(() => import('./features/admin/pages/AdminPaymentsPage.jsx'));
 const AdminBookingsPage = lazy(() => import('./features/admin/pages/AdminBookingsPage.jsx'));
 const AdminUsersPage = lazy(() => import('./features/admin/pages/AdminUsersPage.jsx'));
+const AdminTransferProofsPage = lazy(() => import('./features/admin/pages/AdminTransferProofsPage.jsx'));
 const AdminLoginPage = lazy(() => import('./features/admin/pages/AdminLoginPage.jsx'));
 
 const panelLoading = <p className="container page-section" role="status">Cargando panel…</p>;
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="admin" element={<Suspense fallback={panelLoading}><AdminLayout /></Suspense>}>
         <Route index element={<AdminHomePage />} />
         <Route path="pendientes" element={<AdminPendingPage />} />
+        <Route path="comprobantes" element={<AdminTransferProofsPage />} />
         <Route path="pagos" element={<AdminPaymentsPage />} />
         <Route
           path="servicios"

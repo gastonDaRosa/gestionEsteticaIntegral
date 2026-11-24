@@ -11,11 +11,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.PaymentProofStatus;
+import com.gestionesteticaintegral.payments.dto.TransferProofPage;
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.payments.dto.TransferReviewRejection;
 import com.gestionesteticaintegral.payments.service.TransferProofAccessService;
+import com.gestionesteticaintegral.payments.service.TransferProofHistoryService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
 
 import lombok.RequiredArgsConstructor;
@@ -27,9 +32,19 @@ import lombok.RequiredArgsConstructor;
 public class TransferReviewController {
     private final TransferReviewService reviews;
     private final TransferProofAccessService access;
+    private final TransferProofHistoryService history;
 
     @GetMapping("/pending")
     public List<TransferReviewPending> pending() { return reviews.pending(); }
+
+    /** Historial de comprobantes paginado en el servidor, con filtros opcionales por estado de revisión y de reserva. */
+    @GetMapping
+    public TransferProofPage history(@RequestParam(required = false) PaymentProofStatus reviewStatus,
+            @RequestParam(required = false) BookingStatus bookingStatus,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "" + TransferProofHistoryService.DEFAULT_SIZE) int size) {
+        return history.list(reviewStatus, bookingStatus, page, size);
+    }
 
     @GetMapping("/{proofId}/file")
     public ResponseEntity<byte[]> file(@PathVariable UUID proofId) {

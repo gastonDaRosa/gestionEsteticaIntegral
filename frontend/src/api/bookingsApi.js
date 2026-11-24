@@ -139,6 +139,18 @@ export function getPendingTransfers() {
   return apiRequest('/admin/transfers/pending');
 }
 
+/**
+ * Historial de comprobantes (solo ADMIN), paginado en el servidor. page empieza en 0.
+ * @param {{ reviewStatus?: string, bookingStatus?: string, page?: number, size?: number }} filters
+ * @param {AbortSignal} [signal]
+ */
+export function getTransferProofHistory({ reviewStatus = '', bookingStatus = '', page = 0, size = 20 } = {}, signal) {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (reviewStatus) params.set('reviewStatus', reviewStatus);
+  if (bookingStatus) params.set('bookingStatus', bookingStatus);
+  return apiRequest('/admin/transfers?' + params.toString(), { signal });
+}
+
 /** @param {string} proofId */
 export function approveTransfer(proofId) {
   return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/approve', { method: 'POST' });

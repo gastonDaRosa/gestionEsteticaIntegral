@@ -1196,3 +1196,7 @@
   .admin-payments { max-width: 52rem; }
   .admin-payments__save { bottom: 1rem; }
 }
+.proof-states { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; }
+.proof-states div { display: flex; align-items: center; gap: 0.4rem; }
+.proof-states dt { font-size: 0.875rem; color: var(--color-muted); }
+.proof-states dd { margin: 0; }

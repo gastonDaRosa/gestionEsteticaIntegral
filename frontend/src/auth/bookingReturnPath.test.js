@@ -1,5 +1,22 @@
 import { expect, it } from 'vitest';
-import { bookingReturnPath, adminReturnPath, postLoginPath } from './bookingReturnPath.js';
+import {
+  bookingReturnPath, adminReturnPath, homePathForRole, loginDestination, postLoginPath,
+} from './bookingReturnPath.js';
+
+it('el inicio de cada rol: personal al panel, clientas a Mi cuenta', () => {
+  expect(homePathForRole('ADMIN')).toBe('/admin');
+  expect(homePathForRole('COLLABORATOR')).toBe('/admin');
+  expect(homePathForRole('CUSTOMER')).toBe('/mi-cuenta');
+  expect(homePathForRole(null)).toBe('/mi-cuenta');
+});
+
+it('el destino del panel pedido al ingresar solo se respeta para el personal', () => {
+  expect(loginDestination('', 'ADMIN', '/admin/agenda')).toBe('/admin/agenda');
+  expect(loginDestination('', 'COLLABORATOR', '/admin/agenda')).toBe('/admin/agenda');
+  expect(loginDestination('', 'CUSTOMER', '/admin/agenda')).toBe('/mi-cuenta');
+  expect(loginDestination('', null, '/admin')).toBe('/mi-cuenta');
+  expect(loginDestination('', 'ADMIN', undefined)).toBe('/admin');
+});
 
 it('recupera únicamente la ruta interna de la reserva', () => {
   const selection = '/reservar?professionalServiceId=123&startsAt=2035-06-08T10%3A00';
@@ -41,7 +58,8 @@ it('después de ingresar, el personal va al panel salvo que venga de una reserva
 });
 
 it('acepta las pantallas nuevas del panel como destino del ingreso del personal', () => {
-  for (const target of ['/admin/pendientes', '/admin/turnos', '/admin/pagos', '/admin/profesionales']) {
+  for (const target of ['/admin/pendientes', '/admin/turnos', '/admin/pagos', '/admin/profesionales',
+    '/admin/comprobantes']) {
     expect(adminReturnPath('?returnTo=' + encodeURIComponent(target))).toBe(target);
   }
 });

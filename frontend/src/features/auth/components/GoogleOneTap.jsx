@@ -2,6 +2,8 @@ import { useGoogleOneTapLogin } from '@react-oauth/google';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../../api/authApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { homePathForRole } from '../../../auth/bookingReturnPath.js';
+import { roleFromToken } from '../../../auth/tokenRole.js';
 
 // Páginas que ya muestran el botón de Google. Google admite una sola configuración activa por
 // página: si el aviso y el botón conviven, el último en inicializarse se queda con el ingreso.
@@ -23,7 +25,8 @@ export default function GoogleOneTap() {
       try {
         const authResponse = await authenticateWithGoogle(credential, false);
         startSession(authResponse, credential);
-        navigate(location.pathname === '/reservar' ? location.pathname + location.search : '/mi-cuenta', { replace: true });
+        navigate(location.pathname === '/reservar' ? location.pathname + location.search
+          : homePathForRole(roleFromToken(authResponse.accessToken)), { replace: true });
       } catch (requestError) {
         if (requestError.code === 'CONSENT_REQUIRED') {
           navigate(location.pathname === '/reservar'

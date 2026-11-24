@@ -168,12 +168,54 @@ Datos y accesos:
   colaborador de otro profesional.
 - Servicio con transferencia habilitada e importe anticipado positivo, y un
   horario de prueba que no afecte a clientes reales.
-- Comprobante sintético en PNG o PDF de menos de 10 MB, sin datos bancarios reales.
+- Comprobante sintético en PNG o PDF de menos de 10 MB, sin datos bancarios reales
+  (ver 7.1).
 - Persona con Azure CLI y permiso de lectura para registrar revisión y montaje,
   y con permiso para el reinicio o despliegue si se autoriza.
 
 [I] Crear la reserva puede generar notificaciones al correo del cliente de
 prueba; por eso debe ser un correo controlado por el equipo o no entregable.
+
+### 7.1 Datos sintéticos versionados
+
+Los archivos están en [`datos/`](datos/). Dicen "COMPROBANTE SINTETICO DE
+PRUEBA … SIN VALOR", con monto 0,00 y sin cuenta, nombre ni banco reales. Se
+generaron con Pillow el 24/11/2026; los hashes de abajo son los de los archivos
+versionados y sirven como SHA-256 del original (paso 2).
+
+| Archivo | Tamaño | SHA-256 |
+| --- | --- | --- |
+| `comprobante-sintetico-issue-24.png` | 24 396 bytes | `2C28588E3A81A4E14FFE68DF220D758E71788C6D3763ADFE27C329025DCE2990` |
+| `comprobante-sintetico-issue-24.pdf` | 38 469 bytes | `76DA05D0DFF90799B90550FDD799E317651428141DE035A5956B7D55F4AFA2E4` |
+
+Usar uno solo (preferentemente el PNG) y confirmar el hash antes de subirlo; si
+no coincide, el archivo cambió y debe registrarse el hash nuevo:
+
+```powershell
+Get-FileHash .\docs\pruebas\datos\comprobante-sintetico-issue-24.png -Algorithm SHA256
+```
+
+### 7.2 Guion de ejecución
+
+Pensado para una sesión de unos 30 minutos más la ventana de reinicio. Cada
+paso remite a la sección 8 y se registra en la sección 9.
+
+| # | Quién | Acción | Escribe en dev | Si falla |
+| --- | --- | --- | --- | --- |
+| 1 | Persona con Azure CLI | Paso 1: revisión, salud, tráfico, imagen y montaje | No | Detener si hay más de una revisión con tráfico |
+| 2 | Quien ejecuta | Paso 2: hash del archivo de 7.1 | No | Registrar el hash nuevo |
+| 3 | CUSTOMER de prueba | Paso 3: reserva por transferencia y subida | **Sí (autorización 1)** | Registrar la respuesta; no reintentar con otra reserva sin avisar |
+| 4 | ADMIN | Pasos 4–5: descarga y hash | No | Ver sección 5 |
+| 5 | Sin sesión y usuario sin permiso | Paso 6: rechazos | No | Si se obtiene el archivo, detener y reportar como fallo de autorización |
+| 6 | Responsable acordado | Paso 7: reinicio o despliegue | **Sí (autorización 2)** | No repetir sin acordarlo |
+| 7 | Persona con Azure CLI | Paso 8: estado posterior | No | Detener si cambió el montaje |
+| 8 | ADMIN | Paso 9: segunda descarga y hash | No | Ver sección 5; no cerrar la issue |
+| 9 | Quien ejecuta | Paso 10: texto de evidencia | No | — |
+
+La subida del paso 3 y el reinicio o despliegue del paso 7 son las únicas
+escrituras. Sin las autorizaciones 1 y 2 registradas no se ejecutan, y ningún
+resultado de pruebas locales (Testcontainers) sustituye este guion: esas pruebas
+no usan Azure Files.
 
 ## 8. Procedimiento pendiente
 
@@ -212,8 +254,15 @@ del paso 5 con el `proofId` registrado.
    por transferencia y subir el archivo desde `/mis-turnos/<bookingId>`. Registrar
    el `bookingId` de la URL y el estado "Transferencia en revisión".
 4. **Descarga ADMIN.** En `/admin/pendientes`, usar "Ver comprobante" y luego
-   "Descargar comprobante". El nombre del archivo trae el `proofId`. Calcular su
-   SHA-256 y comprobar que coincide con el original y que se abre correctamente.
+   "Descargar comprobante". Si la versión desplegada incluye el menú
+   Comprobantes (`/admin/comprobantes`), también sirve desde ahí, aunque la
+   reserva ya no esté pendiente. Con la imagen `8b96455` el nombre del archivo es
+   `comprobante-<proofId>.<ext>`, que trae el `proofId`. Calcular su SHA-256 y
+   comprobar que coincide con el original y que se abre correctamente:
+
+   ```powershell
+   Get-FileHash "$env:USERPROFILE\Downloads\comprobante-<proofId>.png" -Algorithm SHA256
+   ```
 5. **Descarga ADMIN por API (alternativa).** Sirve aunque la reserva ya no figure
    en Pendientes (por ejemplo, si venció o ya se revisó). En la consola del
    navegador, con sesión ADMIN en el frontend, reemplazar `<API>` por la URL base

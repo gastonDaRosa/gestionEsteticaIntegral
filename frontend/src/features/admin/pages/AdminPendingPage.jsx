@@ -6,6 +6,7 @@ import {
   approveWithoutUpfrontBooking,
   approveTransfer,
   getStaffBookings,
+  rejectCashBooking,
   rejectTransfer,
 } from '../../../api/bookingsApi.js';
 import {
@@ -45,6 +46,7 @@ const firstName = (name) => name.split(' ')[0];
 const when = (item) => `${item.serviceName} · ${formatLongDate(item.startsAt)} · ${formatTime(item.startsAt)}`;
 
 function RejectDialog({ item, busy, error, onConfirm, onClose }) {
+  const transfer = isTransfer(item);
   const [reason, setReason] = useState(REJECT_REASONS[0]);
   const [detail, setDetail] = useState('');
   const [validation, setValidation] = useState('');
@@ -53,6 +55,10 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   function submit(event) {
     event.preventDefault();
     const text = detail.trim();
+    if (!transfer) {
+      onConfirm(text);
+      return;
+    }
     if (isOther && !text) {
       setValidation('Escribí el motivo del rechazo.');
       return;
@@ -63,8 +69,8 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   return (
     <Dialog title={`Rechazar el turno de ${item.clientName}`} onClose={onClose} busy={busy} mobileClose={false}
       dirty={detail.trim() !== ''} description={when(item)}>
-      <form className="admin-dialog__body" onSubmit={submit} aria-label="Rechazar comprobante">
-        <fieldset className="choice-chips">
+      <form className="admin-dialog__body" onSubmit={submit} aria-label={transfer ? "Rechazar comprobante" : "Rechazar solicitud en efectivo"}>
+        {transfer && <fieldset className="choice-chips">
           <legend>Motivo</legend>
           {REJECT_REASONS.map((option) => (
             <label key={option} className="choice-chip">
@@ -73,17 +79,17 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
               {option}
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         <label className="admin-field">
-          {isOther ? 'Motivo del rechazo' : <>Mensaje para {firstName(item.clientName)} <small>Opcional</small></>}
-          <textarea rows={2} maxLength={400} value={detail}
-            placeholder={isOther ? '' : 'Podés volver a reservar cuando tengas el comprobante.'}
+          {!transfer ? <>Motivo del rechazo <small>Opcional</small></> : isOther ? 'Motivo del rechazo' : <>Mensaje para {firstName(item.clientName)} <small>Opcional</small></>}
+          <textarea rows={2} maxLength={transfer ? 400 : 500} value={detail}
+            placeholder={transfer && !isOther ? 'Podés volver a reservar cuando tengas el comprobante.' : ''}
             aria-invalid={Boolean(validation)} aria-describedby={validation ? 'reject-error' : undefined}
             onChange={(event) => { setDetail(event.target.value); setValidation(''); }} />
         </label>
         {validation && <p id="reject-error" role="alert" className="admin-alert">{validation}</p>}
         <p className="admin-warning">
-          El turno se cancela y el horario queda libre. <strong>No se puede deshacer.</strong>
+          {transfer ? 'El turno se cancela' : 'La solicitud queda rechazada'} y el horario queda libre. <strong>No se puede deshacer.</strong>
         </p>
         {error && <p role="alert" className="admin-alert">{error}</p>}
         <div className="admin-dialog__footer admin-dialog__footer--split">
@@ -143,6 +149,10 @@ export default function AdminPendingPage() {
       refreshPending?.();
     } catch (cause) {
       setActionError(cause.message || 'No pudimos completar la operación.');
+      if (cause.status === 409 || cause.code === 'BOOKING_HOLD_EXPIRED') {
+        await load();
+        refreshPending?.();
+      }
     } finally {
       setBusy(false);
     }
@@ -195,13 +205,17 @@ export default function AdminPendingPage() {
                     {isAdmin && `Con ${item.professionalName} · `}Reserva <span className="mono">{bookingReference(item.bookingId)}</span>
                   </span>
                 </p>
+                {item.cashHistory && <p className="admin-muted">
+                  Reservas anteriores: {item.cashHistory.previousBookings} · Inasistencias: {item.cashHistory.noShows}
+                </p>}
                 <div className="admin-actions admin-actions--fill">
                   {isTransfer(item) && <>
                     <Button variant="secondary" onClick={() => open('proof', item)}
                       aria-label={`Ver comprobante de ${item.clientName}`}>Ver comprobante</Button>
-                    <Button variant="secondary" onClick={() => open('reject', item)}
-                      aria-label={`Rechazar turno de ${item.clientName}`}>Rechazar</Button>
                   </>}
+                  {(isTransfer(item) || item.status === 'PENDING_CASH_APPROVAL') &&
+                    <Button variant="secondary" onClick={() => open('reject', item)}
+                      aria-label={`Rechazar turno de ${item.clientName}`}>Rechazar</Button>}
                   <Button onClick={() => open('approve', item)}
                     aria-label={`Aprobar turno de ${item.clientName}`}>Aprobar</Button>
                 </div>
@@ -220,8 +234,10 @@ export default function AdminPendingPage() {
       {dialog?.type === 'reject' && <RejectDialog item={dialog.item} busy={busy} error={actionError}
         onClose={() => setDialog(null)}
         onConfirm={(reason) => resolve(
-          () => rejectTransfer(dialog.item.proofId, reason),
-          'Comprobante rechazado. El turno se canceló y el horario quedó libre.',
+          () => isTransfer(dialog.item) ? rejectTransfer(dialog.item.proofId, reason)
+            : rejectCashBooking(dialog.item.bookingId, reason),
+          isTransfer(dialog.item) ? 'Comprobante rechazado. El turno se canceló y el horario quedó libre.'
+            : 'Solicitud rechazada. El horario quedó libre.',
         )} />}
       <Toast message={notice} onDismiss={() => setNotice('')} />
       {dialog?.type === 'proof' && <TransferProofDialog item={dialog.item} onClose={() => setDialog(null)} />}

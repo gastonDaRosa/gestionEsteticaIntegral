@@ -79,7 +79,8 @@ el temporizador; las pruebas invocan los mismos procesadores de la cola persiste
 | POST | `/api/v1/admin/mercado-pago/continuations/{id}/retry` | Reintenta una continuación PENDING sin consultar al proveedor ni generar otro cobro. |
 
 Las rutas administrativas exigen ADMIN. La configuración de pagos incorpora el
-seguimiento de continuaciones y discrepancias. Los clientes consultan únicamente
+seguimiento de turnos pendientes de confirmación o coordinación. Los registros de
+verificación se conservan para diagnóstico mediante la API administrativa. Los clientes consultan únicamente
 sus reservas; el DTO agrega paymentContinuationStatus sin exponer la evidencia interna.
 
 El webhook devuelve 200 para resultados aplicados o duplicados, 401 para una firma

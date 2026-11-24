@@ -6,7 +6,7 @@
 
 /**
  * @typedef {'PENDING_ADMIN_APPROVAL' | 'PENDING_PAYMENT' | 'PENDING_TRANSFER_VALIDATION'
- *   | 'PENDING_CASH_APPROVAL' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED_BY_CLIENT' | 'CANCELLED_BY_BUSINESS'
+ *   | 'PENDING_CASH_APPROVAL' | 'CASH_REJECTED' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED_BY_CLIENT' | 'CANCELLED_BY_BUSINESS'
  *   | 'PENDING_ATTENDANCE_CONFIRMATION' | 'ATTENDED' | 'NO_SHOW'} BookingStatus
  * @typedef {'NO_UPFRONT' | 'BANK_TRANSFER' | 'CASH' | 'MERCADO_PAGO'} PaymentMethod
  * @typedef {'DEPOSIT' | 'FULL'} PaymentChoice
@@ -152,6 +152,7 @@
  * @property {PaymentMethod} paymentMethod
  * @property {string | null} proofId
  * @property {number | null} requestedPaymentAmount
+ * @property {{previousBookings: number, noShows: number} | null} [cashHistory]
  */
 
 /**

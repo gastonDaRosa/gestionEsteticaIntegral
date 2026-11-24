@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,6 +47,20 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("select b from Booking b join fetch b.client join fetch b.professionalService ps "
             + "join fetch ps.professional join fetch ps.treatmentService order by b.startsAt desc")
     List<Booking> findAllHistory();
+
+    interface ClientHistoryCount {
+        UUID getClientId();
+        BookingStatus getStatus();
+        long getTotal();
+    }
+
+    @Query("select b.client.id as clientId, b.status as status, count(b) as total from Booking b "
+            + "where b.client.id in :clientIds and b.startsAt < :now "
+            + "and b.status not in :pendingStatuses "
+            + "and (:professionalId is null or b.professionalService.professional.id = :professionalId) "
+            + "group by b.client.id, b.status")
+    List<ClientHistoryCount> countClientHistory(Collection<UUID> clientIds, LocalDateTime now,
+            Collection<BookingStatus> pendingStatuses, UUID professionalId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :bookingId")

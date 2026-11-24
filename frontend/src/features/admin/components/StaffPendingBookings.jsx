@@ -23,6 +23,7 @@ const FILTERS = [
   ['PENDING_ADMIN_APPROVAL', 'Sin anticipo pendiente de aprobación'],
   ['PENDING_CASH_APPROVAL', 'Efectivo pendiente de aprobación'],
   ['CONFIRMED', 'Confirmados'], ['EXPIRED', 'Vencidos'],
+  ['CASH_REJECTED', 'Solicitudes de efectivo rechazadas'],
   ['PAYMENT_REJECTED', 'Pago rechazado'],
   ['CANCELLED_BY_CLIENT', 'Cancelados por el cliente'],
   ['CANCELLED_BY_BUSINESS', 'Cancelados por la estética'],
@@ -36,7 +37,7 @@ function matchesFilter(item, filter, canReviewTransfers) {
     || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
   if (filter === 'PAST') return new Date(item.endsAt || item.startsAt).getTime() < Date.now();
   if (filter === 'UPCOMING') return new Date(item.startsAt).getTime() >= Date.now()
-    && !['EXPIRED', 'PAYMENT_REJECTED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
+    && !['EXPIRED', 'PAYMENT_REJECTED', 'CASH_REJECTED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
   return item.status === filter;
 }
 

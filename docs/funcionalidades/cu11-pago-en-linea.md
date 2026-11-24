@@ -74,7 +74,8 @@ de reservas permanecen en `bookings/service/BookingConfirmationService`.
 La interfaz está en `features/booking/components/OnlinePaymentPanel.jsx`, siguiendo
 la organización por funcionalidades ya integrada en dev; consume el cliente de
 `api/bookingsApi.js`. Consulta el estado cada cinco segundos mientras haya un
-intento activo y permite actualizarlo manualmente. El servidor siempre revalida
+intento activo y permite actualizarlo manualmente. La vista muestra el estado del
+pago y las acciones disponibles. El servidor siempre revalida
 los permisos y el plazo al recibir el POST.
 
 ## Verificación
@@ -83,7 +84,7 @@ Las pruebas de integración usan PostgreSQL 16 de Testcontainers y el proveedor
 simulado. Cubren reintento después de rechazo, conservación del plazo, historial,
 solicitud idempotente inmutable, dos inicios concurrentes, permisos, procesamiento,
 importe acordado, webhook duplicado y pago tardío. Las pruebas del panel cubren
-recuperación, errores de consulta, historial, bloqueo por procesamiento y vencimiento.
+recuperación, errores de consulta, reintento sin mostrar el historial, bloqueo por procesamiento y vencimiento.
 
 Para aceptación con el proveedor real en modo prueba, seguir la
 [guía del equipo](../integracion%20mercado%20pago/guia-pruebas-equipo.md): iniciar

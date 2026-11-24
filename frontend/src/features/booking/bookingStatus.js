@@ -37,6 +37,8 @@ const STATUSES = {
   CONFIRMED: ['Turno confirmado', 'Tu reserva está confirmada.', OK, SUCCESS],
   EXPIRED: ['Solicitud vencida',
     'El plazo de retención terminó y el horario ya no está reservado.', CLOSED, NEUTRAL],
+  CASH_REJECTED: ['Solicitud rechazada',
+    'El horario quedó libre. Podés volver a reservar con otro medio de pago.', CLOSED, DANGER],
   CANCELLED_BY_CLIENT: ['Reserva cancelada', 'Cancelaste esta reserva.', CLOSED, NEUTRAL],
   CANCELLED_BY_BUSINESS: ['Reserva cancelada por la estética', 'La estética canceló esta reserva.', CLOSED, DANGER],
   PENDING_ATTENDANCE_CONFIRMATION: ['Atención por confirmar',

@@ -1345,6 +1345,83 @@ class BookingRequestServiceIntegrationTest {
     }
 
     @Test
+    void cashRejectionReleasesSlotAndPreventsAnotherDecision() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 28, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var booking = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        assertThatThrownBy(() -> staffBookings.rejectCash(UUID.randomUUID(), Role.COLLABORATOR,
+                booking.bookingId(), null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1)))
+                .isFalse();
+
+        var token = transactions.execute(status -> {
+            var clientUser = entities.find(Client.class, fixture.clientId()).getUser();
+            clientUser.updateContact(clientUser.getEmailAccess(), "59890000036");
+            return jwt.generateToken(entities.find(User.class, actor));
+        });
+        mvc.perform(post("/api/v1/staff/bookings/{id}/reject-cash", booking.bookingId())
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"  Solicitud rechazada  \"}"))
+                .andExpect(status().isNoContent());
+        assertThat(notifications.findAll().stream()
+                .filter(notice -> "CASH_BOOKING_REJECTED".equals(notice.getEventType())
+                        && notice.getBooking().getId().equals(booking.bookingId())))
+                .hasSize(1);
+        var rejected = bookings.findById(booking.bookingId()).orElseThrow();
+        assertThat(rejected.getStatus()).isEqualTo(BookingStatus.CASH_REJECTED);
+        assertThat(rejected.getHeldUntil()).isNull();
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1)))
+                .isTrue();
+        assertThat(auditLogs.findByEntityId(booking.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:REJECT_CASH");
+            assertThat(log.getNewState()).isEqualTo("CASH_REJECTED: Solicitud rechazada");
+            assertThat(log.getActorUser().getId()).isEqualTo(actor);
+        });
+        assertThatThrownBy(() -> staffBookings.approveCash(actor, Role.COLLABORATOR, booking.bookingId()))
+                .isInstanceOfSatisfying(ConflictException.class, error ->
+                        assertThat(error.getCode()).isEqualTo("CASH_ALREADY_REJECTED"));
+    }
+
+    @Test
+    void simultaneousCashApprovalAndRejectionRegisterOneDecision() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 29, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var bookingId = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID())).bookingId();
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        var actions = List.<Runnable>of(
+                () -> staffBookings.approveCash(actor, Role.COLLABORATOR, bookingId),
+                () -> staffBookings.rejectCash(actor, Role.COLLABORATOR, bookingId, null));
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var outcomes = new ArrayList<Future<Boolean>>();
+            for (var action : actions) {
+                outcomes.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        action.run();
+                        return true;
+                    } catch (ConflictException alreadyDecided) {
+                        return false;
+                    }
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(outcomes.get(0).get(15, TimeUnit.SECONDS))
+                    .isNotEqualTo(outcomes.get(1).get(15, TimeUnit.SECONDS));
+        }
+        assertThat(auditLogs.findByEntityId(bookingId)).hasSize(1);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(bookingId)).isEmpty();
+    }
+
+    @Test
     void expiredCashHoldCannotBeApproved() {
         var fixture = fixture(LocalDateTime.of(2035, 7, 21, 10, 0));
         allowCashWithoutDeposit(fixture);

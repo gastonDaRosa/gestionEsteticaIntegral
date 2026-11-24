@@ -102,6 +102,16 @@ export function getStaffBookings(professionalId, signal) {
   return apiRequest('/staff/bookings' + query, { signal });
 }
 
+/**
+ * @param {string} bookingId
+ * @param {string} reason
+ */
+export function rejectCashBooking(bookingId, reason) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reject-cash', {
+    method: 'POST', body: JSON.stringify({ reason }),
+  });
+}
+
 /** @param {string} bookingId */
 export function approveCashBooking(bookingId) {
   return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-cash', {

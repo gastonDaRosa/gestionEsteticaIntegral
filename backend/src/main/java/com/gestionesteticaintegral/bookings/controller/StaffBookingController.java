@@ -17,12 +17,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
+import com.gestionesteticaintegral.bookings.dto.CashBookingRejection;
 import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.bookings.service.BookingRescheduleService;
-import jakarta.validation.Valid;
 import com.gestionesteticaintegral.bookings.service.StaffBookingService;
 import com.gestionesteticaintegral.domain.Role;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -62,6 +63,14 @@ public class StaffBookingController {
     public ResponseEntity<Void> approveCash(@AuthenticationPrincipal UUID userId,
             Authentication authentication, @PathVariable UUID bookingId) {
         bookings.approveCash(userId, role(authentication), bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{bookingId}/reject-cash")
+    public ResponseEntity<Void> rejectCash(@AuthenticationPrincipal UUID userId,
+            Authentication authentication, @PathVariable UUID bookingId,
+            @Valid @RequestBody CashBookingRejection request) {
+        bookings.rejectCash(userId, role(authentication), bookingId, request.reason());
         return ResponseEntity.noContent().build();
     }
 

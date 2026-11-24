@@ -16,7 +16,7 @@ export const PAYMENT_METHODS = Object.freeze({
 
 export const PAYMENT_CHOICES = Object.freeze({ DEPOSIT: 'DEPOSIT', FULL: 'FULL' });
 
-const { MERCADO_PAGO, BANK_TRANSFER, NO_UPFRONT } = PAYMENT_METHODS;
+const { MERCADO_PAGO, BANK_TRANSFER, CASH, NO_UPFRONT } = PAYMENT_METHODS;
 const { DEPOSIT, FULL } = PAYMENT_CHOICES;
 
 function describe(method, choice, price) {
@@ -44,7 +44,7 @@ function describe(method, choice, price) {
 }
 
 function option(method, choice, amount, price) {
-  const dueNow = method === NO_UPFRONT ? 0 : amount;
+  const dueNow = amount;
   return {
     id: `${method}:${choice}`,
     method,
@@ -61,9 +61,8 @@ function option(method, choice, amount, price) {
  * Son las mismas reglas que valida el backend al crear la reserva (BookingRequestService):
  * - Transferencia y Mercado Pago, con la seña o con el total, si el importe es mayor a cero y el
  *   medio está habilitado en la configuración global de pagos.
- * - Sin anticipo cuando el importe es cero: si el servicio es gratis, o si la estética acepta
- *   el pago al asistir (cashEnabled, que el backend ya combina con «seña $0»).
- * El medio CASH sigue existiendo en el backend, pero la clienta lo ve como «Pagar al asistir» (NO_UPFRONT).
+ * - Si el importe es cero, se ofrece sin anticipo para servicios gratuitos o efectivo
+ *   al asistir para servicios con precio cuando esa opción está habilitada.
  * @param {import('../../api/types.js').BookingPreview | null} preview
  */
 export function buildPaymentOptions(preview) {
@@ -80,7 +79,8 @@ export function buildPaymentOptions(preview) {
     if (choice === DEPOSIT && choices.includes(FULL) && price > 0 && deposit >= price) return;
     const amount = choice === FULL ? price : deposit;
     if (amount === 0) {
-      if (price === 0 || terms?.cashEnabled === true) options.push(option(NO_UPFRONT, choice, 0, price));
+      if (price === 0) options.push(option(NO_UPFRONT, choice, 0, price));
+      else if (terms?.cashEnabled === true) options.push(option(CASH, choice, 0, price));
       return;
     }
     if (transfer) options.push(option(BANK_TRANSFER, choice, amount, price));

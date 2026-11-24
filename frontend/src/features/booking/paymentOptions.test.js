@@ -30,7 +30,7 @@ describe('buildPaymentOptions', () => {
 
   it('con seña cero y pago al asistir habilitado ofrece no pagar nada ahora', () => {
     const preview = { price: 1000, deposit: 0, paymentConditions: { ...allMethods, cashEnabled: true } };
-    expect(ids(preview)).toEqual(['NO_UPFRONT:DEPOSIT', 'BANK_TRANSFER:FULL', 'MERCADO_PAGO:FULL']);
+    expect(ids(preview)).toEqual(['CASH:DEPOSIT', 'BANK_TRANSFER:FULL', 'MERCADO_PAGO:FULL']);
     expect(buildPaymentOptions(preview)[0]).toMatchObject({ title: 'Pagar al asistir', dueNow: 0, dueLater: 1000 });
   });
 

@@ -28,6 +28,10 @@ public interface AgendaBookingRepository extends JpaRepository<Booking, UUID> {
     boolean hasActiveFutureForOffering(UUID offeringId, LocalDateTime now,
             List<BookingStatus> statuses);
 
+    @Query("select count(b) > 0 from Booking b where b.professionalService.treatmentService.id = :serviceId "
+            + "and b.startsAt >= :now and b.status in :statuses")
+    boolean hasActiveFutureForService(UUID serviceId, LocalDateTime now, List<BookingStatus> statuses);
+
     @Query("select count(b) > 0 from Booking b where b.professionalService.professional.id = :professionalId "
             + "and b.professionalService.availabilityMode = :mode "
             + "and b.startsAt >= :now and b.status in :statuses")

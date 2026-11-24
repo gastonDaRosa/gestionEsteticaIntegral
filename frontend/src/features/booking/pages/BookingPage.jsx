@@ -149,7 +149,7 @@ export default function BookingPage() {
       if (error.status === 401) endSession();
       // La reserva ya existe: el detalle permite reintentar el pago sin duplicarla.
       navigate(detail, { replace: true, state: { justBooked: true,
-        checkoutError: error.message || 'No pudimos abrir Mercado Pago. Probá de nuevo desde acá.' } });
+        checkoutError: 'No pudimos abrir Mercado Pago. Probá de nuevo desde acá.' } });
     }
   }
 

@@ -27,11 +27,36 @@ function renderForm(initialPath = '/ingresar', returnTo) {
   );
 }
 
+function tokenWithRole(role) {
+  return `header.${btoa(JSON.stringify({ role }))}.signature`;
+}
+
 it('el ingreso del personal vuelve al destino administrativo indicado', async () => {
-  loginWithPassword.mockResolvedValue(authResponse({ accessToken: 'staff-session' }));
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: tokenWithRole('ADMIN') }));
   renderForm('/ingresar', '/admin/agenda');
   fill(); submit();
   expect(await screen.findByRole('heading', { name: 'Disponibilidad administrativa' })).toBeTruthy();
+});
+
+it('un colaborador que ingresa desde el panel vuelve al destino administrativo', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: tokenWithRole('COLLABORATOR') }));
+  renderForm('/ingresar', '/admin/agenda');
+  fill(); submit();
+  expect(await screen.findByRole('heading', { name: 'Disponibilidad administrativa' })).toBeTruthy();
+});
+
+it('una clienta que ingresa desde el login del personal va a Mi cuenta, no al panel', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: tokenWithRole('CUSTOMER') }));
+  renderForm('/ingresar', '/admin/agenda');
+  fill(); submit();
+  expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeTruthy();
+});
+
+it('lleva al colaborador al panel cuando ingresa desde el login público', async () => {
+  loginWithPassword.mockResolvedValue(authResponse({ accessToken: tokenWithRole('COLLABORATOR') }));
+  renderForm();
+  fill(); submit();
+  expect(await screen.findByRole('heading', { name: 'Panel' })).toBeTruthy();
 });
 
 function fill({ email = 'ana.perez@example.com', password = 'tulipan-rojo-2026' } = {}) {

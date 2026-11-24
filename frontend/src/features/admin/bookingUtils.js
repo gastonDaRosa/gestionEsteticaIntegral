@@ -5,7 +5,7 @@ import { formatTime } from '../../utils/dates.js';
 // Utilidades compartidas por Hoy, Pendientes y Agenda. Las fechas llegan como
 // LocalDateTime sin zona ("2035-06-08T10:00:00") y se interpretan en hora local.
 
-const CLOSED = ['EXPIRED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'];
+const CLOSED = ['EXPIRED', 'CASH_REJECTED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'];
 
 export const PAYMENT_LABELS = {
   CASH: 'Efectivo en el local',

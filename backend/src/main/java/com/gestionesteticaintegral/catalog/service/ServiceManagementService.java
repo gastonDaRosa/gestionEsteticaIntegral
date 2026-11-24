@@ -20,6 +20,8 @@ import lombok.RequiredArgsConstructor;
 public class ServiceManagementService {
     private final TreatmentServiceRepository repository;
     private final com.gestionesteticaintegral.payments.service.PaymentConditionsAuditService paymentAudit;
+    private final com.gestionesteticaintegral.repository.AgendaBookingRepository agendaBookings;
+    private final java.time.Clock agendaClock;
 
     public List<ServiceResponse> list() {
         return repository.findAll(Sort.by("name").ascending().and(Sort.by("id")))
@@ -35,6 +37,7 @@ public class ServiceManagementService {
         var service = new TreatmentService(request.name(), request.durationMinutes(),
                 request.currentPrice(), request.currentDeposit());
         service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
+        service.setSpecialDay(Boolean.TRUE.equals(request.specialDay()));
         repository.saveAndFlush(service);
         paymentAudit.record(service);
         return ServiceResponse.from(service);
@@ -51,9 +54,20 @@ public class ServiceManagementService {
             throw new BusinessRuleException("INVALID_PAYMENT_CONDITIONS", exception.getMessage());
         }
         service.updatePublicDetails(request.description(), request.conditions(), request.waitingMinutes());
+        changeSpecialDay(service, request.specialDay());
         repository.flush();
         paymentAudit.record(service);
         return ServiceResponse.from(service);
+    }
+
+    /** Cambiar si un servicio es de Jornada Especial cambia cuándo puede reservarse: no se permite con reservas vigentes. */
+    private void changeSpecialDay(com.gestionesteticaintegral.domain.TreatmentService service, Boolean specialDay) {
+        if (specialDay == null || specialDay == service.isSpecialDay()) return;
+        if (agendaBookings.hasActiveFutureForService(service.getId(), java.time.LocalDateTime.now(agendaClock),
+                com.gestionesteticaintegral.bookings.service.AgendaService.activeStatuses()))
+            throw new ConflictException("SERVICE_HAS_ACTIVE_BOOKINGS",
+                    "El servicio tiene reservas vigentes. Resolvelas antes de cambiar si es de Jornada Especial");
+        service.setSpecialDay(specialDay);
     }
 
     @Transactional

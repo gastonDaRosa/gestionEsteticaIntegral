@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { authenticateWithGoogle } from '../../../api/authApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { roleFromToken } from '../../../auth/tokenRole.js';
-import { postLoginPath } from '../../../auth/bookingReturnPath.js';
+import { loginDestination } from '../../../auth/bookingReturnPath.js';
 import useElementWidth from '../../../hooks/useElementWidth.js';
 import Button from '../../../components/ui/Button.jsx';
 
@@ -32,7 +32,7 @@ export default function GoogleSignInButton({ mode = 'signin', returnTo, allowReg
     try {
       const authResponse = await authenticateWithGoogle(credential, consentAccepted);
       startSession(authResponse, credential);
-      navigate(returnTo || postLoginPath(location.search, roleFromToken(authResponse.accessToken)), { replace: true });
+      navigate(loginDestination(location.search, roleFromToken(authResponse.accessToken), returnTo), { replace: true });
     } catch (requestError) {
       if (requestError.code === 'CONSENT_REQUIRED' && allowRegistration) {
         setPendingCredential(credential);

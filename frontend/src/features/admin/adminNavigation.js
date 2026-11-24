@@ -8,6 +8,7 @@ export function adminNavigation(role, permissions = []) {
         { to: '/admin', label: 'Hoy', icon: 'home', end: true },
         { to: '/admin/turnos', label: 'Agenda', icon: 'calendar' },
         { to: '/admin/pendientes', label: 'Pendientes', icon: 'inbox', badge: true },
+        { to: '/admin/comprobantes', label: 'Comprobantes', icon: 'file' },
       ],
       settings: [
         { to: '/admin/servicios', label: 'Servicios', icon: 'sparkle' },

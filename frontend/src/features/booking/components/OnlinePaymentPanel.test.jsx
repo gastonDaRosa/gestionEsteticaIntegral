@@ -17,32 +17,34 @@ function open() { render(<OnlinePaymentPanel booking={booking} now={now} onUpdat
 beforeEach(() => { getOnlinePaymentAttempts.mockResolvedValue(history); onUpdated.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it('muestra el historial y permite un nuevo intento solo cuando lo autoriza el backend', async () => {
+it('permite un nuevo intento autorizado sin mostrar el historial ni sus detalles', async () => {
   getOnlinePaymentAttempts.mockResolvedValue({ ...history, attempts: [attempt] });
   startMercadoPagoCheckout.mockResolvedValue({ checkoutUrl: 'https://www.mercadopago.com.uy/checkout/new' });
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Volver a intentar el pago' }));
   await waitFor(() => expect(redirectToMercadoPago).toHaveBeenCalledWith('https://www.mercadopago.com.uy/checkout/new'));
   expect(startMercadoPagoCheckout).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('list', { name: 'Intentos de pago' })).toHaveTextContent('Intento rechazado');
+  expect(screen.queryByRole('heading', { name: 'Historial de intentos' })).toBeNull();
+  expect(screen.queryByText(/attempt-1|Rechazo verificado/)).toBeNull();
 });
 
 it('bloquea el pago en procesamiento y permite consultar su estado', async () => {
   getOnlinePaymentAttempts.mockResolvedValue({ ...history, canContinue: false, attempts: [{ ...attempt, status: 'PROCESSING' }] });
   open();
-  expect(await screen.findByText('Pago en procesamiento')).toBeTruthy();
+  expect(await screen.findByText(/Existe un pago en procesamiento/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Pagar|Continuar|Recuperar|Volver a intentar/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado del pago' }));
   await waitFor(() => expect(getOnlinePaymentAttempts).toHaveBeenCalledTimes(2));
   expect(startMercadoPagoCheckout).not.toHaveBeenCalled();
 });
 
-it('recupera un resultado desconocido y conserva visible el intento', async () => {
+it('permite recuperar un pago pendiente de verificar y muestra un error comprensible', async () => {
   getOnlinePaymentAttempts.mockResolvedValue({ ...history, attempts: [{ ...attempt, status: 'OUTCOME_UNKNOWN' }] });
   startMercadoPagoCheckout.mockRejectedValue(new Error('El proveedor no responde'));
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Recuperar intento de pago' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('El proveedor no responde');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos abrir Mercado Pago.');
+  expect(screen.queryByText('El proveedor no responde')).toBeNull();
   expect(screen.getByText(/no inicia otro cobro/)).toBeTruthy();
   expect(redirectToMercadoPago).not.toHaveBeenCalled();
 });

@@ -62,3 +62,7 @@ it.each(['CUSTOMER', 'ADMIN', 'COLLABORATOR'])('Mi cuenta no muestra acceso admi
   useAuth.mockReturnValue({ isAuthenticated: true, role, permissions: ['MANAGE_AGENDA'] }); show('/mi-cuenta');
   expect(screen.queryByRole('link', { name: 'Administración' })).toBeNull();
 });
+it('una clienta con sesión que abre el ingreso del personal va a Mi cuenta', () => {
+  useAuth.mockReturnValue({ isAuthenticated: true, role: 'CUSTOMER' }); show('/admin/ingresar?returnTo=%2Fadmin%2Fagenda');
+  expect(document.querySelector('output').textContent).toBe('/mi-cuenta');
+});

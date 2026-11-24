@@ -102,6 +102,16 @@ export function getStaffBookings(professionalId, signal) {
   return apiRequest('/staff/bookings' + query, { signal });
 }
 
+/**
+ * @param {string} bookingId
+ * @param {string} reason
+ */
+export function rejectCashBooking(bookingId, reason) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reject-cash', {
+    method: 'POST', body: JSON.stringify({ reason }),
+  });
+}
+
 /** @param {string} bookingId */
 export function approveCashBooking(bookingId) {
   return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/approve-cash', {
@@ -139,9 +149,30 @@ export function getPendingTransfers() {
   return apiRequest('/admin/transfers/pending');
 }
 
+/**
+ * Historial de comprobantes (solo ADMIN), paginado en el servidor. page empieza en 0.
+ * @param {{ reviewStatus?: string, bookingStatus?: string, page?: number, size?: number }} filters
+ * @param {AbortSignal} [signal]
+ */
+export function getTransferProofHistory({ reviewStatus = '', bookingStatus = '', page = 0, size = 20 } = {}, signal) {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (reviewStatus) params.set('reviewStatus', reviewStatus);
+  if (bookingStatus) params.set('bookingStatus', bookingStatus);
+  return apiRequest('/admin/transfers?' + params.toString(), { signal });
+}
+
 /** @param {string} proofId */
 export function approveTransfer(proofId) {
   return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/approve', { method: 'POST' });
+}
+
+/**
+ * Revisión tardía (solo ADMIN): confirma la transferencia de una reserva vencida si el turno sigue libre.
+ * @param {string} proofId
+ * @returns {Promise<{ proofId: string, bookingId: string, outcome: 'CONFIRMED' | 'ALREADY_CONFIRMED', bookingStatus: string }>}
+ */
+export function approveLateTransfer(proofId) {
+  return apiRequest('/admin/transfers/' + encodeURIComponent(proofId) + '/late-approval', { method: 'POST' });
 }
 
 /**
@@ -154,11 +185,14 @@ export function rejectTransfer(proofId, reason) {
   });
 }
 
-/** Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. */
-// Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
-/** @param {string} proofId */
+/**
+ * Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. El backend lo
+ * entrega a ADMIN, a la clienta de la reserva y al colaborador de su profesional.
+ * Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
+ * @param {string} proofId
+ */
 export async function fetchTransferProof(proofId) {
-  const response = await apiFetch('/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
+  const response = await apiFetch('/transfer-proofs/' + encodeURIComponent(proofId) + '/file', {
     timeoutMs: 60000,
   });
   return response.blob();
@@ -171,17 +205,6 @@ export async function fetchTransferProof(proofId) {
 export function proofFileName(proofId, type) {
   return 'comprobante-' + proofId + (type === 'application/pdf' ? '.pdf'
     : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg');
-}
-
-/** @param {string} proofId */
-export async function downloadTransferProof(proofId) {
-  const blob = await fetchTransferProof(proofId);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = proofFileName(proofId, blob.type);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 /** @param {string} bookingId */
@@ -205,3 +228,26 @@ export const savePaymentSettings = ({ transferEnabled, cashEnabled, mercadoPagoE
   body: JSON.stringify({ transferEnabled, cashEnabled, mercadoPagoEnabled,
     paymentHoldHours, approvalHoldHours, version, accounts }),
 });
+
+/**
+ * @param {string} bookingId
+ * @param {string} date
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{booking: import('./types.js').StaffBooking, starts: string[]}>}
+ */
+export function getRescheduleOptions(bookingId, date, signal) {
+  const query = new URLSearchParams({ date });
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reschedule?' + query, { signal });
+}
+
+/**
+ * @param {string} bookingId
+ * @param {string} expectedStartsAt
+ * @param {string} startsAt
+ * @returns {Promise<{booking: import('./types.js').StaffBooking, noticeQueued: boolean}>}
+ */
+export function rescheduleStaffBooking(bookingId, expectedStartsAt, startsAt) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/reschedule', {
+    method: 'POST', body: JSON.stringify({ expectedStartsAt, startsAt }),
+  });
+}

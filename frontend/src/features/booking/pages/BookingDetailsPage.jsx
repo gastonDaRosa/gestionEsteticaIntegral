@@ -16,6 +16,7 @@ import BookingProgress from '../components/BookingProgress.jsx';
 import CopyField from '../components/CopyField.jsx';
 import ProofUpload from '../components/ProofUpload.jsx';
 import StatusChip from '../components/StatusChip.jsx';
+import TransferProofsPanel from '../components/TransferProofsPanel.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 
 const METHOD_LABELS = {
@@ -102,7 +103,7 @@ export default function BookingDetailsPage() {
   const pending = booking?.status === 'PENDING_PAYMENT';
   const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
-  const canAddToCalendar = booking && booking.status !== 'EXPIRED' && !booking.status.startsWith('CANCELLED');
+  const canAddToCalendar = booking && booking.status !== 'EXPIRED' && booking.status !== 'CASH_REJECTED' && !booking.status.startsWith('CANCELLED');
   const hasPaymentStep = pending
     && (booking.paymentMethod === 'MERCADO_PAGO' || booking.paymentMethod === 'BANK_TRANSFER');
 
@@ -153,6 +154,9 @@ export default function BookingDetailsPage() {
           {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
             <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
         </div>
+
+        {/* Debajo de los calendarios: los comprobantes enviados, solo para ver o descargar. */}
+        {booking.transferProofs?.length > 0 && <TransferProofsPanel proofs={booking.transferProofs} />}
       </div>
     </>}
   </section>;

@@ -47,6 +47,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
       description: data.get('description'),
       conditions: data.get('conditions'),
       waitingMinutes: Number(data.get('waitingMinutes')),
+      specialDay: data.get('specialDay') === 'on',
     });
   }
 
@@ -89,6 +90,15 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
               defaultValue={values?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
             {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
           </div>)}
+          <div className="service-field">
+            <label className="agenda-check" htmlFor="service-specialDay">
+              <input id="service-specialDay" name="specialDay" type="checkbox" defaultChecked={Boolean(values?.specialDay)}
+                aria-describedby="service-specialDay-help" /> Servicio de Jornada Especial
+            </label>
+            <span id="service-specialDay-help" className="admin-muted">
+              Solo se reserva dentro de una jornada especial de Horarios del centro, en bloques de su duración más la espera.
+            </span>
+          </div>
         </fieldset>
         <p>Los medios de pago se administran en la configuración de pagos.</p>
         {error && (

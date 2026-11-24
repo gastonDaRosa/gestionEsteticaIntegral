@@ -4,14 +4,8 @@ import { redirectToMercadoPago } from '../../../api/mercadoPagoRedirect.js';
 import useApi from '../../../hooks/useApi.js';
 import { formatMoney } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
-import { isHoldExpired, bookingReference } from '../bookingState.js';
+import { isHoldExpired } from '../bookingState.js';
 
-const LABELS = {
-  PREPARING: 'Preparando el pago', CHECKOUT_READY: 'Listo para continuar en Mercado Pago',
-  PROCESSING: 'Pago en procesamiento', OUTCOME_UNKNOWN: 'Resultado pendiente de verificar',
-  TECHNICAL_ERROR: 'No se pudo iniciar el pago', APPROVED: 'Pago aprobado',
-  REJECTED: 'Intento rechazado', CANCELLED: 'Intento cancelado',
-};
 const ACTIVE = new Set(['PREPARING', 'CHECKOUT_READY', 'PROCESSING', 'OUTCOME_UNKNOWN', 'TECHNICAL_ERROR']);
 
 export default function OnlinePaymentPanel({ booking, initialError, now, onUpdated }) {
@@ -53,8 +47,8 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
     try {
       const checkout = await startMercadoPagoCheckout(booking.bookingId);
       redirectToMercadoPago(checkout.checkoutUrl);
-    } catch (cause) {
-      setError(cause.message || 'No pudimos abrir Mercado Pago. El intento conserva su referencia.');
+    } catch {
+      setError('No pudimos abrir Mercado Pago. Actualizá el estado del pago e intentá nuevamente.');
       await refresh();
     } finally { setOpening(false); }
   }
@@ -68,23 +62,13 @@ export default function OnlinePaymentPanel({ booking, initialError, now, onUpdat
     <p className="fine-print">El turno se confirma al verificar el pago. Los importes corresponden a las condiciones acordadas al reservar.</p>
     {unknown && <p role="status">El resultado todavía es desconocido. Recuperar reutiliza el mismo intento; no inicia otro cobro.</p>}
     {active?.status === 'PROCESSING' && <p role="status">Existe un pago en procesamiento. Esperá su confirmación antes de iniciar otro.</p>}
-    {history.loading && !history.data && <p role="status">Consultando intentos de pago…</p>}
-    {history.error && <p role="alert">No pudimos consultar los intentos. Actualizá el estado antes de pagar.</p>}
+    {history.loading && !history.data && <p role="status">Consultando el estado del pago…</p>}
+    {history.error && <p role="alert">No pudimos consultar el estado del pago. Actualizalo antes de pagar.</p>}
     {eligible && !history.error && <button className="button button--primary button--block" type="button"
       onClick={pay} disabled={opening || history.loading}>
       {opening ? 'Abriendo Mercado Pago…' : action}
     </button>}
     <button className="text-button" type="button" onClick={refresh} disabled={history.loading}>Actualizar estado del pago</button>
     {error && <p role="alert" className="notice notice--error">{error}</p>}
-    {history.data?.attempts.length > 0 && <details open={history.data.attempts.length === 1}>
-      <summary>Ver intentos de pago ({history.data.attempts.length})</summary>
-      <ol aria-label="Intentos de pago">{history.data.attempts.map((attempt) => <li key={attempt.attemptId}>
-        <strong>{LABELS[attempt.status] || 'Estado pendiente'}</strong>
-        {attempt.status === 'APPROVED' && <p>Este pago confirmó tu turno.</p>}
-        <p>{formatMoney(attempt.amount)} {attempt.currency} · {attempt.concept}</p>
-        <p>Referencia: {bookingReference(attempt.attemptId)} · <time dateTime={attempt.createdAt}>{new Date(attempt.createdAt).toLocaleString('es-UY')}</time></p>
-        {attempt.detail && <p>{attempt.detail}</p>}
-      </li>)}</ol>
-    </details>}
   </section>;
 }

@@ -11,8 +11,11 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,6 +53,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
 import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
@@ -66,6 +70,7 @@ import com.gestionesteticaintegral.domain.PaymentConditions;
 import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.PaymentMode;
 import com.gestionesteticaintegral.domain.PaymentProof;
+import com.gestionesteticaintegral.domain.PaymentProofStatus;
 import com.gestionesteticaintegral.domain.PaymentStatus;
 import com.gestionesteticaintegral.domain.Professional;
 import com.gestionesteticaintegral.domain.ProfessionalAvailability;
@@ -81,6 +86,7 @@ import com.gestionesteticaintegral.payments.service.MercadoPagoOrdersClient;
 import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookService;
 import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
+import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
 import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
 import com.gestionesteticaintegral.payments.service.TransferProofService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
@@ -108,6 +114,7 @@ import jakarta.persistence.EntityManager;
 class BookingRequestServiceIntegrationTest {
     @Autowired AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
+    @Autowired BookingRescheduleService reschedules;
     @Autowired com.gestionesteticaintegral.payments.service.PaymentSettingsService globalPayments;
     @Autowired com.gestionesteticaintegral.repository.PaymentSettingsRepository paymentSettingsRepository;
     @Autowired BookingHoldExpirationService holdExpiration;
@@ -879,6 +886,256 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookingQueries.mineById(owner, created.bookingId()).status())
                 .isEqualTo(BookingStatus.CONFIRMED);
     }
+
+    @Test void transferProofsStayReadableByAuthorizedPeopleAfterReview(@TempDir java.nio.file.Path directory)
+            throws Exception {
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var approvedFixture = fixture(LocalDateTime.of(2035, 6, 27, 10, 0));
+        var rejectedFixture = fixture(LocalDateTime.of(2035, 6, 27, 12, 0));
+        var withoutProofFixture = fixture(LocalDateTime.of(2035, 6, 27, 14, 0));
+        var approved = requests.request(command(approvedFixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var rejected = requests.request(command(rejectedFixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var withoutProof = requests.request(command(withoutProofFixture, PaymentMethod.BANK_TRANSFER,
+                UUID.randomUUID()));
+        byte[] approvedPng = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 'o', 'k'};
+        byte[] rejectedPdf = {'%', 'P', 'D', 'F', '-', '1', '.', '4', 'n', 'o'};
+        var approvedProof = transferProofs.upload(ownerOf(approvedFixture), approved.bookingId(),
+                new MockMultipartFile("file", "aprobado.png", "image/png", approvedPng)).proofId();
+        var rejectedProof = transferProofs.upload(ownerOf(rejectedFixture), rejected.bookingId(),
+                new MockMultipartFile("file", "rechazado.pdf", "application/pdf", rejectedPdf)).proofId();
+        var collaborator = collaboratorOf(approvedFixture);
+        var otherCollaborator = collaboratorOf(rejectedFixture);
+        var admin = newAdmin();
+        var adminToken = tokenOf(admin);
+        var ownerToken = tokenOf(ownerOf(approvedFixture));
+        var otherClientToken = tokenOf(ownerOf(rejectedFixture));
+        var collaboratorToken = tokenOf(collaborator);
+        var otherCollaboratorToken = tokenOf(otherCollaborator);
+
+        var beforeReview = historyItem(admin, approved.bookingId());
+        assertThat(beforeReview.proofId()).isEqualTo(approvedProof);
+        assertThat(beforeReview.proofs()).extracting(TransferProofSummary::reviewStatus)
+                .containsExactly(PaymentProofStatus.PENDING);
+        transferReviews.approve(admin, approvedProof);
+        transferReviews.reject(rejectedProof, "El monto no coincide");
+
+        // Revisadas: ya no hay comprobante por aprobar, pero se siguen listando con su estado.
+        var approvedItem = historyItem(admin, approved.bookingId());
+        assertThat(approvedItem.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(approvedItem.proofId()).isNull();
+        assertThat(approvedItem.proofs()).singleElement().satisfies(proof -> {
+            assertThat(proof.proofId()).isEqualTo(approvedProof);
+            assertThat(proof.reviewStatus()).isEqualTo(PaymentProofStatus.ACCEPTED);
+            assertThat(proof.submittedAt()).isNotNull();
+            assertThat(proof.reviewedAt()).isNotNull();
+        });
+        var rejectedItem = historyItem(admin, rejected.bookingId());
+        assertThat(rejectedItem.status()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(rejectedItem.proofs()).extracting(TransferProofSummary::proofId, TransferProofSummary::reviewStatus)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(rejectedProof, PaymentProofStatus.REJECTED));
+        var withoutProofItem = historyItem(admin, withoutProof.bookingId());
+        assertThat(withoutProofItem.proofId()).isNull();
+        assertThat(withoutProofItem.proofs()).isEmpty();
+
+        // El colaborador ve los comprobantes de su profesional y ninguna reserva de otro.
+        var collaboratorHistory = staffBookings.history(collaborator, Role.COLLABORATOR, null);
+        assertThat(collaboratorHistory).extracting(StaffBookingPending::bookingId)
+                .containsExactly(approved.bookingId());
+        assertThat(collaboratorHistory.getFirst().proofs()).extracting(TransferProofSummary::proofId)
+                .containsExactly(approvedProof);
+        assertThat(staffBookings.history(otherCollaborator, Role.COLLABORATOR, null))
+                .extracting(StaffBookingPending::bookingId).doesNotContain(approved.bookingId());
+        assertThat(staffBookings.history(admin, Role.ADMIN, approvedFixture.professionalId()))
+                .extracting(StaffBookingPending::bookingId).containsExactly(approved.bookingId());
+        assertThat(staffBookings.pending(admin, Role.ADMIN, null)).extracting(StaffBookingPending::proofId)
+                .doesNotContain(approvedProof, rejectedProof);
+        assertThat(transferReviews.pending()).extracting(TransferReviewPending::proofId)
+                .doesNotContain(approvedProof, rejectedProof);
+        assertThat(bookingQueries.mineById(ownerOf(approvedFixture), approved.bookingId()).transferProofs())
+                .extracting(TransferProofSummary::proofId, TransferProofSummary::reviewStatus)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(approvedProof, PaymentProofStatus.ACCEPTED));
+        assertThat(bookingQueries.mine(ownerOf(approvedFixture)))
+                .extracting(BookingQueryDetails::transferProofs).containsOnlyNulls();
+
+        // Metadatos por HTTP: sin la ruta interna del archivo.
+        var detail = mvc.perform(get("/api/v1/bookings/" + approved.bookingId())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transferProofs[0].proofId").value(approvedProof.toString()))
+                .andExpect(jsonPath("$.transferProofs[0].reviewStatus").value("ACCEPTED"))
+                .andReturn().getResponse().getContentAsString();
+        var staffHistory = mvc.perform(get("/api/v1/staff/bookings")
+                        .header("Authorization", "Bearer " + collaboratorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].proofs[0].proofId").value(approvedProof.toString()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(detail + staffHistory).doesNotContain(directory.getFileName().toString())
+                .doesNotContain("fileReference");
+
+        // Archivo compartido: ADMIN, dueña y colaborador asignado; a los ajenos, como si no existiera.
+        String shared = "/api/v1/transfer-proofs/" + approvedProof + "/file";
+        for (var token : List.of(adminToken, ownerToken, collaboratorToken)) {
+            var response = mvc.perform(get(shared).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(response.getContentType()).isEqualTo("image/png");
+            assertThat(response.getHeader("Content-Disposition"))
+                    .isEqualTo("inline; filename=\"comprobante-" + approvedProof + ".png\"");
+            assertThat(response.getContentAsByteArray()).isEqualTo(approvedPng);
+        }
+        var rejectedDownload = mvc.perform(get("/api/v1/transfer-proofs/" + rejectedProof + "/file")
+                        .header("Authorization", "Bearer " + otherClientToken))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(rejectedDownload.getContentType()).isEqualTo("application/pdf");
+        assertThat(rejectedDownload.getContentAsByteArray()).isEqualTo(rejectedPdf);
+        for (var token : List.of(otherClientToken, otherCollaboratorToken)) {
+            mvc.perform(get(shared).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.detail").value("Comprobante no encontrado"));
+        }
+        mvc.perform(get(shared)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/transfer-proofs/" + UUID.randomUUID() + "/file")
+                .header("Authorization", "Bearer " + adminToken)).andExpect(status().isNotFound());
+
+        // El endpoint de revisión y las acciones siguen siendo solo de ADMIN.
+        String adminFile = "/api/v1/admin/transfers/" + approvedProof + "/file";
+        var download = mvc.perform(get(adminFile).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(download.getContentType()).isEqualTo("image/png");
+        assertThat(download.getContentAsByteArray()).isEqualTo(approvedPng);
+        mvc.perform(get(adminFile)).andExpect(status().isUnauthorized());
+        for (var token : List.of(ownerToken, collaboratorToken)) {
+            mvc.perform(get(adminFile).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/admin/transfers/" + approvedProof + "/reject")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"x\"}")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+
+        // Inmutable: la dueña no puede reemplazarlo ni borrarlo después de la confirmación.
+        mvc.perform(multipart("/api/v1/bookings/" + approved.bookingId() + "/transfer-proof")
+                        .file(new MockMultipartFile("file", "otro.png", "image/png",
+                                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 'x'}))
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("TRANSFER_PROOF_NOT_ALLOWED"));
+        mvc.perform(delete(shared).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(put(shared).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isMethodNotAllowed());
+        assertThat(historyItem(admin, approved.bookingId()).proofs()).extracting(TransferProofSummary::proofId)
+                .containsExactly(approvedProof);
+        assertThat(mvc.perform(get(shared).header("Authorization", "Bearer " + ownerToken))
+                .andReturn().getResponse().getContentAsByteArray()).isEqualTo(approvedPng);
+    }
+
+    @Test void missingTransferProofFileIsReportedWithoutExposingItsLocation(@TempDir java.nio.file.Path directory)
+            throws Exception {
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var fixture = fixture(LocalDateTime.of(2035, 6, 28, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        var proofId = transferProofs.upload(ownerOf(fixture), created.bookingId(),
+                new MockMultipartFile("file", "comprobante.png", "image/png",
+                        new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10})).proofId();
+        try (var files = java.nio.file.Files.list(directory)) {
+            for (var file : files.toList()) java.nio.file.Files.delete(file);
+        }
+
+        var ownerRequest = get("/api/v1/transfer-proofs/" + proofId + "/file")
+                .header("Authorization", "Bearer " + tokenOf(ownerOf(fixture)));
+        var adminRequest = get("/api/v1/admin/transfers/" + proofId + "/file")
+                .header("Authorization", "Bearer " + tokenOf(newAdmin()));
+        for (var request : List.of(ownerRequest, adminRequest)) {
+            var body = mvc.perform(request).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("PROOF_FILE_MISSING"))
+                    .andExpect(jsonPath("$.detail").value("El archivo del comprobante no está disponible"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).doesNotContain(directory.getFileName().toString());
+        }
+        // Que falte el archivo no borra el registro: sigue listado para investigarlo.
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).transferProofs())
+                .extracting(TransferProofSummary::proofId).containsExactly(proofId);
+    }
+
+    @Test void bookingWithSeveralProofsListsEachOneWithoutAcceptingNewUploads(@TempDir java.nio.file.Path directory)
+            throws Exception {
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var fixture = fixture(LocalDateTime.of(2035, 6, 29, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
+        byte[] olderPdf = {'%', 'P', 'D', 'F', '-', '1', '.', '7', 'v', '1'};
+        byte[] currentPng = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 'v', '2'};
+        // Registros históricos (el flujo actual ya no permite crear un segundo): se insertan directamente.
+        var olderProof = storedProof(created.bookingId(), directory.resolve("historico.pdf"), olderPdf,
+                LocalDateTime.of(2035, 6, 1, 9, 0), true);
+        var currentProof = storedProof(created.bookingId(), directory.resolve("actual.png"), currentPng,
+                LocalDateTime.of(2035, 6, 2, 9, 0), false);
+        var ownerToken = tokenOf(ownerOf(fixture));
+
+        // Con pagos ya registrados no se admite otra carga.
+        mvc.perform(multipart("/api/v1/bookings/" + created.bookingId() + "/transfer-proof")
+                        .file(new MockMultipartFile("file", "nuevo.png", "image/png", currentPng))
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TRANSFER_PROOF_EXISTS"));
+
+        var item = historyItem(newAdmin(), created.bookingId());
+        assertThat(item.proofs()).extracting(TransferProofSummary::proofId, TransferProofSummary::reviewStatus)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(olderProof, PaymentProofStatus.REJECTED),
+                        org.assertj.core.groups.Tuple.tuple(currentProof, PaymentProofStatus.PENDING));
+        assertThat(item.proofId()).isEqualTo(currentProof);
+        assertThat(bookingQueries.mineById(ownerOf(fixture), created.bookingId()).transferProofs())
+                .extracting(TransferProofSummary::proofId).containsExactly(olderProof, currentProof);
+        assertThat(mvc.perform(get("/api/v1/transfer-proofs/" + olderProof + "/file")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).isEqualTo(olderPdf);
+        assertThat(mvc.perform(get("/api/v1/transfer-proofs/" + currentProof + "/file")
+                        .header("Authorization", "Bearer " + tokenOf(collaboratorOf(fixture))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).isEqualTo(currentPng);
+    }
+
+    private UUID storedProof(UUID bookingId, java.nio.file.Path file, byte[] content, LocalDateTime submittedAt,
+            boolean rejected) throws java.io.IOException {
+        java.nio.file.Files.write(file, content);
+        return transactions.execute(status -> {
+            var booking = entities.find(Booking.class, bookingId);
+            var payment = com.gestionesteticaintegral.domain.Payment.forBooking(booking,
+                    com.gestionesteticaintegral.domain.PaymentPurpose.DEPOSIT, booking.getRequestedPaymentAmount(),
+                    submittedAt);
+            payment.awaitTransferValidation();
+            if (rejected) payment.reject("Comprobante ilegible");
+            entities.persist(payment);
+            var proof = new PaymentProof(payment, file.toString());
+            if (rejected) proof.reject(submittedAt.plusHours(1));
+            entities.persist(proof);
+            entities.flush();
+            return proof.getId();
+        });
+    }
+
+    private StaffBookingPending historyItem(UUID admin, UUID bookingId) {
+        return staffBookings.history(admin, Role.ADMIN, null).stream()
+                .filter(item -> item.bookingId().equals(bookingId)).findFirst().orElseThrow();
+    }
+
+    private UUID collaboratorOf(Fixture fixture) {
+        return transactions.execute(status -> entities.find(ProfessionalService.class,
+                fixture.offeringId()).getProfessional().getUser().getId());
+    }
+
+    private UUID newAdmin() {
+        return transactions.execute(status -> {
+            var user = User.createAdministrativeUser("proof-admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            entities.persist(user);
+            entities.flush();
+            return user.getId();
+        });
+    }
+
+    private String tokenOf(UUID userId) {
+        return transactions.execute(status -> jwt.generateToken(entities.find(User.class, userId)));
+    }
+
     @Test void publicPreviewUsesLiveAvailabilityAndServerPrices() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 6, 16, 10, 0));
         var url = "/api/v1/bookings/preview";
@@ -1247,6 +1504,176 @@ class BookingRequestServiceIntegrationTest {
             assertThat(log.getNewState()).isEqualTo("CONFIRMED:APPROVED_CASH");
             assertThat(log.getActorUser()).isNull();
         });
+    }
+
+    @Test
+    void assignedProfessionalReschedulesConfirmedBookingAndReleasesOriginalSlot() {
+        var original = LocalDateTime.of(2035, 7, 27, 10, 0);
+        var fixture = fixture(original);
+        allowCashWithoutDeposit(fixture);
+        var created = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var bookingId = created.bookingId();
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var destination = original.plusHours(2);
+        var command = new BookingReschedule.Request(original, destination);
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        staffBookings.approveCash(actor, Role.COLLABORATOR, bookingId);
+        assertThatThrownBy(() -> reschedules.options(UUID.randomUUID(), Role.COLLABORATOR,
+                bookingId, original.toLocalDate()))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ResourceNotFoundException.class);
+        assertThat(reschedules.options(actor, Role.COLLABORATOR, bookingId, original.toLocalDate()).starts())
+                .contains(original.plusMinutes(15), destination).doesNotContain(original);
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId,
+                new BookingReschedule.Request(original, original.withHour(18))))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        failure -> assertThat(failure.getCode()).isEqualTo("SLOT_RESTRICTED"));
+        assertThat(bookings.findById(bookingId).orElseThrow().getStartsAt()).isEqualTo(original);
+
+        var result = reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command);
+        assertThat(result.noticeQueued()).isFalse();
+        assertThat(result.booking().bookingId()).isEqualTo(bookingId);
+        assertThat(result.booking().startsAt()).isEqualTo(destination);
+        assertThat(result.booking().status()).isEqualTo(BookingStatus.CONFIRMED);
+        var moved = bookings.findById(bookingId).orElseThrow();
+        assertThat(moved.getEndsAt()).isEqualTo(destination.plusHours(1));
+        assertThat(moved.getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(auditLogs.findByEntityId(bookingId)).filteredOn(log -> log.getEntity().equals("Booking:RESCHEDULE"))
+                .singleElement().satisfies(log -> {
+                    assertThat(log.getPreviousState()).startsWith(original.toString());
+                    assertThat(log.getNewState()).startsWith(destination.toString());
+                });
+
+        assertThatThrownBy(() -> reschedules.reschedule(actor, Role.COLLABORATOR, bookingId, command))
+                .isInstanceOf(com.gestionesteticaintegral.shared.exception.ConflictException.class);
+        assertThat(bookings.findById(bookingId).orElseThrow().getStartsAt()).isEqualTo(destination);
+        assertThat(agenda.isAvailable(fixture.offeringId(), original, original.plusHours(1))).isTrue();
+    }
+
+    @Test
+    void simultaneousReschedulesPreserveTheLosersOriginalSlot() throws Exception {
+        var firstStart = LocalDateTime.of(2035, 7, 29, 10, 0);
+        var fixture = fixture(firstStart);
+        allowCashWithoutDeposit(fixture);
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var secondStart = firstStart.plusHours(2);
+        var first = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var second = requests.request(new BookingRequestCommand(newClient(), fixture.offeringId(),
+                secondStart, PaymentMethod.CASH, UUID.randomUUID()));
+        staffBookings.approveCash(actor, Role.COLLABORATOR, first.bookingId());
+        staffBookings.approveCash(actor, Role.COLLABORATOR, second.bookingId());
+        var destination = firstStart.plusHours(4);
+        var ready = new CountDownLatch(2);
+        var gate = new CountDownLatch(1);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var attempts = new ArrayList<Future<Boolean>>();
+            for (var booking : List.of(first, second)) {
+                var original = booking == first ? firstStart : secondStart;
+                attempts.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        reschedules.reschedule(actor, Role.COLLABORATOR, booking.bookingId(),
+                                new BookingReschedule.Request(original, destination));
+                        return true;
+                    } catch (ConflictException failure) {
+                        assertThat(failure.getCode()).isEqualTo("SLOT_UNAVAILABLE");
+                        return false;
+                    }
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            gate.countDown();
+            boolean firstWon = attempts.get(0).get(15, TimeUnit.SECONDS);
+            boolean secondWon = attempts.get(1).get(15, TimeUnit.SECONDS);
+            assertThat(firstWon).isNotEqualTo(secondWon);
+            assertThat(bookings.findById(first.bookingId()).orElseThrow().getStartsAt())
+                    .isEqualTo(firstWon ? destination : firstStart);
+            assertThat(bookings.findById(second.bookingId()).orElseThrow().getStartsAt())
+                    .isEqualTo(secondWon ? destination : secondStart);
+        }
+    }
+
+    @Test
+    void cashRejectionReleasesSlotAndPreventsAnotherDecision() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 28, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var booking = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID()));
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        assertThatThrownBy(() -> staffBookings.rejectCash(UUID.randomUUID(), Role.COLLABORATOR,
+                booking.bookingId(), null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1)))
+                .isFalse();
+
+        var token = transactions.execute(status -> {
+            var clientUser = entities.find(Client.class, fixture.clientId()).getUser();
+            clientUser.updateContact(clientUser.getEmailAccess(), "59890000036");
+            return jwt.generateToken(entities.find(User.class, actor));
+        });
+        mvc.perform(post("/api/v1/staff/bookings/{id}/reject-cash", booking.bookingId())
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"  Solicitud rechazada  \"}"))
+                .andExpect(status().isNoContent());
+        assertThat(notifications.findAll().stream()
+                .filter(notice -> "CASH_BOOKING_REJECTED".equals(notice.getEventType())
+                        && notice.getBooking().getId().equals(booking.bookingId())))
+                .hasSize(1);
+        var rejected = bookings.findById(booking.bookingId()).orElseThrow();
+        assertThat(rejected.getStatus()).isEqualTo(BookingStatus.CASH_REJECTED);
+        assertThat(rejected.getHeldUntil()).isNull();
+        assertThat(agenda.isAvailable(fixture.offeringId(), fixture.startsAt(), fixture.startsAt().plusHours(1)))
+                .isTrue();
+        assertThat(auditLogs.findByEntityId(booking.bookingId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Booking:REJECT_CASH");
+            assertThat(log.getNewState()).isEqualTo("CASH_REJECTED: Solicitud rechazada");
+            assertThat(log.getActorUser().getId()).isEqualTo(actor);
+        });
+        assertThatThrownBy(() -> staffBookings.approveCash(actor, Role.COLLABORATOR, booking.bookingId()))
+                .isInstanceOfSatisfying(ConflictException.class, error ->
+                        assertThat(error.getCode()).isEqualTo("CASH_ALREADY_REJECTED"));
+    }
+
+    @Test
+    void simultaneousCashApprovalAndRejectionRegisterOneDecision() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 29, 10, 0));
+        allowCashWithoutDeposit(fixture);
+        var bookingId = requests.request(command(fixture, PaymentMethod.CASH, UUID.randomUUID())).bookingId();
+        var actor = transactions.execute(status ->
+                entities.find(Professional.class, fixture.professionalId()).getUser().getId());
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        var actions = List.<Runnable>of(
+                () -> staffBookings.approveCash(actor, Role.COLLABORATOR, bookingId),
+                () -> staffBookings.rejectCash(actor, Role.COLLABORATOR, bookingId, null));
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var outcomes = new ArrayList<Future<Boolean>>();
+            for (var action : actions) {
+                outcomes.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        action.run();
+                        return true;
+                    } catch (ConflictException alreadyDecided) {
+                        return false;
+                    }
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(outcomes.get(0).get(15, TimeUnit.SECONDS))
+                    .isNotEqualTo(outcomes.get(1).get(15, TimeUnit.SECONDS));
+        }
+        assertThat(auditLogs.findByEntityId(bookingId)).hasSize(1);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(bookingId)).isEmpty();
     }
 
     @Test

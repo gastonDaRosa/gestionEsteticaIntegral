@@ -3,7 +3,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyBookingsPage from './MyBookingsPage.jsx';
 import BookingDetailsPage from './BookingDetailsPage.jsx';
-import { getMyBooking, getMyBookings, getOnlinePaymentAttempts, uploadTransferProof } from '../../../api/bookingsApi.js';
+import {
+  fetchTransferProof, getMyBooking, getMyBookings, getOnlinePaymentAttempts, proofFileName, uploadTransferProof,
+} from '../../../api/bookingsApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
@@ -14,6 +16,8 @@ vi.mock('../../../api/bookingsApi.js', () => ({
   getBankTransferSettings: vi.fn(),
   uploadTransferProof: vi.fn(),
   startMercadoPagoCheckout: vi.fn(),
+  fetchTransferProof: vi.fn(),
+  proofFileName: vi.fn(),
 }));
 
 const bookingId = '223e4567-e89b-42d3-a456-426614174000';
@@ -125,4 +129,63 @@ it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago p
   expect(screen.getByRole('link', { name: 'Agregar a Google Calendar' }).getAttribute('href'))
     .toContain('calendar.google.com');
   expect(screen.getByRole('button', { name: 'Otro calendario (.ics)' })).toBeTruthy();
+});
+
+const sentProof = { proofId: 'proof-1', reviewStatus: 'ACCEPTED', submittedAt: '2035-06-01T09:30:00' };
+
+function mockObjectUrls() {
+  Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:mi-comprobante'), configurable: true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+}
+
+it('después de confirmado muestra el comprobante debajo de los calendarios, solo para ver y descargar', async () => {
+  mockObjectUrls();
+  getMyBooking.mockResolvedValue({ ...booking, status: 'CONFIRMED', transferProofs: [sentProof] });
+  fetchTransferProof.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  proofFileName.mockReturnValue('comprobante-proof-1.png');
+  open('/mis-turnos/' + bookingId);
+
+  const panel = (await screen.findByRole('heading', { name: 'Comprobante enviado' })).closest('section');
+  const calendar = screen.getByRole('link', { name: /Agregar a Google Calendar/ });
+  expect(calendar.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(panel).toHaveTextContent('Aceptado');
+  expect(panel).toHaveTextContent('no se puede reemplazar ni borrar');
+  // Sin controles para cambiarlo.
+  expect(screen.queryByLabelText(/Comprobante de transferencia/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Enviar comprobante|Reemplazar|Eliminar/ })).toBeNull();
+  expect(fetchTransferProof).not.toHaveBeenCalled();
+
+  fireEvent.click(within(panel).getByRole('button', { name: 'Ver comprobante' }));
+  expect(await within(panel).findByAltText('Comprobante de transferencia enviado')).toBeTruthy();
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-1');
+  const download = within(panel).getByRole('link', { name: 'Descargar comprobante' });
+  expect(download.getAttribute('href')).toBe('blob:mi-comprobante');
+  expect(download.getAttribute('download')).toBe('comprobante-proof-1.png');
+  fireEvent.click(within(panel).getByRole('button', { name: 'Ocultar comprobante' }));
+  expect(within(panel).queryByAltText('Comprobante de transferencia enviado')).toBeNull();
+});
+
+it('distingue varios comprobantes e informa si un archivo no está disponible', async () => {
+  getMyBooking.mockResolvedValue({ ...booking, status: 'PENDING_TRANSFER_VALIDATION', transferProofs: [
+    { proofId: 'proof-old', reviewStatus: 'REJECTED', submittedAt: '2035-06-01T09:30:00' },
+    { proofId: 'proof-new', reviewStatus: 'PENDING', submittedAt: '2035-06-02T09:30:00' },
+  ] });
+  fetchTransferProof.mockRejectedValue(Object.assign(
+    new Error('El archivo del comprobante no está disponible'), { status: 404, code: 'PROOF_FILE_MISSING' }));
+  open('/mis-turnos/' + bookingId);
+
+  const panel = (await screen.findByRole('heading', { name: 'Comprobantes enviados' })).closest('section');
+  expect(panel).toHaveTextContent('Comprobante 1 de 2 · Rechazado');
+  expect(panel).toHaveTextContent('Comprobante 2 de 2 · En revisión');
+  fireEvent.click(within(panel).getByRole('button', { name: 'Ver comprobante 2 de 2' }));
+  expect(await within(panel).findByRole('alert')).toHaveTextContent('El archivo del comprobante no está disponible');
+  expect(fetchTransferProof).toHaveBeenCalledWith('proof-new');
+  expect(within(panel).queryByRole('link', { name: 'Descargar comprobante' })).toBeNull();
+});
+
+it('sin comprobantes enviados no muestra la sección', async () => {
+  getMyBooking.mockResolvedValue({ ...past, transferProofs: [] });
+  open('/mis-turnos/' + past.bookingId);
+  expect(await screen.findByRole('heading', { name: 'Masaje' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /Comprobantes? enviados?/ })).toBeNull();
 });

@@ -269,6 +269,23 @@ public class Booking {
         heldUntil = null;
     }
 
+    public void reschedule(LocalDateTime startsAt, LocalDateTime endsAt) {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed bookings can be rescheduled");
+        }
+        requireWindow(startsAt, endsAt);
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+    }
+
+    public void rejectCash() {
+        if (status != BookingStatus.PENDING_CASH_APPROVAL || paymentMethod != PaymentMethod.CASH) {
+            throw new IllegalStateException("Only pending cash requests can be rejected");
+        }
+        status = BookingStatus.CASH_REJECTED;
+        heldUntil = null;
+    }
+
     public void cancelByClient(LocalDateTime cancelledAt, String reason) {
         cancel(cancelledAt, reason, BookingStatus.CANCELLED_BY_CLIENT);
     }
@@ -282,6 +299,7 @@ public class Booking {
         if (status == BookingStatus.ATTENDED || status == BookingStatus.NO_SHOW
                 || status == BookingStatus.EXPIRED
                 || status == BookingStatus.PAYMENT_REJECTED
+                || status == BookingStatus.CASH_REJECTED
                 || status == BookingStatus.CANCELLED_BY_CLIENT
                 || status == BookingStatus.CANCELLED_BY_BUSINESS) {
             throw new IllegalStateException("A completed booking cannot be cancelled");

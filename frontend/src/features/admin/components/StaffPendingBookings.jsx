@@ -4,7 +4,6 @@ import {
   approveWithoutUpfrontBooking,
   approveCashBooking,
   approveTransfer,
-  downloadTransferProof,
   getStaffBookings,
 } from '../../../api/bookingsApi.js';
 import { bookingReference } from '../../booking/bookingState.js';
@@ -12,6 +11,8 @@ import StatusBadge from './StatusBadge.jsx';
 import { statusLabel, statusTone } from '../../booking/bookingStatus.js';
 import Toast from './Toast.jsx';
 import ApproveBookingDialog from './ApproveBookingDialog.jsx';
+import TransferProofDialog from './TransferProofDialog.jsx';
+import TransferProofButtons from './TransferProofButtons.jsx';
 import { formatDateTime } from '../../../utils/dates.js';
 
 const FILTERS = [
@@ -22,6 +23,7 @@ const FILTERS = [
   ['PENDING_ADMIN_APPROVAL', 'Sin anticipo pendiente de aprobación'],
   ['PENDING_CASH_APPROVAL', 'Efectivo pendiente de aprobación'],
   ['CONFIRMED', 'Confirmados'], ['EXPIRED', 'Vencidos'],
+  ['CASH_REJECTED', 'Solicitudes de efectivo rechazadas'],
   ['PAYMENT_REJECTED', 'Pago rechazado'],
   ['CANCELLED_BY_CLIENT', 'Cancelados por el cliente'],
   ['CANCELLED_BY_BUSINESS', 'Cancelados por la estética'],
@@ -35,7 +37,7 @@ function matchesFilter(item, filter, canReviewTransfers) {
     || (canReviewTransfers && item.status === 'PENDING_TRANSFER_VALIDATION' && Boolean(item.proofId));
   if (filter === 'PAST') return new Date(item.endsAt || item.startsAt).getTime() < Date.now();
   if (filter === 'UPCOMING') return new Date(item.startsAt).getTime() >= Date.now()
-    && !['EXPIRED', 'PAYMENT_REJECTED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
+    && !['EXPIRED', 'PAYMENT_REJECTED', 'CASH_REJECTED', 'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'].includes(item.status);
   return item.status === filter;
 }
 
@@ -47,6 +49,7 @@ export default function StaffPendingBookings({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [approving, setApproving] = useState(null);
+  const [viewingProof, setViewingProof] = useState(null);
   const [busy, setBusy] = useState(false);
   const [approveError, setApproveError] = useState('');
   // Fuera del panel (sin Outlet) no hay contador que actualizar.
@@ -112,11 +115,11 @@ export default function StaffPendingBookings({
         {item.heldUntil && <p>Plazo: {formatDateTime(item.heldUntil, 'short')}</p>}
       </div>
       <div className="booking-pending-actions">
-        {item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers
-          && <button className="button button--secondary" type="button"
-          onClick={() => downloadTransferProof(item.proofId).catch((cause) => setError(cause.message))}>
-          Descargar comprobante
-        </button>}
+        {/* Los comprobantes siguen disponibles después de aprobar o rechazar la transferencia.
+            El backend solo envía los que esta sesión puede ver (ADMIN todos; colaborador, los de su
+            profesional). Aprobar depende del estado del turno y es solo de ADMIN. */}
+        <TransferProofButtons item={item}
+          onView={(proof, index, total) => setViewingProof({ item, proof, index, total })} />
         {((canReviewTransfers && item.status === 'PENDING_ADMIN_APPROVAL') || item.status === 'PENDING_CASH_APPROVAL'
           || (item.status === 'PENDING_TRANSFER_VALIDATION' && item.proofId && canReviewTransfers)) &&
           <button className="button button--primary" type="button" disabled={busy}
@@ -128,5 +131,6 @@ export default function StaffPendingBookings({
     </article>)}
     {approving && <ApproveBookingDialog item={approving} busy={busy} error={approveError}
       showProfessional={canReviewTransfers} onConfirm={approve} onClose={() => setApproving(null)} />}
+    {viewingProof && <TransferProofDialog {...viewingProof} onClose={() => setViewingProof(null)} />}
   </div>;
 }

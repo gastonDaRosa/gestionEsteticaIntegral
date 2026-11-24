@@ -3,6 +3,7 @@ package com.gestionesteticaintegral.bookings.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -18,8 +19,10 @@ import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.notifications.service.BookingRescheduleNoticeService;
+import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.PaymentProofRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
@@ -31,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BookingRescheduleService {
     private final BookingRepository bookings;
+    private final PaymentProofRepository proofs;
     private final UserRepository users;
     private final AuditLogRepository auditLogs;
     private final AgendaService agenda;
@@ -45,7 +49,7 @@ public class BookingRescheduleService {
         var now = LocalDateTime.now(agendaClock);
         var starts = agenda.availableStarts(booking.getProfessionalService(), date, bookingId).stream()
                 .filter(start -> start.isAfter(now) && !start.equals(booking.getStartsAt())).toList();
-        return new BookingReschedule.Options(StaffBookingPending.from(booking, null), starts);
+        return new BookingReschedule.Options(StaffBookingPending.from(booking, null, proofs(bookingId)), starts);
     }
 
     public BookingReschedule.Result reschedule(UUID userId, Role role, UUID bookingId, BookingReschedule.Request request) {
@@ -71,9 +75,13 @@ public class BookingRescheduleService {
             booking.reschedule(start, end);
             auditLogs.save(new AuditLog(actor, "Booking:RESCHEDULE", bookingId,
                     previous, window(booking), agendaClock.instant()));
-            return StaffBookingPending.from(booking, null);
+            return StaffBookingPending.from(booking, null, proofs(bookingId));
         });
         return new BookingReschedule.Result(updated, notices.enqueue(bookingId));
+    }
+
+    private List<TransferProofSummary> proofs(UUID bookingId) {
+        return proofs.findBookingProofsByBookingIds(List.of(bookingId)).stream().map(TransferProofSummary::from).toList();
     }
 
     private static void requireEligible(Booking booking, UUID userId, Role role) {

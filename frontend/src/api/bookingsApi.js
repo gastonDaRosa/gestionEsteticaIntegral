@@ -154,11 +154,14 @@ export function rejectTransfer(proofId, reason) {
   });
 }
 
-/** Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. */
-// Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
-/** @param {string} proofId */
+/**
+ * Trae el archivo del comprobante con la sesión actual, para verlo o descargarlo. El backend lo
+ * entrega a ADMIN, a la clienta de la reserva y al colaborador de su profesional.
+ * Los comprobantes pueden pesar varios MB: se les da más tiempo que al resto de los pedidos.
+ * @param {string} proofId
+ */
 export async function fetchTransferProof(proofId) {
-  const response = await apiFetch('/admin/transfers/' + encodeURIComponent(proofId) + '/file', {
+  const response = await apiFetch('/transfer-proofs/' + encodeURIComponent(proofId) + '/file', {
     timeoutMs: 60000,
   });
   return response.blob();
@@ -171,17 +174,6 @@ export async function fetchTransferProof(proofId) {
 export function proofFileName(proofId, type) {
   return 'comprobante-' + proofId + (type === 'application/pdf' ? '.pdf'
     : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg');
-}
-
-/** @param {string} proofId */
-export async function downloadTransferProof(proofId) {
-  const blob = await fetchTransferProof(proofId);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = proofFileName(proofId, blob.type);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 /** @param {string} bookingId */

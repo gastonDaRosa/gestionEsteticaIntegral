@@ -3,7 +3,6 @@ package com.gestionesteticaintegral.payments.controller;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.payments.dto.TransferReviewRejection;
+import com.gestionesteticaintegral.payments.service.TransferProofAccessService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
 
 import lombok.RequiredArgsConstructor;
@@ -26,19 +26,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TransferReviewController {
     private final TransferReviewService reviews;
+    private final TransferProofAccessService access;
 
     @GetMapping("/pending")
     public List<TransferReviewPending> pending() { return reviews.pending(); }
 
     @GetMapping("/{proofId}/file")
     public ResponseEntity<byte[]> file(@PathVariable UUID proofId) {
-        byte[] content = reviews.content(proofId);
-        String mime = content.length >= 4 && content[0] == '%'
-                ? "application/pdf" : content.length >= 8 && (content[0] & 0xff) == 0x89
-                ? "image/png" : content.length >= 12 && content[0] == 'R'
-                ? "image/webp" : "image/jpeg";
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(mime))
-                .header("Content-Disposition", "inline; filename=\"comprobante\"").body(content);
+        return access.file(proofId).toResponse();
     }
 
     @PostMapping("/{proofId}/approve")

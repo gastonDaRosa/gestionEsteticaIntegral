@@ -5,9 +5,7 @@ import {
   approveCashBooking,
   approveWithoutUpfrontBooking,
   approveTransfer,
-  fetchTransferProof,
   getStaffBookings,
-  proofFileName,
   rejectTransfer,
 } from '../../../api/bookingsApi.js';
 import {
@@ -25,6 +23,7 @@ import Button from '../../../components/ui/Button.jsx';
 import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import TransferProofDialog from '../components/TransferProofDialog.jsx';
 import Toast from '../components/Toast.jsx';
 
 const OTHER_REASON = 'Otro';
@@ -94,41 +93,6 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
           </Button>
         </div>
       </form>
-    </Dialog>
-  );
-}
-
-function ProofDialog({ item, onClose }) {
-  const [file, setFile] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    let url = null;
-    fetchTransferProof(item.proofId)
-      .then((blob) => {
-        if (!active) return;
-        url = URL.createObjectURL(blob);
-        setFile({ url, type: blob.type });
-      })
-      .catch((cause) => { if (active) setError(cause.message || 'No pudimos abrir el comprobante.'); });
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [item.proofId]);
-
-  return (
-    <Dialog title={`Comprobante de ${item.clientName}`} onClose={onClose} size="lg"
-      footer={file && <a className="button button--secondary" href={file.url}
-        download={proofFileName(item.proofId, file.type)}>Descargar comprobante</a>}>
-      {!file && !error && <p role="status">Cargando comprobante…</p>}
-      {error && <p role="alert" className="admin-alert">{error}</p>}
-      {file && <div className="proof-preview">
-        {file.type === 'application/pdf'
-          ? <iframe src={file.url} title={`Comprobante de ${item.clientName} en PDF`} />
-          : <img src={file.url} alt={`Comprobante de transferencia de ${item.clientName}`} />}
-      </div>}
     </Dialog>
   );
 }
@@ -260,7 +224,7 @@ export default function AdminPendingPage() {
           'Comprobante rechazado. El turno se canceló y el horario quedó libre.',
         )} />}
       <Toast message={notice} onDismiss={() => setNotice('')} />
-      {dialog?.type === 'proof' && <ProofDialog item={dialog.item} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'proof' && <TransferProofDialog item={dialog.item} onClose={() => setDialog(null)} />}
     </section>
   );
 }

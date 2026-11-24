@@ -8,6 +8,8 @@ import useApi from '../../../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
 import BookingRescheduleDialog from '../components/BookingRescheduleDialog.jsx';
+import TransferProofButtons from '../components/TransferProofButtons.jsx';
+import TransferProofDialog from '../components/TransferProofDialog.jsx';
 import Dialog from '../components/Dialog.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -38,7 +40,7 @@ function weekTitle(start) {
     : `${dayMonth.format(start)} al ${dayMonth.format(end)}`;
 }
 
-function BookingDetail({ item, isAdmin, onClose, onReschedule }) {
+function BookingDetail({ item, isAdmin, onClose, onReschedule, onViewProof }) {
   const deadline = ['PENDING_ADMIN_APPROVAL', 'PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
     ? deadlineLabel(item.heldUntil) : null;
   return (
@@ -58,6 +60,9 @@ function BookingDetail({ item, isAdmin, onClose, onReschedule }) {
         <div><dt>Reserva</dt><dd className="mono">{bookingReference(item.bookingId)}</dd></div>
         {deadline && <div><dt>Plazo</dt><dd>{deadline}</dd></div>}
       </dl>
+      {item.proofs?.length > 0 && <div className="admin-actions">
+        <TransferProofButtons item={item} onView={onViewProof} />
+      </div>}
     </Dialog>
   );
 }
@@ -66,6 +71,7 @@ function WeekView({ professionalId, isAdmin }) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selected, setSelected] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [viewingProof, setViewingProof] = useState(null);
   const [result, setResult] = useState(null);
   const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
   const { data, error: loadError, reload, setData } = useApi(loadBookings, { keepData: true });
@@ -130,8 +136,11 @@ function WeekView({ professionalId, isAdmin }) {
       {result && <p role={result.noticeQueued ? 'status' : 'alert'} className="admin-alert">
         {result.noticeQueued ? 'La reserva fue reprogramada.' : 'La reserva fue reprogramada, pero no se pudo registrar el aviso al cliente.'}
       </p>}
-      {selected && !rescheduling && <BookingDetail item={selected} isAdmin={isAdmin}
-        onClose={() => setSelected(null)} onReschedule={() => { setResult(null); setRescheduling(true); }} />}
+      {selected && !rescheduling && !viewingProof && <BookingDetail item={selected} isAdmin={isAdmin}
+        onClose={() => setSelected(null)} onReschedule={() => { setResult(null); setRescheduling(true); }}
+        onViewProof={(proof, index, total) => setViewingProof({ item: selected, proof, index, total })} />}
+      {/* Al cerrar el comprobante se vuelve al detalle del turno. */}
+      {viewingProof && <TransferProofDialog {...viewingProof} onClose={() => setViewingProof(null)} />}
       {selected && rescheduling && <BookingRescheduleDialog item={selected}
         onClose={() => { setRescheduling(false); setSelected(null); reload(); }}
         onSaved={(updated) => {

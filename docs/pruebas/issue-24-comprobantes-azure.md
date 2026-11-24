@@ -135,8 +135,19 @@ endpoints que corresponden a esa versión:
   desplegadas al 24/11): clientes y colaboradores pueden tener acceso a sus
   propios comprobantes. La prueba de rechazo debe usar un usuario sin permiso
   sobre **ese** comprobante (otra cuenta cliente o un colaborador de otro
-  profesional), no cualquier usuario no ADMIN. Antes de ejecutarla, completar
-  esta sección con el endpoint y la respuesta esperada de esa versión.
+  profesional), no cualquier usuario no ADMIN. Esas versiones exponen:
+
+  | Endpoint | Quién lo obtiene (200) | Sin permiso sobre ese comprobante | Sin sesión |
+  | --- | --- | --- | --- |
+  | `GET /api/v1/admin/transfers/{proofId}/file` | ADMIN | 403 (cualquier rol no ADMIN) | 401 |
+  | `GET /api/v1/transfer-proofs/{proofId}/file` | ADMIN, la clienta de la reserva y el colaborador de su profesional | 404 "Comprobante no encontrado" (no revela si existe) | 401 |
+
+  En ambos, si el comprobante existe pero falta su archivo, la respuesta es
+  404 con `code` `PROOF_FILE_MISSING` y el backend registra
+  `Falta el archivo del comprobante <proofId>`. Ante esa respuesta, revisar el
+  montaje y mantener la issue abierta; no atribuirla automáticamente al disco
+  efímero. Confirmar con el paso 1 que la imagen desplegada es la que incluye
+  estos endpoints antes de usarlos.
 
 ## 7. Requisitos antes de la prueba funcional
 

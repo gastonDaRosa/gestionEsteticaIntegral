@@ -19,5 +19,7 @@ public record ServiceRequest(
         @Digits(integer = 10, fraction = 2, message = "La seña admite 10 enteros y 2 decimales") BigDecimal currentDeposit,
         @Size(max = 4000) String description,
         @Size(max = 4000) String conditions,
-        @Min(0) @Max(1440) Integer waitingMinutes) {
+        @Min(0) @Max(1440) Integer waitingMinutes,
+        // Jornada Especial. Al editar, null conserva el valor actual.
+        Boolean specialDay) {
 }

@@ -78,6 +78,46 @@ function RestrictionForm({ value, services, onApply, onCancel }) {
   );
 }
 
+const emptySpecialDay = () => ({ id: crypto.randomUUID(), date: '', startTime: '09:00', endTime: '18:00' });
+
+/** Jornada Especial: un día y horario en que solo se reservan los servicios marcados como de jornada. */
+function SpecialDayForm({ value, onApply, onCancel }) {
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState('');
+  const dirty = JSON.stringify(draft) !== JSON.stringify(value);
+  const change = (field, next) => setDraft((current) => ({ ...current, [field]: next }));
+  function submit(event) {
+    event.preventDefault();
+    if (draft.startTime >= draft.endTime) {
+      setError('La hora de inicio debe ser anterior a la de fin.');
+      return;
+    }
+    onApply(draft);
+  }
+  return (
+    <Dialog title={value.date ? 'Modificar jornada especial' : 'Nueva jornada especial'} onClose={onCancel} mobileClose={false}
+      dirty={dirty} description="Los cambios se guardan al confirmar la configuración de la agenda.">
+      <form className="agenda-editor" onSubmit={submit} aria-label="Configurar jornada especial">
+        <label className="admin-field">Día<input type="date" required value={draft.date} data-autofocus
+          onChange={(event) => change('date', event.target.value)} /></label>
+        <div className="agenda-fields">
+          <label className="admin-field">Hora de inicio<input type="time" required value={draft.startTime}
+            onChange={(event) => change('startTime', event.target.value)} /></label>
+          <label className="admin-field">Hora de fin<input type="time" required value={draft.endTime}
+            onChange={(event) => change('endTime', event.target.value)} /></label>
+        </div>
+        <p className="admin-muted">Ese día solo se reservan los servicios de Jornada Especial, en bloques de su duración
+          desde la hora de inicio, aunque el centro esté cerrado. Los demás servicios no se reservan en todo el día.</p>
+        {error && <p role="alert" className="admin-alert">{error}</p>}
+        <div className="admin-dialog__footer admin-dialog__footer--split">
+          <Button variant="secondary" data-dialog-dismiss>Cancelar jornada</Button>
+          <Button type="submit">Agregar a los cambios</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 const shortDays = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 const time = (value) => value.slice(0, 5).replace(/^0/, '');
 
@@ -176,6 +216,7 @@ function AgendaContent() {
   const [denied, setDenied] = useState(false);
   const [stale, setStale] = useState(false);
   const [editingDay, setEditingDay] = useState(null);
+  const [editingSpecial, setEditingSpecial] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -228,6 +269,7 @@ function AgendaContent() {
       setConfirming(false);
     } finally { setSaving(false); }
   }
+  const specialDays = draft?.specialDays ?? [];
   const dirty = snapshot && JSON.stringify(draft) !== JSON.stringify(snapshot.definition);
   if (denied) return <section className="admin-page"><h1>Acceso restringido</h1><p>No tenés permisos para administrar la agenda.</p></section>;
   return (
@@ -241,7 +283,7 @@ function AgendaContent() {
       }}>Recargar agenda</Button>}
       {!loading && draft && <>
         <form onSubmit={requestSave} aria-label="Horario habitual">
-          <fieldset className="admin-section" disabled={saving || confirming || Boolean(editing) || editingDay !== null || stale}>
+          <fieldset className="admin-section" disabled={saving || confirming || Boolean(editing) || Boolean(editingSpecial) || editingDay !== null || stale}>
             <legend className="admin-section__legend">Horario habitual semanal</legend>
             <p className="admin-muted">Un día sin franjas queda cerrado. Las restricciones no amplían el horario habitual.</p>
             <ul className="hours-week">
@@ -296,6 +338,29 @@ function AgendaContent() {
                 </div>
               </li>)}
             </ul>
+            <div className="admin-section__header">
+              <h2>Jornada Especial</h2>
+              <Button variant="secondary" onClick={() => { setEditingSpecial(emptySpecialDay()); setError(''); }}>Nueva jornada</Button>
+            </div>
+            <p className="admin-muted">
+              {services.some((service) => service.specialDay)
+                ? `Servicios de jornada: ${services.filter((service) => service.specialDay).map((service) => service.name).join(', ')}.`
+                : 'Ningún servicio está marcado como de Jornada Especial. Marcalo desde Servicios.'}
+            </p>
+            {!specialDays.length && <p className="admin-empty">No hay jornadas especiales configuradas.</p>}
+            <ul className="agenda-list admin-list" aria-label="Jornadas especiales">
+              {specialDays.map((day) => <li key={day.id} className="admin-card">
+                <strong>Jornada especial</strong>
+                <p>{day.date} · {day.startTime.slice(0, 5)} a {day.endTime.slice(0, 5)}</p>
+                <div className="admin-actions">
+                  <Button variant="secondary" onClick={() => { setEditingSpecial(day); setError(''); }}>Modificar jornada</Button>
+                  <Button variant="ghost" onClick={() => {
+                    changeDraft({ ...draft, specialDays: specialDays.filter((item) => item.id !== day.id) });
+                    setNotice('Jornada quitada de los cambios. Confirmá el guardado para aplicar la eliminación.');
+                  }}>Quitar jornada</Button>
+                </div>
+              </li>)}
+            </ul>
             <div className={`save-bar${dirty ? ' save-bar--floating' : ''}`}>
               <span className="save-bar__status" aria-live="polite">{dirty ? 'Tenés cambios sin guardar' : 'Todo guardado'}</span>
               <Button variant="secondary" disabled={!dirty} onClick={() => {
@@ -317,12 +382,19 @@ function AgendaContent() {
               : [...draft.restrictions, restriction] });
             setEditing(null);
           }} />}
+        {editingSpecial && <SpecialDayForm key={editingSpecial.id} value={editingSpecial}
+          onCancel={() => setEditingSpecial(null)} onApply={(day) => {
+            const exists = specialDays.some((item) => item.id === day.id);
+            changeDraft({ ...draft, specialDays: exists
+              ? specialDays.map((item) => item.id === day.id ? day : item) : [...specialDays, day] });
+            setEditingSpecial(null);
+          }} />}
         {confirming && <Dialog title="Confirmar configuración" busy={saving} onClose={() => setConfirming(false)} mobileClose={false}
           footer={<>
             <Button variant="secondary" disabled={saving} onClick={() => setConfirming(false)}>Volver a editar</Button>
             <Button disabled={saving} onClick={confirmSave}>{saving ? 'Guardando…' : 'Confirmar y guardar'}</Button>
           </>}>
-          <p>Se guardarán el horario habitual, la antelación y las restricciones.</p>
+          <p>Se guardarán el horario habitual, la antelación, las restricciones y las jornadas especiales.</p>
           <p className="admin-warning">Los cambios incompatibles con reservas vigentes se rechazarán.</p>
         </Dialog>}
       </>}

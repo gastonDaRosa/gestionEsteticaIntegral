@@ -25,6 +25,7 @@
  * @property {string | null} description
  * @property {string | null} conditions
  * @property {number} waitingMinutes
+ * @property {boolean} [specialDay]
  * @property {boolean} paymentConditionsConfigured
  */
 

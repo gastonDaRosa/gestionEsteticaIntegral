@@ -14,6 +14,7 @@ import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import InfoTip from '../../../components/ui/InfoTip.jsx';
 import '../../../styles/admin-services.css';
 import Toast from '../components/Toast.jsx';
 
@@ -90,14 +91,14 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
               defaultValue={values?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
             {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
           </div>)}
-          <div className="service-field">
-            <label className="agenda-check" htmlFor="service-specialDay">
-              <input id="service-specialDay" name="specialDay" type="checkbox" defaultChecked={Boolean(values?.specialDay)}
-                aria-describedby="service-specialDay-help" /> Servicio de Jornada Especial
+          <div className="service-flag">
+            <label htmlFor="service-specialDay">
+              <input id="service-specialDay" name="specialDay" type="checkbox" defaultChecked={Boolean(values?.specialDay)} />
+              Servicio de Jornada Especial
             </label>
-            <span id="service-specialDay-help" className="admin-muted">
+            <InfoTip label="Qué es un servicio de Jornada Especial">
               Solo se reserva dentro de una jornada especial de Horarios del centro, en bloques de su duración más la espera.
-            </span>
+            </InfoTip>
           </div>
         </fieldset>
         <p>Los medios de pago se administran en la configuración de pagos.</p>

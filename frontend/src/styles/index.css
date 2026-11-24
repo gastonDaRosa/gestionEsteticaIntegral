@@ -455,3 +455,33 @@ h2 {
 
 /* Referencias cortas (número de reserva): mismo formato en el sitio y en el panel. */
 .mono { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+
+/* Ayuda con "i": la burbuja es absoluta para no alterar el diseño al aparecer. */
+.info-tip { position: relative; display: inline-flex; vertical-align: middle; }
+.info-tip__button {
+  display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; padding: 0;
+  border: 1.5px solid var(--color-muted); border-radius: 50%; background: transparent;
+  color: var(--color-muted); font: italic 700 0.75rem/1 Georgia, serif; cursor: help;
+}
+.info-tip__button:hover, .info-tip__button:focus-visible { border-color: var(--color-primary); color: var(--color-primary); }
+.info-tip__bubble {
+  position: absolute; z-index: 20; bottom: calc(100% + 0.5rem); left: 50%; width: max-content; max-width: min(16rem, 70vw);
+  padding: 0.6rem 0.75rem; border-radius: 0.5rem; background: var(--color-text); color: var(--color-surface);
+  font-size: 0.8125rem; font-weight: 400; line-height: 1.4; text-align: left; box-shadow: 0 6px 18px rgba(28, 20, 48, 0.18);
+  opacity: 0; visibility: hidden; transform: translate(-50%, 0.25rem); pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+.info-tip__bubble::after {
+  content: ''; position: absolute; top: 100%; left: 50%; margin-left: -0.35rem;
+  border: 0.35rem solid transparent; border-top-color: var(--color-text);
+}
+.info-tip:hover .info-tip__bubble, .info-tip:focus-within .info-tip__bubble {
+  opacity: 1; visibility: visible; transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) { .info-tip__bubble { transition: none; } }
+@media (max-width: 600px) {
+  /* En pantallas angostas el ícono suele quedar a la derecha: la burbuja se abre hacia la izquierda. */
+  .info-tip__bubble { left: auto; right: -0.5rem; transform: translateY(0.25rem); }
+  .info-tip:hover .info-tip__bubble, .info-tip:focus-within .info-tip__bubble { transform: none; }
+  .info-tip__bubble::after { left: auto; right: 0.6rem; margin-left: 0; }
+}

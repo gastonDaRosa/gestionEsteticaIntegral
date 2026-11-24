@@ -151,7 +151,7 @@ it('si Mercado Pago no abre, lleva al detalle para reintentar sin duplicar la re
   renderPage();
   await screen.findByText('Facial');
   fireEvent.click(screen.getByRole('button', { name: 'Reservar y pagar' }));
-  expect(await screen.findByText(/Mercado Pago no respondió/)).toHaveTextContent('/mis-turnos/' + result.bookingId);
+  expect(await screen.findByText(/No pudimos abrir Mercado Pago/)).toHaveTextContent('/mis-turnos/' + result.bookingId);
   expect(requestBooking).toHaveBeenCalledTimes(1);
 });
 

@@ -58,7 +58,7 @@ public class BookingCancellationService {
             if (!CancellationPolicy.allowsSelfService(booking.getStartsAt(), now)) {
                 throw new BusinessRuleException("CANCELLATION_TOO_LATE",
                         "Faltan menos de 24 horas para tu turno. Para cancelarlo, escribile a la estética "
-                                + "por WhatsApp. La seña no es reembolsable.");
+                                + "por WhatsApp.");
             }
 
             var previous = booking.getStatus().name();

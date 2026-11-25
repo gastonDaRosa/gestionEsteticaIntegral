@@ -153,7 +153,7 @@ class BookingCancellationIntegrationTest {
         moveStart(lateId, LocalDateTime.now(agendaClock).plusHours(23));
         assertThatThrownBy(() -> cancellations.cancelOwn(late.userId(), lateId))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("WhatsApp");
+                .hasMessageContaining("comunicate con la estética");
         assertThat(load(lateId).getStatus()).isEqualTo(BookingStatus.CONFIRMED);
     }
 

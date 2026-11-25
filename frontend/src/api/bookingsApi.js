@@ -83,6 +83,16 @@ export function getMyBooking(bookingId, signal) {
 }
 
 /**
+ * Cancela una reserva propia (CU14). Repetirlo devuelve la misma reserva cancelada sin efectos nuevos.
+ * Con menos de 24 horas el servidor responde 422 (CANCELLATION_TOO_LATE); si ya no se puede cancelar, 409.
+ * @param {string} bookingId
+ * @returns {Promise<import('./types.js').BookingCancellationResult>}
+ */
+export function cancelMyBooking(bookingId) {
+  return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/cancellation', { method: 'POST' });
+}
+
+/**
  * @param {string | null} professionalId
  * @param {AbortSignal} [signal]
  * @returns {Promise<import('./types.js').StaffBooking[]>}

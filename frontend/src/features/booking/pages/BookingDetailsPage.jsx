@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { getBankTransferSettings, getMyBooking, uploadTransferProof } from '../../../api/bookingsApi.js';
+import {
+  cancelMyBooking, getBankTransferSettings, getMyBooking, uploadTransferProof,
+} from '../../../api/bookingsApi.js';
 import OnlinePaymentPanel from '../components/OnlinePaymentPanel.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { bookingReference, bookingSteps, isHoldExpired } from '../bookingState.js';
+import { availableActions, bookingReference, bookingSteps, isHoldExpired } from '../bookingState.js';
 import { whatsappLink } from '../../../config/contact.js';
 import useApi from '../../../hooks/useApi.js';
 import useNow from '../../../hooks/useNow.js';
@@ -13,10 +15,12 @@ import { formatMoney, formatMoneyShort } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
 import { bookingStatusInfo, paymentStatusLabel } from '../bookingStatus.js';
 import BookingProgress from '../components/BookingProgress.jsx';
+import CancelBookingDialog from '../components/CancelBookingDialog.jsx';
 import CopyField from '../components/CopyField.jsx';
 import ProofUpload from '../components/ProofUpload.jsx';
 import StatusChip from '../components/StatusChip.jsx';
 import TransferProofsPanel from '../components/TransferProofsPanel.jsx';
+import Button from '../../../components/ui/Button.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 
 const METHOD_LABELS = {
@@ -77,6 +81,51 @@ function TransferStep({ booking, settings, onUploaded, now }) {
   );
 }
 
+/**
+ * Cancelar el turno (CU14): botón y confirmación si faltan 24 horas o más; si faltan menos,
+ * el aviso de E2 para comunicarse con la estética. Si el servidor rechaza (409 o 422), su mensaje manda
+ * aunque el front haya mostrado el botón, y se recarga la reserva para ver el estado real.
+ */
+function CancelBooking({ booking, now, onCancelled, onRejected }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { cancel, cancelLate } = availableActions(booking, now);
+
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await cancelMyBooking(booking.bookingId);
+      setConfirming(false);
+      onCancelled(result);
+    } catch (cause) {
+      if (cause.status === 409 || cause.status === 422) {
+        setConfirming(false);
+        onRejected(cause.message);
+      } else {
+        setError(cause.message || 'No pudimos cancelar el turno. Intentá nuevamente.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (cancelLate) {
+    return <p className="notice notice--warning">
+      Faltan menos de 24 horas para tu turno, así que ya no se puede cancelar desde acá.
+      Para cancelarlo, comunicate con la estética.
+    </p>;
+  }
+  if (!cancel) return null;
+  return <div className="client-cancel">
+    <p className="fine-print">¿No vas a poder venir? Podés cancelar hasta 24 horas antes del turno.</p>
+    <Button variant="secondary" onClick={() => { setError(''); setConfirming(true); }}>Cancelar turno</Button>
+    {confirming && <CancelBookingDialog booking={booking} busy={busy} error={error}
+      onConfirm={confirm} onClose={() => setConfirming(false)} />}
+  </div>;
+}
+
 /** "Tu turno": estado en pasos, qué falta y hasta cuándo, y los datos del turno. */
 export default function BookingDetailsPage() {
   const { bookingId } = useParams();
@@ -84,6 +133,7 @@ export default function BookingDetailsPage() {
   const now = useNow();
   const loadBooking = useCallback((signal) => getMyBooking(bookingId, signal), [bookingId]);
   const { data: booking, error: loadError, setData: setBooking } = useApi(loadBooking);
+  const [cancelNotice, setCancelNotice] = useState(null);
   const error = loadError && (loadError.status === 404
     ? 'No encontramos esta reserva en tu cuenta.' : 'No pudimos cargar esta reserva.');
 
@@ -96,6 +146,17 @@ export default function BookingDetailsPage() {
   async function reload() {
     // El estado nuevo ("Transferencia en revisión") ya le cuenta a la clienta que llegó.
     setBooking(await getMyBooking(bookingId));
+  }
+
+  function cancelled(result) {
+    setBooking(result.booking);
+    setCancelNotice({ ok: true, text: result.noticeQueued
+      ? 'Cancelaste el turno. Ya le avisamos a la estética.' : 'Cancelaste el turno.' });
+  }
+
+  async function cancelRejected(message) {
+    setCancelNotice({ ok: false, text: message });
+    try { await reload(); } catch { /* Se mantiene la reserva que ya se veía. */ }
   }
 
   const whatsapp = booking && whatsappLink(`Hola, te escribo por mi reserva ${bookingReference(booking.bookingId)} `
@@ -112,7 +173,9 @@ export default function BookingDetailsPage() {
     {error && <div className="notice notice--error" role="alert">{error}</div>}
     {!error && !booking && <p role="status">Cargando reserva…</p>}
     {booking && <>
-      {state?.justBooked && <p className="notice notice--success" role="status">
+      {cancelNotice && <p className={`notice ${cancelNotice.ok ? 'notice--success' : 'notice--error'}`}
+        role={cancelNotice.ok ? 'status' : 'alert'}>{cancelNotice.text}</p>}
+      {state?.justBooked && !cancelNotice && <p className="notice notice--success" role="status">
         Listo, te guardamos el horario. {pending ? 'Falta un paso para confirmarlo.' : 'Te avisamos cuando quede confirmado.'}
       </p>}
       {/* En la PC el paso de pago va a la derecha; en el celular queda debajo del estado. */}
@@ -141,6 +204,9 @@ export default function BookingDetailsPage() {
           {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
           <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
         </dl>
+
+        <CancelBooking booking={booking} now={now}
+          onCancelled={cancelled} onRejected={cancelRejected} />
 
         <div className="detail-links">
           {canAddToCalendar && (opensCalendarFiles() ? <button type="button" className="text-button"

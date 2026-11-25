@@ -599,3 +599,26 @@ fieldset:disabled .payment-option { cursor: default; }
 .payment-result .summary-card { display: grid; gap: 0.3rem; justify-items: start; }
 .payment-result .summary-card .detail-facts { width: 100%; margin-top: 0.5rem; }
 .payment-result__actions { display: grid; gap: 0.6rem; }
+
+/* ---------- Cancelar turno (CU14) ---------- */
+.client-cancel { display: grid; gap: 0.5rem; justify-items: start; }
+.client-dialog .client-danger-button { background: var(--color-error); color: #fff; }
+.client-dialog .client-danger-button:hover { background: var(--color-error-text); }
+.client-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.client-dialog::backdrop { background: rgba(28, 20, 48, 0.5); }
+.client-dialog__surface { display: grid; gap: 0.75rem; padding: 1.25rem; }
+.client-dialog__surface h2 { font-size: 1.125rem; margin: 0; }
+.client-dialog__subject { color: var(--color-muted); font-size: 0.9375rem; margin: 0; }
+.client-dialog__notes { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.4rem; font-size: 0.9375rem; }
+.client-dialog__actions { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 0.5rem; }
+@media (max-width: 480px) {
+  .client-dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }
+  .client-dialog__actions .button { flex: 1 1 100%; }
+}

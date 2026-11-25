@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyBookingsPage from './MyBookingsPage.jsx';
 import BookingDetailsPage from './BookingDetailsPage.jsx';
 import {
-  fetchTransferProof, getMyBooking, getMyBookings, getOnlinePaymentAttempts, proofFileName, uploadTransferProof,
+  cancelMyBooking, fetchTransferProof, getMyBooking, getMyBookings, getOnlinePaymentAttempts, proofFileName, uploadTransferProof,
 } from '../../../api/bookingsApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 
@@ -18,6 +18,7 @@ vi.mock('../../../api/bookingsApi.js', () => ({
   startMercadoPagoCheckout: vi.fn(),
   fetchTransferProof: vi.fn(),
   proofFileName: vi.fn(),
+  cancelMyBooking: vi.fn(),
 }));
 
 const bookingId = '223e4567-e89b-42d3-a456-426614174000';
@@ -188,4 +189,74 @@ it('sin comprobantes enviados no muestra la sección', async () => {
   open('/mis-turnos/' + past.bookingId);
   expect(await screen.findByRole('heading', { name: 'Masaje' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: /Comprobantes? enviados?/ })).toBeNull();
+});
+
+describe('cancelar el turno (CU14)', () => {
+  const confirmed = { ...booking, status: 'CONFIRMED', heldUntil: null, transferDetails: null,
+    paymentStatus: 'APPROVED' };
+
+  it('pide confirmación con las consecuencias y no cancela si la clienta vuelve atrás', async () => {
+    getMyBooking.mockResolvedValue(confirmed);
+    open('/mis-turnos/' + bookingId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar turno' }));
+
+    const dialog = screen.getByRole('dialog', { name: '¿Cancelar tu turno?' });
+    expect(within(dialog).getByText(/se libera/)).toBeTruthy();
+    expect(within(dialog).getByText(/devolución o dejarlo a favor/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Volver' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(cancelMyBooking).not.toHaveBeenCalled();
+  });
+
+  it('al confirmar cancela, muestra el estado nuevo y ya no ofrece cancelar', async () => {
+    getMyBooking.mockResolvedValue(confirmed);
+    cancelMyBooking.mockResolvedValue({ booking: { ...confirmed, status: 'CANCELLED_BY_CLIENT' }, noticeQueued: true });
+    open('/mis-turnos/' + bookingId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar turno' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, cancelar turno' }));
+
+    expect(await screen.findByText('Cancelaste el turno. Ya le avisamos a la estética.')).toBeTruthy();
+    expect(cancelMyBooking).toHaveBeenCalledWith(bookingId);
+    expect(screen.getByText('Reserva cancelada')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancelar turno' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('si el servidor lo rechaza muestra su mensaje y recarga la reserva', async () => {
+    // La reserva cambió en el servidor mientras la clienta tenía la página abierta.
+    getMyBooking.mockResolvedValueOnce(confirmed).mockResolvedValueOnce({ ...confirmed, status: 'ATTENDED' });
+    cancelMyBooking.mockRejectedValue(Object.assign(new Error('Esta reserva ya no se puede cancelar.'), { status: 409 }));
+    open('/mis-turnos/' + bookingId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar turno' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, cancelar turno' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta reserva ya no se puede cancelar.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getMyBooking).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Atención realizada')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancelar turno' })).toBeNull();
+  });
+
+  it('un error de conexión se muestra dentro de la confirmación para reintentar', async () => {
+    getMyBooking.mockResolvedValue(confirmed);
+    cancelMyBooking.mockRejectedValue(Object.assign(new Error('Sin conexión.'), { status: 0 }));
+    open('/mis-turnos/' + bookingId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar turno' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sí, cancelar turno' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Sin conexión.');
+    expect(within(dialog).getByRole('button', { name: 'Sí, cancelar turno' })).toBeEnabled();
+  });
+
+  it('con menos de 24 horas no muestra el botón y explica que se cancela por WhatsApp', async () => {
+    const soon = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    getMyBooking.mockResolvedValue({ ...confirmed, startsAt: local });
+    open('/mis-turnos/' + bookingId);
+
+    expect(await screen.findByText(/ya no se puede cancelar desde acá/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancelar turno' })).toBeNull();
+  });
 });

@@ -57,8 +57,7 @@ public class BookingCancellationService {
             var now = LocalDateTime.now(agendaClock);
             if (!CancellationPolicy.allowsSelfService(booking.getStartsAt(), now)) {
                 throw new BusinessRuleException("CANCELLATION_TOO_LATE",
-                        "Faltan menos de 24 horas para tu turno. Para cancelarlo, escribile a la estética "
-                                + "por WhatsApp.");
+                        "Faltan menos de 24 horas para tu turno. Para cancelarlo, comunicate con la estética.");
             }
 
             var previous = booking.getStatus().name();

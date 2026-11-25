@@ -774,6 +774,11 @@
 .week-day h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; text-transform: capitalize; }
 .week-day--today { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
 .week-day__today { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--color-primary); color: #fff; font-size: 0.7rem; text-transform: none; }
+/* Jornada Especial: mismo estilo que "Hoy", en un rosa-violeta (malva) que acompaña la paleta y destaca sin parecer un error. */
+.week-day__tags { display: inline-flex; gap: 0.25rem; margin-left: auto; }
+.week-day--special { border-color: var(--color-special); box-shadow: inset 0 0 0 1px var(--color-special); background: var(--color-special-bg); }
+.week-day--today.week-day--special { border-color: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-special); }
+.week-day__special { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--color-special-strong); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
 .week-day ul { display: grid; gap: 0.4rem; list-style: none; margin: 0; padding: 0; }
 .agenda-slot {
   display: grid;

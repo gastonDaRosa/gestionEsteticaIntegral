@@ -348,7 +348,7 @@ function AgendaContent() {
                 : 'Ningún servicio está marcado como de Jornada Especial. Marcalo desde Servicios.'}
             </p>
             {!specialDays.length && <p className="admin-empty">No hay jornadas especiales configuradas.</p>}
-            <ul className="agenda-list admin-list" aria-label="Jornadas especiales">
+            <ul className="agenda-list agenda-list--special admin-list" aria-label="Jornadas especiales">
               {specialDays.map((day) => <li key={day.id} className="admin-card">
                 <strong>Jornada especial</strong>
                 <p>{day.date} · {day.startTime.slice(0, 5)} a {day.endTime.slice(0, 5)}</p>

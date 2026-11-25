@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
+import { getAgenda } from '../../../api/agendaApi.js';
 import { getLatePaymentIncidents, getStaffBookings } from '../../../api/bookingsApi.js';
 import { bookingReference } from '../../booking/bookingState.js';
 import useApi from '../../../hooks/useApi.js';
@@ -67,7 +68,26 @@ function BookingDetail({ item, isAdmin, onClose, onReschedule, onViewProof }) {
   );
 }
 
+/** Fecha local en formato YYYY-MM-DD, como guarda la agenda las jornadas especiales. */
+function localDateKey(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+/** Días con Jornada Especial. Si la agenda no se puede leer, la semana se muestra igual, sin marcarlos. */
+function useSpecialDays() {
+  const [dates, setDates] = useState(() => new Set());
+  useEffect(() => {
+    let active = true;
+    getAgenda().then((snapshot) => {
+      if (active) setDates(new Set((snapshot?.definition?.specialDays ?? []).map((day) => day.date)));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  return dates;
+}
+
 function WeekView({ professionalId, isAdmin }) {
+  const specialDays = useSpecialDays();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selected, setSelected] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
@@ -106,11 +126,18 @@ function WeekView({ professionalId, isAdmin }) {
         {days.map((day) => {
           const items = active.filter((item) => isSameDay(item.startsAt, day));
           const today = isSameDay(day, new Date());
+          const special = specialDays.has(localDateKey(day));
           return (
-            <li key={day.toISOString()} className={`week-day${today ? ' week-day--today' : ''}`}>
+            <li key={day.toISOString()}
+              className={`week-day${today ? ' week-day--today' : ''}${special ? ' week-day--special' : ''}`}>
               <h3>
                 {dayName.format(day)}
-                {today && <span className="week-day__today">Hoy</span>}
+                {(today || special) && <span className="week-day__tags">
+                  {today && <span className="week-day__today">Hoy</span>}
+                  {special && <span className="week-day__special" title="Jornada Especial">
+                    <span aria-hidden="true">JE</span><span className="sr-only">Jornada Especial</span>
+                  </span>}
+                </span>}
               </h3>
               {items.length === 0 ? <p className="week-day__empty">Sin turnos</p> : <ul>
                 {items.map((item) => (

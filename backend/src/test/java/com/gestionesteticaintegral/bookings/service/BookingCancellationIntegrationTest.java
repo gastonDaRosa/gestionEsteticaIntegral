@@ -1,0 +1,308 @@
+package com.gestionesteticaintegral.bookings.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.gestionesteticaintegral.TestcontainersConfiguration;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.domain.AgendaDefinition;
+import com.gestionesteticaintegral.domain.AuditLog;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.Booking;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.Client;
+import com.gestionesteticaintegral.domain.DepositType;
+import com.gestionesteticaintegral.domain.PaymentChoice;
+import com.gestionesteticaintegral.domain.PaymentConditions;
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentMode;
+import com.gestionesteticaintegral.domain.PaymentStatus;
+import com.gestionesteticaintegral.domain.Professional;
+import com.gestionesteticaintegral.domain.ProfessionalAvailability;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.RegistrationSource;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.TreatmentService;
+import com.gestionesteticaintegral.domain.User;
+import com.gestionesteticaintegral.identity.service.JwtService;
+import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
+import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCheckoutService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoOrdersClient;
+import com.gestionesteticaintegral.payments.service.MercadoPagoWebhookService;
+import com.gestionesteticaintegral.repository.AuditLogRepository;
+import com.gestionesteticaintegral.repository.NotificationRepository;
+import com.gestionesteticaintegral.repository.PaymentRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
+import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
+
+import jakarta.persistence.EntityManager;
+
+/** CU14 (#30): la clienta cancela una reserva propia desde la web. */
+@SpringBootTest(properties = {
+        "app.integrations.mercado-pago.webhook-secret=integration-test-secret",
+        "app.integrations.mercado-pago.application-id=application-test-456",
+        "app.integrations.mercado-pago.seller-user-id=seller-test-123"
+})
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
+class BookingCancellationIntegrationTest {
+    @Autowired BookingCancellationService cancellations;
+    @Autowired BookingRequestService requests;
+    @Autowired AgendaService agenda;
+    @Autowired BankTransferSettingsService transferSettings;
+    @Autowired AuditLogRepository auditLogs;
+    @Autowired NotificationRepository notifications;
+    @Autowired PaymentRepository payments;
+    @Autowired EntityManager entities;
+    @Autowired TransactionTemplate transactions;
+    @Autowired Clock agendaClock;
+    @Autowired com.gestionesteticaintegral.repository.PaymentSettingsRepository paymentSettingsRepository;
+    @Autowired MockMvc mvc;
+    @Autowired JwtService jwt;
+    @Autowired MercadoPagoCheckoutService mercadoPagoCheckouts;
+    @Autowired MercadoPagoWebhookService mercadoPagoWebhooks;
+    @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
+    @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
+
+    private record Fixture(UUID clientId, UUID userId, UUID offeringId, LocalDateTime startsAt) { }
+
+    @BeforeEach void enableBankTransfer() {
+        transferSettings.update(new BankTransferSettingsDetails(true,
+                "Banco de prueba", "Estética", "Cuenta corriente", "12345", "UYU", ""));
+        transactions.executeWithoutResult(status -> paymentSettingsRepository.lockCurrent().orElseThrow()
+                .update(true, true, true, 12, 24));
+        when(mercadoPagoClient.isConfigured()).thenReturn(true);
+    }
+
+    @Test void confirmedBookingIsCancelledAuditedNotifiedAndFreesTheSlot() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 10, 10, 0));
+        var bookingId = book(fixture);
+        confirm(bookingId);
+
+        var result = cancellations.cancelOwn(fixture.userId(), bookingId);
+
+        assertThat(result.booking().status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(result.noticeQueued()).isTrue();
+        var booking = load(bookingId);
+        assertThat(booking.getCancelledAt()).isNotNull();
+        assertThat(booking.getHeldUntil()).isNull();
+        assertThat(auditLogs.findByEntityId(bookingId)).extracting(AuditLog::getEntity, AuditLog::getNewState)
+                .contains(org.assertj.core.groups.Tuple.tuple("Booking:CANCEL", "CANCELLED_BY_CLIENT:WEB"));
+        assertThat(notifications.findAll()).anySatisfy(notice -> {
+            assertThat(notice.getEventType()).isEqualTo("BOOKING_CANCELLED");
+            assertThat(notice.getBooking().getId()).isEqualTo(bookingId);
+        });
+        // Criterio 3: el horario queda libre y otra clienta lo puede pedir.
+        var other = createClient();
+        var again = requests.request(new BookingRequestCommand(other, fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null));
+        assertThat(again.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+    }
+
+    @Test void pendingRequestWithoutPaymentIsCancelledWithoutCreatingPayments() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 11, 10, 0));
+        var bookingId = book(fixture);
+
+        var result = cancellations.cancelOwn(fixture.userId(), bookingId);
+
+        assertThat(result.booking().status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(result.booking().paymentStatus()).isNull();
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(bookingId)).isEmpty();
+    }
+
+    @Test void allowsExactlyTwentyFourHoursAndRejectsLessWithoutChangingTheBooking() {
+        var exact = fixture(LocalDateTime.of(2036, 3, 12, 10, 0));
+        var exactId = book(exact);
+        confirm(exactId);
+        // Un minuto de margen: entre que se fija el horario y se cancela corre el reloj real.
+        moveStart(exactId, LocalDateTime.now(agendaClock).plusHours(24).plusMinutes(1));
+        assertThat(cancellations.cancelOwn(exact.userId(), exactId).booking().status())
+                .isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+
+        var late = fixture(LocalDateTime.of(2036, 3, 13, 10, 0));
+        var lateId = book(late);
+        confirm(lateId);
+        moveStart(lateId, LocalDateTime.now(agendaClock).plusHours(23));
+        assertThatThrownBy(() -> cancellations.cancelOwn(late.userId(), lateId))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("WhatsApp");
+        assertThat(load(lateId).getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test void anotherClientsBookingLooksLikeItDoesNotExist() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 14, 10, 0));
+        var bookingId = book(fixture);
+        var stranger = userOf(createClient());
+
+        assertThatThrownBy(() -> cancellations.cancelOwn(stranger, bookingId))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> cancellations.cancelOwn(stranger, UUID.randomUUID()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(load(bookingId).getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+    }
+
+    @Test void finishedBookingCannotBeCancelled() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 15, 10, 0));
+        var bookingId = book(fixture);
+        transactions.executeWithoutResult(status -> entities.find(Booking.class, bookingId)
+                .expire(LocalDateTime.now(agendaClock).plusYears(20)));
+
+        assertThatThrownBy(() -> cancellations.cancelOwn(fixture.userId(), bookingId))
+                .isInstanceOf(ConflictException.class);
+        assertThat(load(bookingId).getStatus()).isEqualTo(BookingStatus.EXPIRED);
+    }
+
+    @Test void secondSubmitReturnsTheSameResultWithoutAuditingOrNotifyingAgain() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 16, 10, 0));
+        var bookingId = book(fixture);
+        confirm(bookingId);
+
+        var first = cancellations.cancelOwn(fixture.userId(), bookingId);
+        var second = cancellations.cancelOwn(fixture.userId(), bookingId);
+
+        assertThat(second.booking().status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(first.noticeQueued()).isTrue();
+        assertThat(second.noticeQueued()).isFalse();
+        assertThat(auditLogs.findByEntityId(bookingId))
+                .filteredOn(log -> log.getEntity().equals("Booking:CANCEL")).hasSize(1);
+        assertThat(notifications.findAll())
+                .filteredOn(notice -> notice.getBooking() != null && notice.getBooking().getId().equals(bookingId)
+                        && notice.getEventType().equals("BOOKING_CANCELLED")).hasSize(1);
+    }
+
+    /** Criterio 4: Mercado Pago acredita después de que la clienta canceló. */
+    @Test void paymentApprovedAfterCancellationIsBlockedAndBookingStaysCancelled() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 18, 10, 0));
+        var bookingId = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.FULL, null))
+                .bookingId();
+        var orderId = "ORDTST-" + bookingId;
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                orderId, "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(fixture.userId(), bookingId);
+
+        cancellations.cancelOwn(fixture.userId(), bookingId);
+        when(mercadoPagoClient.get(orderId)).thenReturn(new MercadoPagoOrdersClient.OrderSnapshot(
+                orderId, bookingId.toString(), "UYU", new BigDecimal("1000.00"), new BigDecimal("1000.00"),
+                "processed", "accredited", "seller-test-123", "application-test-456"));
+
+        assertThat(mercadoPagoWebhooks.process(orderId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        var details = cancellations.cancelOwn(fixture.userId(), bookingId).booking();
+        assertThat(details.status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+    }
+
+    @Test void httpEndpointCancelsAndMapsErrors() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 17, 10, 0));
+        var bookingId = book(fixture);
+        var token = transactions.execute(status -> jwt.generateToken(entities.find(User.class, fixture.userId())));
+        var strangerToken = transactions.execute(status -> jwt.generateToken(
+                entities.find(Client.class, createClient()).getUser()));
+
+        mvc.perform(post("/api/v1/bookings/" + bookingId + "/cancellation")
+                        .header("Authorization", "Bearer " + strangerToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/bookings/" + bookingId + "/cancellation")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.status").value("CANCELLED_BY_CLIENT"));
+        mvc.perform(post("/api/v1/bookings/" + bookingId + "/cancellation"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private UUID book(Fixture fixture) {
+        return requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null)).bookingId();
+    }
+
+    private void confirm(UUID bookingId) {
+        transactions.executeWithoutResult(status -> entities.find(Booking.class, bookingId).confirm());
+    }
+
+    private void moveStart(UUID bookingId, LocalDateTime start) {
+        transactions.executeWithoutResult(status -> {
+            var booking = entities.find(Booking.class, bookingId);
+            booking.reschedule(start, start.plusMinutes(60));
+        });
+    }
+
+    private Booking load(UUID bookingId) {
+        return transactions.execute(status -> entities.find(Booking.class, bookingId));
+    }
+
+    private UUID userOf(UUID clientId) {
+        return transactions.execute(status -> entities.find(Client.class, clientId).getUser().getId());
+    }
+
+    private UUID createClient() {
+        return transactions.execute(status -> {
+            var phone = "09" + ThreadLocalRandom.current().nextInt(1_000_000, 9_999_999);
+            var user = User.registerCustomer("cancel-" + UUID.randomUUID() + "@example.test", phone);
+            entities.persist(user);
+            var client = new Client(user, "Cliente", "Cancelación", RegistrationSource.WEB);
+            entities.persist(client);
+            entities.flush();
+            return client.getId();
+        });
+    }
+
+    /** Agenda, profesional, servicio publicado con seña y una clienta con teléfono (para el aviso). */
+    private Fixture fixture(LocalDateTime start) {
+        var clientId = createClient();
+        return transactions.execute(status -> {
+            if (agenda.get().version() < 0) {
+                var hours = java.util.stream.IntStream.rangeClosed(1, 7)
+                        .mapToObj(day -> new AgendaDefinition.WeeklySlot(day,
+                                LocalTime.of(9, 0), LocalTime.of(18, 0))).toList();
+                agenda.replace(-1, new AgendaDefinition(hours, List.of(), 1));
+            }
+            var user = User.createAdministrativeUser("professional-" + UUID.randomUUID() + "@example.test",
+                    null, Role.COLLABORATOR);
+            entities.persist(user);
+            var professional = new Professional(user, "Profesional de prueba");
+            entities.persist(professional);
+            var price = new BigDecimal("1000.00");
+            var deposit = new BigDecimal("200.00");
+            var treatment = new TreatmentService("Tratamiento de prueba", 60, price, deposit);
+            treatment.configurePaymentConditions(new PaymentConditions(
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit, true, false, true, price));
+            treatment.publish();
+            entities.persist(treatment);
+            var offering = new ProfessionalService(professional, treatment, AvailabilityMode.GENERAL);
+            entities.persist(offering);
+            entities.persist(new ProfessionalAvailability(professional, start.getDayOfWeek(),
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), start.toLocalDate(), start.toLocalDate()));
+            entities.flush();
+            var userId = entities.find(Client.class, clientId).getUser().getId();
+            return new Fixture(clientId, userId, offering.getId(), start);
+        });
+    }
+}

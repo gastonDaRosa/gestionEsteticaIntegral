@@ -1,14 +1,5 @@
 package com.gestionesteticaintegral.bookings.controller;
 
-import com.gestionesteticaintegral.bookings.dto.BookingPreviewResponse;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
-import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
-
-import com.gestionesteticaintegral.bookings.service.BookingPreviewService;
-import com.gestionesteticaintegral.bookings.service.BookingQueryService;
-import com.gestionesteticaintegral.bookings.service.BookingRequestService;
-import com.gestionesteticaintegral.payments.service.TransferProofService;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -38,6 +29,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.gestionesteticaintegral.bookings.dto.BookingPreviewResponse;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
+import com.gestionesteticaintegral.bookings.service.BookingCancellationService;
+import com.gestionesteticaintegral.bookings.service.BookingPreviewService;
+import com.gestionesteticaintegral.bookings.service.BookingQueryService;
+import com.gestionesteticaintegral.bookings.service.BookingRequestService;
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.PaymentMethod;
@@ -45,6 +43,7 @@ import com.gestionesteticaintegral.domain.RegistrationSource;
 import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
+import com.gestionesteticaintegral.payments.service.TransferProofService;
 import com.gestionesteticaintegral.repository.ClientRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.config.SecurityConfig;
@@ -67,6 +66,7 @@ class BookingControllerTest {
     @MockitoBean ClientRepository clients;
     @MockitoBean JwtService jwtService;
     @MockitoBean UserRepository users;
+    @MockitoBean BookingCancellationService cancellations;
 
     @BeforeEach void givenAuthenticatedClient() {
         var user = User.registerCustomer("booking-client@example.test", null);

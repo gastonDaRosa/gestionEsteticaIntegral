@@ -25,6 +25,10 @@
   --color-warning-text: #7a4b00;
   --color-warning-bg: #fff1d6;
   --color-neutral-bg: #f1f0f3;
+  /* Jornada Especial: rosa-violeta (malva), de la misma familia que el violeta principal. */
+  --color-special: #c27a9f;
+  --color-special-strong: #9b4575;
+  --color-special-bg: #fdf4f8;
   --color-backdrop: rgba(28, 20, 48, 0.5);
   --shadow-card: 0 1px 3px rgba(41, 38, 62, 0.06);
   --shadow-overlay: 0 24px 64px rgba(28, 20, 48, 0.28);

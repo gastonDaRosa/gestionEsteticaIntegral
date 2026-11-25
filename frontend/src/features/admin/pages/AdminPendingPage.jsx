@@ -23,6 +23,7 @@ import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
+import PaymentProcessingReview from '../components/PaymentProcessingReview.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
 import Toast from '../components/Toast.jsx';
@@ -182,7 +183,7 @@ export default function AdminPendingPage() {
       {items && items.length > 0 && <FilterChips label="Filtrar pendientes" options={filters}
         value={filter} onChange={setFilter} />}
       {items && visible.length === 0 && <p className="admin-empty">
-        {items.length === 0 ? 'No hay turnos esperando aprobación. Todo al día.' : 'No hay pendientes con este filtro.'}
+        {items.length === 0 ? 'No hay turnos esperando aprobación.' : 'No hay pendientes con este filtro.'}
       </p>}
       {visible && visible.length > 0 && <ul className="pending-list" aria-label="Turnos por aprobar">
         {visible.map((item) => {
@@ -224,6 +225,8 @@ export default function AdminPendingPage() {
           );
         })}
       </ul>}
+
+      {isAdmin && <PaymentProcessingReview />}
 
       {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}
         showProfessional={isAdmin} onClose={() => setDialog(null)}

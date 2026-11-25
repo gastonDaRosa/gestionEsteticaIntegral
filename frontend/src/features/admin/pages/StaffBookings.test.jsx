@@ -5,12 +5,14 @@ import AdminBookingsPage from './AdminBookingsPage.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
+import { getAgenda } from '../../../api/agendaApi.js';
 import {
   approveCashBooking, fetchTransferProof, getLatePaymentIncidents, getStaffBookings, proofFileName,
 } from '../../../api/bookingsApi.js';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
+vi.mock('../../../api/agendaApi.js', () => ({ getAgenda: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
   approveTransfer: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
@@ -24,7 +26,10 @@ const first = {
 };
 
 afterEach(() => vi.resetAllMocks());
-beforeEach(() => getLatePaymentIncidents.mockResolvedValue([]));
+beforeEach(() => {
+  getLatePaymentIncidents.mockResolvedValue([]);
+  getAgenda.mockResolvedValue({ version: 1, definition: { specialDays: [] } });
+});
 
 it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
   getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
@@ -303,4 +308,31 @@ it('desde el detalle de la agenda semanal se ve el comprobante y se vuelve al tu
   expect(fetchTransferProof).toHaveBeenCalledWith('proof-approved');
   fireEvent.click(within(proofDialog).getByRole('button', { name: 'Cerrar' }));
   expect(screen.getByRole('dialog', { name: 'Cliente Aprobada' })).toBeTruthy();
+});
+
+it('marca en la semana los días de Jornada Especial con el tag JE', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([]);
+  getStaffBookings.mockResolvedValue([]);
+  const today = new Date();
+  const key = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  getAgenda.mockResolvedValue({ version: 1, definition: { specialDays: [
+    { id: 'je-1', date: key, startTime: '09:00:00', endTime: '18:00:00' }] } });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  const tag = await screen.findByText('Jornada Especial', { selector: '.sr-only' });
+  const day = tag.closest('li');
+  expect(day.className).toContain('week-day--special');
+  expect(day.className).toContain('week-day--today');
+  expect(within(day).getByText('Hoy')).toBeTruthy();
+  expect(document.querySelectorAll('.week-day--special')).toHaveLength(1);
+});
+
+it('si no puede leer la agenda, muestra la semana sin marcar jornadas', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([]);
+  getStaffBookings.mockResolvedValue([]);
+  getAgenda.mockRejectedValue(new Error('sin permiso'));
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  expect((await screen.findAllByText('Sin turnos')).length).toBe(7);
+  expect(document.querySelector('.week-day--special')).toBeNull();
 });

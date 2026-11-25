@@ -50,3 +50,13 @@
   .agenda-week, .agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .agenda-week .agenda-day { margin: 0; }
 }
+
+/* Jornada Especial: cada jornada en una sola fila (título, fecha y horario, acciones). */
+.agenda-page .agenda-list--special { grid-template-columns: minmax(0, 1fr); }
+.agenda-list--special li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; }
+.agenda-list--special li > strong {
+  flex: none; padding: 0.3rem 0.6rem; font-size: 0.875rem;
+  border-color: var(--color-special); background: var(--color-special-bg); color: var(--color-special-strong);
+}
+.agenda-page .agenda-list--special li > p { margin: 0; flex: 1 1 auto; }
+.agenda-list--special .admin-actions { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }

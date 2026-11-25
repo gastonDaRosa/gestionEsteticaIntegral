@@ -1,31 +1,32 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
-
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Comparator;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.gestionesteticaintegral.repository.BookingRepository;
-import com.gestionesteticaintegral.repository.PaymentRepository;
-import com.gestionesteticaintegral.repository.PaymentProofRepository;
-import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
-import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
-import com.gestionesteticaintegral.repository.OnlinePaymentContinuationRepository;
-import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.Payment;
+import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
+import com.gestionesteticaintegral.repository.BookingRepository;
+import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
+import com.gestionesteticaintegral.repository.OnlinePaymentContinuationRepository;
+import com.gestionesteticaintegral.repository.PaymentProofRepository;
+import com.gestionesteticaintegral.repository.PaymentRepository;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class BookingQueryService {
     private final BookingRepository bookings;
@@ -58,7 +59,10 @@ public class BookingQueryService {
     @Transactional(readOnly = true)
     public BookingQueryDetails mineById(UUID userId, UUID bookingId) {
         var booking = bookings.findOwnedById(bookingId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
+                .orElseThrow(() -> {
+                    log.warn("Booking {} not found for user {}", bookingId, userId);
+                    return new ResourceNotFoundException("Reserva no encontrada");
+                });
         var payment = payments.findByBookingIdOrderByCreatedAtDesc(bookingId).stream()
                 .findFirst().orElse(null);
         if (booking.getPaymentMethod() == PaymentMethod.MERCADO_PAGO)

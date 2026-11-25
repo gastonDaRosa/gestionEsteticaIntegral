@@ -94,3 +94,26 @@ export function bookingTone(booking) {
 export function statusTone(booking) {
   return statusRow(booking)[3];
 }
+
+const NO_PAYMENT_LABELS = {
+  NO_UPFRONT: 'No requiere pago anticipado',
+  CASH: 'Se paga en efectivo al asistir',
+  BANK_TRANSFER: 'Todavía no registramos tu pago',
+  MERCADO_PAGO: 'Todavía no registramos tu pago'
+};
+const PAYMENT_STATUS_LABELS = {
+  PENDING: 'Pendiente',
+  PENDING_VALIDATION: 'En revisión',
+  PENDING_COLLECTION:'A cobrar en el local',
+  APPROVED: 'Aprobado',
+  APPROVED_BUT_BLOCKED: 'Aprobado, la estética lo está revisando',
+  REJECTED: 'Rechazado',
+  REFUNDED: 'Devuelto',
+  COMPENSATED: 'Compensado por la estética'
+};
+/** Situación del pago, separada del estado de la reserva (CU13 pasos 5 y 9, A3, E4). @param {BookingLike} booking */
+export function paymentStatusLabel(booking) {
+  if (!booking.paymentStatus)
+    return NO_PAYMENT_LABELS[booking.paymentMethod] || 'Respaldada con cuponera';
+  return PAYMENT_STATUS_LABELS[booking.paymentStatus] || 'Estado del pago no disponible';
+}

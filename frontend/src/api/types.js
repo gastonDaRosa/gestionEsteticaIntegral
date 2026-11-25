@@ -138,6 +138,14 @@
  */
 
 /**
+ * Respuesta de POST /bookings/{id}/cancellation (bookings/dto/BookingCancellationResult).
+ * noticeQueued indica si quedó registrado el aviso a la estética.
+ * @typedef {object} BookingCancellationResult
+ * @property {MyBooking} booking
+ * @property {boolean} noticeQueued
+ */
+
+/**
  * Turno visto por el personal (bookings/dto/StaffBookingPending).
  * @typedef {object} StaffBooking
  * @property {string} bookingId

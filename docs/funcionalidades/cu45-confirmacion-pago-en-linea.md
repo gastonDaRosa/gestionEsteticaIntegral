@@ -78,8 +78,10 @@ el temporizador; las pruebas invocan los mismos procesadores de la cola persiste
 | GET | `/api/v1/admin/mercado-pago/continuations?page=0` | Continuaciones pendientes o en revisión; lotes de 25. |
 | POST | `/api/v1/admin/mercado-pago/continuations/{id}/retry` | Reintenta una continuación PENDING sin consultar al proveedor ni generar otro cobro. |
 
-Las rutas administrativas exigen ADMIN. La configuración de pagos incorpora el
-seguimiento de turnos pendientes de confirmación o coordinación. Los registros de
+Las rutas administrativas exigen ADMIN. La pantalla Pendientes incorpora el
+seguimiento de turnos pendientes de confirmación o coordinación. La lista se
+actualiza cada cinco segundos mientras la pestaña está visible, al volver a ella
+y después de un reintento administrativo. Los registros de
 verificación se conservan para diagnóstico mediante la API administrativa. Los clientes consultan únicamente
 sus reservas; el DTO agrega paymentContinuationStatus sin exponer la evidencia interna.
 

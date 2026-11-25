@@ -63,6 +63,18 @@ it('Pendientes ordena por plazo y aprueba con confirmación en un modal', async 
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('Pendientes muestra el seguimiento de pagos en línea a administradores', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([]);
+  getPaymentContinuations.mockResolvedValue([
+    { id: 'review-1', bookingId: 'booking-1', status: 'REVIEW', amount: 100, currency: 'UYU' },
+  ]);
+  renderInPanel(<AdminPendingPage />);
+
+  const review = screen.getByRole('region', { name: 'Turnos sin confirmar con pago aprobado' });
+  expect(await within(review).findByText(/Requiere coordinación/)).toBeInTheDocument();
+});
+
 it('rechaza efectivo al asistir con motivo opcional y actualiza la bandeja', async () => {
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
   getStaffBookings.mockResolvedValueOnce([{ ...cash, cashHistory: { previousBookings: 3, noShows: 1 } }])
@@ -71,6 +83,8 @@ it('rechaza efectivo al asistir con motivo opcional y actualiza la bandeja', asy
   const refreshPending = renderInPanel(<AdminPendingPage />);
 
   expect(await screen.findByText(/Reservas anteriores: 3/)).toHaveTextContent('Inasistencias: 1');
+  expect(screen.queryByRole('region', { name: 'Turnos sin confirmar con pago aprobado' })).not.toBeInTheDocument();
+  expect(getPaymentContinuations).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Rechazar turno de Ana Pérez' }));
   expect(rejectCashBooking).not.toHaveBeenCalled();
   fireEvent.submit(screen.getByRole('form', { name: 'Rechazar solicitud en efectivo' }));
@@ -172,6 +186,8 @@ it('Pagos guarda los datos bancarios y queda restringido para colaboradores', as
   savePaymentSettings.mockImplementation(async (value) => value);
   const view = render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
   fireEvent.change(await screen.findByLabelText('Banco'), { target: { value: 'Itaú' } });
+  expect(screen.queryByRole('region', { name: 'Turnos sin confirmar con pago aprobado' })).not.toBeInTheDocument();
+  expect(getPaymentContinuations).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
   expect(await screen.findByText('Configuración de pagos guardada.')).toBeTruthy();
   expect(savePaymentSettings).toHaveBeenCalledWith(expect.objectContaining({ accounts: [expect.objectContaining({ bankName: 'Itaú' })] }));

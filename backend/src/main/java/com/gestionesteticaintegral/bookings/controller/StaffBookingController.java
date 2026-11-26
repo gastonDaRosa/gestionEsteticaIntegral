@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingCancellation;
+import com.gestionesteticaintegral.bookings.service.StaffBookingCancellationService;
 import com.gestionesteticaintegral.bookings.dto.CashBookingRejection;
 import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
 import com.gestionesteticaintegral.bookings.service.BookingRescheduleService;
@@ -33,6 +35,21 @@ import lombok.RequiredArgsConstructor;
 public class StaffBookingController {
     private final StaffBookingService bookings;
     private final BookingRescheduleService reschedules;
+
+    private final StaffBookingCancellationService cancellations;
+
+    @GetMapping("/{bookingId}/cancellation")
+    public StaffBookingCancellation.Preview cancellationPreview(@AuthenticationPrincipal UUID userId,
+            Authentication authentication, @PathVariable UUID bookingId) {
+        return cancellations.preview(userId, role(authentication), bookingId);
+    }
+
+    @PostMapping("/{bookingId}/cancellation")
+    public StaffBookingCancellation.Result cancel(@AuthenticationPrincipal UUID userId,
+            Authentication authentication, @PathVariable UUID bookingId,
+            @Valid @RequestBody StaffBookingCancellation.Request request) {
+        return cancellations.cancel(userId, role(authentication), bookingId, request);
+    }
 
     @GetMapping("/{bookingId}/reschedule")
     public BookingReschedule.Options rescheduleOptions(@AuthenticationPrincipal UUID userId,

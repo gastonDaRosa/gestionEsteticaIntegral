@@ -4,6 +4,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import AdminPendingPage from './AdminPendingPage.jsx';
 import AdminHomePage from './AdminHomePage.jsx';
 import AdminPaymentsPage from './AdminPaymentsPage.jsx';
+import { getBookingRefunds, recordBookingRefund } from '../../../api/bookingCancellationApi.js';
 import { getPaymentContinuations } from '../../../api/paymentProcessingApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
@@ -12,6 +13,9 @@ import {
 } from '../../../api/bookingsApi.js';
 import { adminNavigation } from '../adminNavigation.js';
 
+vi.mock('../../../api/bookingCancellationApi.js', () => ({
+  getBookingRefunds: vi.fn(), recordBookingRefund: vi.fn(),
+}));
 vi.mock('../../../api/paymentProcessingApi.js', () => ({
   getPaymentContinuations: vi.fn().mockResolvedValue([]),
   retryPaymentContinuation: vi.fn(),
@@ -23,7 +27,10 @@ vi.mock('../../../api/bookingsApi.js', () => ({
   getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(),
 }));
 
-beforeEach(() => { getPaymentContinuations.mockResolvedValue([]); });
+beforeEach(() => {
+  getPaymentContinuations.mockResolvedValue([]);
+  getBookingRefunds.mockResolvedValue([]);
+});
 afterEach(() => vi.resetAllMocks());
 
 const inHours = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
@@ -75,6 +82,39 @@ it('Pendientes muestra el seguimiento de pagos en línea a administradores', asy
   expect(await within(review).findByText(/Requiere coordinación/)).toBeInTheDocument();
 });
 
+it('Pendientes registra devoluciones en una tarjeta separada de las confirmaciones', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([]);
+  getBookingRefunds.mockResolvedValueOnce([{
+    bookingId: 'booking-1', paymentId: 'payment-1', clientName: 'Ana Pérez',
+    serviceName: 'Facial', method: 'BANK_TRANSFER', amount: 200,
+    professionalName: 'Leniza', startsAt: '2035-06-08T10:00:00', endsAt: '2035-06-08T11:00:00',
+    cancelledAt: '2035-06-07T09:00:00', cancelledBy: 'Administradora', cancellationReason: 'Cambio de agenda',
+  }]).mockResolvedValueOnce([]);
+  recordBookingRefund.mockResolvedValue();
+  renderInPanel(<AdminPendingPage />);
+
+  const refunds = screen.getByRole('region', { name: 'Devoluciones pendientes' });
+  const approvals = screen.getByRole('region', { name: 'Turnos sin confirmar con pago aprobado' });
+  expect(await within(refunds).findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
+  expect(within(refunds).getByText(/Facial.*Transferencia/)).toBeInTheDocument();
+  fireEvent.click(within(refunds).getByRole('button', { name: 'Ver cancelación' }));
+  const details = screen.getByRole('dialog', { name: 'Detalle de la cancelación' });
+  expect(within(details).getByText('Cambio de agenda')).toBeInTheDocument();
+  expect(within(details).getByText('Administradora')).toBeInTheDocument();
+  expect(within(details).getByText('Leniza')).toBeInTheDocument();
+  expect(within(details).getByText('Importe acreditado')).toBeInTheDocument();
+  expect(recordBookingRefund).not.toHaveBeenCalled();
+  fireEvent.click(within(details).getByRole('button', { name: 'Cerrar detalle' }));
+  expect(within(approvals).queryByText(/Ana Pérez/)).not.toBeInTheDocument();
+  fireEvent.click(within(refunds).getByRole('button', { name: 'Registrar devolución' }));
+  const dialog = screen.getByRole('dialog', { name: 'Registrar devolución realizada' });
+  fireEvent.change(within(dialog).getByLabelText('Referencia de la devolución'), { target: { value: 'REF-1' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar devolución realizada' }));
+  expect(await within(refunds).findByText('No hay devoluciones pendientes.')).toBeInTheDocument();
+  expect(recordBookingRefund).toHaveBeenCalledWith('booking-1', 'payment-1', 'REF-1');
+});
+
 it('rechaza efectivo al asistir con motivo opcional y actualiza la bandeja', async () => {
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
   getStaffBookings.mockResolvedValueOnce([{ ...cash, cashHistory: { previousBookings: 3, noShows: 1 } }])
@@ -85,6 +125,8 @@ it('rechaza efectivo al asistir con motivo opcional y actualiza la bandeja', asy
   expect(await screen.findByText(/Reservas anteriores: 3/)).toHaveTextContent('Inasistencias: 1');
   expect(screen.queryByRole('region', { name: 'Turnos sin confirmar con pago aprobado' })).not.toBeInTheDocument();
   expect(getPaymentContinuations).not.toHaveBeenCalled();
+  expect(screen.queryByRole('region', { name: 'Devoluciones pendientes' })).not.toBeInTheDocument();
+  expect(getBookingRefunds).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Rechazar turno de Ana Pérez' }));
   expect(rejectCashBooking).not.toHaveBeenCalled();
   fireEvent.submit(screen.getByRole('form', { name: 'Rechazar solicitud en efectivo' }));

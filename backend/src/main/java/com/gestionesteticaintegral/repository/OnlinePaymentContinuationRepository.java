@@ -11,7 +11,9 @@ public interface OnlinePaymentContinuationRepository extends JpaRepository<Onlin
     Optional<OnlinePaymentContinuation> findByOrderId(UUID orderId);
     Optional<OnlinePaymentContinuation> findByOrderBookingId(UUID bookingId);
     java.util.List<OnlinePaymentContinuation> findByOrderBookingIdIn(java.util.List<UUID> bookingIds);
-    org.springframework.data.domain.Page<OnlinePaymentContinuation> findByStatusNot(
+    @Query("select w from OnlinePaymentContinuation w where w.status <> :status "
+            + "and w.order.booking.status <> com.gestionesteticaintegral.domain.BookingStatus.CANCELLED_BY_BUSINESS")
+    org.springframework.data.domain.Page<OnlinePaymentContinuation> findForConfirmationReview(
             com.gestionesteticaintegral.domain.PaymentContinuationStatus status, Pageable page);
     @Query("select w.id from OnlinePaymentContinuation w where w.order.id = :orderId") Optional<UUID> findIdForOrder(UUID orderId);
     @Query("select w.order.booking.id from OnlinePaymentContinuation w where w.id = :id") Optional<UUID> findBookingId(UUID id);

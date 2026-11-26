@@ -63,12 +63,27 @@ public class LateTransferReviewService {
         // Reintento de una revisión ya completada: misma respuesta, sin nuevos eventos ni auditorías.
         if (proof.getReviewStatus() == PaymentProofStatus.ACCEPTED && booking.getStatus() == BookingStatus.CONFIRMED)
             return LateTransferApproval.alreadyConfirmed(proof.getId(), booking.getId());
+        if (proof.getReviewStatus() == PaymentProofStatus.ACCEPTED
+                && booking.getStatus() == BookingStatus.CANCELLED_BY_BUSINESS
+                && proof.getPayment().isRefundable()) {
+            return new LateTransferApproval(proofId, booking.getId(),
+                    LateTransferApproval.Outcome.REFUND_PENDING, booking.getStatus());
+        }
         if (proof.getReviewStatus() != PaymentProofStatus.PENDING)
             throw new BusinessRuleException("TRANSFER_ALREADY_REVIEWED",
                     "Este comprobante ya fue revisado. Los comprobantes rechazados no se vuelven a abrir");
 
         var actor = users.findById(actorId).orElseThrow(() -> new AccessDeniedException("Usuario no autorizado"));
         var now = LocalDateTime.now(agendaClock);
+        if (booking.getStatus() == BookingStatus.CANCELLED_BY_BUSINESS) {
+            proof.getPayment().approve(now, null);
+            proof.getPayment().markApprovedButBlocked("Transferencia acreditada para una reserva cancelada por la estética");
+            proof.accept(now);
+            auditLogs.save(new AuditLog(actor, "Payment:APPROVE_CANCELLED_BOOKING", proof.getPayment().getId(),
+                    "PENDING_VALIDATION", "APPROVED_BUT_BLOCKED", agendaClock.instant()));
+            return new LateTransferApproval(proofId, booking.getId(),
+                    LateTransferApproval.Outcome.REFUND_PENDING, booking.getStatus());
+        }
         if (booking.getStatus() == BookingStatus.PENDING_TRANSFER_VALIDATION) {
             if (booking.getHeldUntil() != null && now.isBefore(booking.getHeldUntil()))
                 throw new BusinessRuleException("TRANSFER_NOT_EXPIRED",

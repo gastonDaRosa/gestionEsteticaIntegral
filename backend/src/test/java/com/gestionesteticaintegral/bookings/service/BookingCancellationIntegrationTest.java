@@ -39,7 +39,12 @@ import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.DepositType;
 import com.gestionesteticaintegral.domain.PaymentChoice;
 import com.gestionesteticaintegral.domain.PaymentConditions;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingCancellation;
+import com.gestionesteticaintegral.domain.Payment;
 import com.gestionesteticaintegral.domain.PaymentMethod;
+import com.gestionesteticaintegral.domain.PaymentPurpose;
+import com.gestionesteticaintegral.payments.service.BookingRefundService;
+import com.gestionesteticaintegral.repository.PaymentResolutionRepository;
 import com.gestionesteticaintegral.domain.PaymentMode;
 import com.gestionesteticaintegral.domain.PaymentStatus;
 import com.gestionesteticaintegral.domain.Professional;
@@ -75,6 +80,9 @@ import jakarta.persistence.EntityManager;
 @Import(TestcontainersConfiguration.class)
 class BookingCancellationIntegrationTest {
     @Autowired BookingCancellationService cancellations;
+    @Autowired StaffBookingCancellationService staffCancellations;
+    @Autowired BookingRefundService refunds;
+    @Autowired PaymentResolutionRepository resolutions;
     @Autowired BookingRequestService requests;
     @Autowired AgendaService agenda;
     @Autowired BankTransferSettingsService transferSettings;
@@ -236,6 +244,63 @@ class BookingCancellationIntegrationTest {
                 .andExpect(jsonPath("$.booking.status").value("CANCELLED_BY_CLIENT"));
         mvc.perform(post("/api/v1/bookings/" + bookingId + "/cancellation"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test void staffCancellationRevalidatesPaymentAndRecordsOnlyCompletedManualRefund() {
+        var fixture = fixture(LocalDateTime.of(2036, 3, 18, 10, 0));
+        var bookingId = book(fixture);
+        confirm(bookingId);
+        var administrator = transactions.execute(status -> {
+            var user = User.createAdministrativeUser("admin-" + UUID.randomUUID() + "@example.test", null, Role.ADMIN);
+            entities.persist(user);
+            return user.getId();
+        });
+        var assigned = transactions.execute(status -> entities.find(ProfessionalService.class, fixture.offeringId())
+                .getProfessional().getUser().getId());
+        assertThatThrownBy(() -> staffCancellations.preview(UUID.randomUUID(), Role.COLLABORATOR, bookingId))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        var first = staffCancellations.preview(assigned, Role.COLLABORATOR, bookingId);
+        assertThat(first.cancellable()).isTrue();
+
+        var paymentId = transactions.execute(status -> {
+            var booking = entities.find(Booking.class, bookingId);
+            var payment = Payment.forBooking(booking, PaymentPurpose.DEPOSIT,
+                    booking.getAgreedDeposit(), LocalDateTime.now(agendaClock));
+            payment.approve(LocalDateTime.now(agendaClock), "pago-verificado");
+            entities.persist(payment);
+            return payment.getId();
+        });
+
+        var stale = staffCancellations.cancel(assigned, Role.COLLABORATOR, bookingId,
+                new StaffBookingCancellation.Request(first.reviewToken(), "Cambio de agenda", null));
+        assertThat(stale.cancelled()).isFalse();
+        assertThat(stale.current().refundAmount()).isEqualByComparingTo("200.00");
+        assertThat(load(bookingId).getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+
+        var cancelled = staffCancellations.cancel(assigned, Role.COLLABORATOR, bookingId,
+                new StaffBookingCancellation.Request(stale.current().reviewToken(), "Cambio de agenda", null));
+        assertThat(cancelled.cancelled()).isTrue();
+        assertThat(cancelled.noticeQueued()).isTrue();
+        assertThat(load(bookingId).getStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(refunds.pending()).filteredOn(item -> item.paymentId().equals(paymentId)).singleElement()
+                .satisfies(item -> {
+                    assertThat(item.professionalName()).isEqualTo("Profesional de prueba");
+                    assertThat(item.startsAt()).isEqualTo(fixture.startsAt());
+                    assertThat(item.cancelledAt()).isNotNull();
+                    assertThat(item.cancelledBy()).startsWith("professional-");
+                    assertThat(item.cancellationReason()).isEqualTo("Cambio de agenda");
+                });
+
+        var again = requests.request(new BookingRequestCommand(createClient(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null));
+        assertThat(again.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+
+        refunds.recordRefund(administrator, bookingId, paymentId, "Comprobante R-34");
+        refunds.recordRefund(administrator, bookingId, paymentId, "Comprobante R-34");
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(refunds.pending()).noneMatch(item -> item.paymentId().equals(paymentId));
+        assertThat(resolutions.findAll()).filteredOn(item -> item.getPayment().getId().equals(paymentId)).hasSize(1);
     }
 
     private UUID book(Fixture fixture) {

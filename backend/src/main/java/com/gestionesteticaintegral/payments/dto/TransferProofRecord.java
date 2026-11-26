@@ -35,6 +35,7 @@ public record TransferProofRecord(UUID proofId, PaymentProofStatus reviewStatus,
                 booking.getStartsAt(), booking.getEndsAt(), booking.getHeldUntil(),
                 proof.getReviewStatus() == PaymentProofStatus.PENDING
                         && (booking.getStatus() == BookingStatus.EXPIRED
+                        || booking.getStatus() == BookingStatus.CANCELLED_BY_BUSINESS
                         || booking.getStatus() == BookingStatus.PENDING_TRANSFER_VALIDATION
                         && booking.getHeldUntil() != null && !now.isBefore(booking.getHeldUntil())));
     }

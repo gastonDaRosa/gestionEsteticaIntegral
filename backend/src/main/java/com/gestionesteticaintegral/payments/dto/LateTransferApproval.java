@@ -9,7 +9,7 @@ import com.gestionesteticaintegral.domain.BookingStatus;
  * completada, sin repetir cambios.
  */
 public record LateTransferApproval(UUID proofId, UUID bookingId, Outcome outcome, BookingStatus bookingStatus) {
-    public enum Outcome { CONFIRMED, ALREADY_CONFIRMED }
+    public enum Outcome { CONFIRMED, ALREADY_CONFIRMED, REFUND_PENDING }
 
     public static LateTransferApproval confirmed(UUID proofId, UUID bookingId) {
         return new LateTransferApproval(proofId, bookingId, Outcome.CONFIRMED, BookingStatus.CONFIRMED);

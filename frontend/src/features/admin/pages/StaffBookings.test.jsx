@@ -5,6 +5,7 @@ import AdminBookingsPage from './AdminBookingsPage.jsx';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
+import { cancelStaffBooking, getCancellationPreview } from '../../../api/bookingCancellationApi.js';
 import { getAgenda } from '../../../api/agendaApi.js';
 import {
   approveCashBooking, fetchTransferProof, getLatePaymentIncidents, getStaffBookings, proofFileName,
@@ -12,6 +13,9 @@ import {
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
+vi.mock('../../../api/bookingCancellationApi.js', () => ({
+  cancelStaffBooking: vi.fn(), getCancellationPreview: vi.fn(),
+}));
 vi.mock('../../../api/agendaApi.js', () => ({ getAgenda: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
@@ -335,4 +339,33 @@ it('si no puede leer la agenda, muestra la semana sin marcar jornadas', async ()
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect((await screen.findAllByText('Sin turnos')).length).toBe(7);
   expect(document.querySelector('.week-day--special')).toBeNull();
+});
+
+it('revisa el nuevo pago antes de confirmar la cancelación administrativa', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  const startsAt = new Date();
+  startsAt.setHours(23, 45, 0, 0);
+  const item = { ...first, startsAt: startsAt.toISOString(), endsAt: startsAt.toISOString(), status: 'CONFIRMED' };
+  const initial = { booking: item, reviewToken: 'initial', cancellable: true, payments: [],
+    refundAmount: 0, reservedSessions: 0 };
+  const changed = { ...initial, reviewToken: 'changed', refundAmount: 200,
+    payments: [{ id: 'payment', status: 'APPROVED', method: 'BANK_TRANSFER', amount: 200 }] };
+  const cancelled = { ...changed, booking: { ...item, status: 'CANCELLED_BY_BUSINESS' }, cancellable: false };
+  getStaffBookings.mockResolvedValueOnce([item]).mockResolvedValue([cancelled.booking]);
+  getCancellationPreview.mockResolvedValue(initial);
+  cancelStaffBooking.mockResolvedValueOnce({ current: changed, cancelled: false })
+    .mockResolvedValueOnce({ current: cancelled, cancelled: true, noticeQueued: true });
+
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /Cliente Uno/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+  fireEvent.change(await screen.findByLabelText('Motivo de la cancelación'), { target: { value: 'Cambio de agenda' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
+  expect(await screen.findByText(/La reserva cambió/)).toBeTruthy();
+  expect(screen.getByText(/Quedará pendiente una devolución manual/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
+  expect(await screen.findByText(/La reserva fue cancelada/)).toBeTruthy();
+  expect(cancelStaffBooking).toHaveBeenLastCalledWith(item.bookingId, {
+    reviewToken: 'changed', reason: 'Cambio de agenda', voucherEffect: null,
+  });
 });

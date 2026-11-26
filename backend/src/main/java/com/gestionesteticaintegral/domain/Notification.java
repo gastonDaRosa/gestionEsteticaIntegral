@@ -54,7 +54,7 @@ public class Notification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(name = "destination_phone", nullable = false, length = 32)
+    @Column(name = "destination_phone", length = 32)
     private String destinationPhone;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -70,7 +70,8 @@ public class Notification {
         this.client = client;
         this.user = user;
         this.eventType = requireText(eventType, "Event type", 100);
-        this.destinationPhone = requireText(destinationPhone, "Destination phone", 32);
+        this.destinationPhone = "BOOKING_CANCELLED_BY_BUSINESS".equals(eventType) && destinationPhone == null
+                ? null : requireText(destinationPhone, "Destination phone", 32);
         this.booking = booking;
         this.createdAt = Objects.requireNonNull(createdAt, "Creation time is required");
         this.channel = WHATSAPP;

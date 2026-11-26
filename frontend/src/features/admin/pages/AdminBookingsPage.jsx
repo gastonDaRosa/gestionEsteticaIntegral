@@ -8,6 +8,7 @@ import { bookingReference } from '../../booking/bookingState.js';
 import useApi from '../../../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
+import StaffBookingCancellationDialog from '../components/StaffBookingCancellationDialog.jsx';
 import BookingRescheduleDialog from '../components/BookingRescheduleDialog.jsx';
 import TransferProofButtons from '../components/TransferProofButtons.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
@@ -41,12 +42,14 @@ function weekTitle(start) {
     : `${dayMonth.format(start)} al ${dayMonth.format(end)}`;
 }
 
-function BookingDetail({ item, isAdmin, onClose, onReschedule, onViewProof }) {
-  const deadline = ['PENDING_ADMIN_APPROVAL', 'PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status)
-    ? deadlineLabel(item.heldUntil) : null;
+function BookingDetail({ item, isAdmin, onClose, onReschedule, onCancel, onViewProof }) {
+  const pending = ['PENDING_ADMIN_APPROVAL', 'PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_TRANSFER_VALIDATION'].includes(item.status);
+  const deadline = pending ? deadlineLabel(item.heldUntil) : null;
+  const canCancel = pending || item.status === 'CONFIRMED';
   return (
     <Dialog title={item.clientName} onClose={onClose}
-      footer={(item.proofs?.length > 0 || item.status === 'CONFIRMED' || needsAction(item, isAdmin)) && <>
+      footer={(item.proofs?.length > 0 || canCancel || needsAction(item, isAdmin)) && <>
+        {canCancel && <button className="button button--danger" type="button" onClick={onCancel}>Cancelar reserva</button>}
         {item.proofs?.length > 0 && <TransferProofButtons item={item} onView={onViewProof} />}
         {item.status === 'CONFIRMED'
           ? <button className="button button--primary" type="button" onClick={onReschedule}>Reprogramar</button>
@@ -91,6 +94,7 @@ function WeekView({ professionalId, isAdmin }) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selected, setSelected] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [viewingProof, setViewingProof] = useState(null);
   const [result, setResult] = useState(null);
   const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
@@ -161,13 +165,28 @@ function WeekView({ professionalId, isAdmin }) {
         <li><span className="agenda-slot--neutral" />Atendido o cerrado</li>
       </ul>}
       {result && <p role={result.noticeQueued ? 'status' : 'alert'} className="admin-alert">
-        {result.noticeQueued ? 'La reserva fue reprogramada.' : 'La reserva fue reprogramada, pero no se pudo registrar el aviso al cliente.'}
+        {result.cancelled
+          ? <>La reserva fue cancelada.{result.current.refundAmount > 0 && ' Quedó una devolución pendiente.'}
+            {!result.noticeQueued && ' El aviso quedó pendiente de un teléfono de contacto.'}</>
+          : result.noticeQueued ? 'La reserva fue reprogramada.' : 'La reserva fue reprogramada, pero no se pudo registrar el aviso al cliente.'}
       </p>}
-      {selected && !rescheduling && !viewingProof && <BookingDetail item={selected} isAdmin={isAdmin}
+      {selected && !rescheduling && !cancelling && !viewingProof && <BookingDetail item={selected} isAdmin={isAdmin}
+        onCancel={() => { setResult(null); setCancelling(true); }}
         onClose={() => setSelected(null)} onReschedule={() => { setResult(null); setRescheduling(true); }}
         onViewProof={(proof, index, total) => setViewingProof({ item: selected, proof, index, total })} />}
       {/* Al cerrar el comprobante se vuelve al detalle del turno. */}
       {viewingProof && <TransferProofDialog {...viewingProof} onClose={() => setViewingProof(null)} />}
+      {selected && cancelling && <StaffBookingCancellationDialog bookingId={selected.bookingId}
+        onClose={() => { setCancelling(false); reload(); }}
+        onCurrent={(current) => setSelected(current)}
+        onSaved={(updated) => {
+          setData((current) => current?.map((item) =>
+            item.bookingId === updated.current.booking.bookingId ? updated.current.booking : item) ?? []);
+          setResult(updated);
+          setCancelling(false);
+          setSelected(null);
+          reload();
+        }} />}
       {selected && rescheduling && <BookingRescheduleDialog item={selected}
         onClose={() => { setRescheduling(false); setSelected(null); reload(); }}
         onSaved={(updated) => {

@@ -125,7 +125,7 @@ function StaffShell() {
       </div>
 
       <nav className="admin-bottom-nav" aria-label="Accesos rápidos">
-        {navigation.daily.map((item) => (
+        {navigation.daily.filter((item) => item.quick !== false).map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end}>
             <span className="admin-bottom-nav__icon">
               <Icon name={item.icon} size={22} />

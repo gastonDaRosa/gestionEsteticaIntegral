@@ -82,15 +82,16 @@ function TransferStep({ booking, settings, onUploaded, now }) {
 }
 
 /**
- * Cancelar el turno (CU14): botón y confirmación si faltan 24 horas o más; si faltan menos,
- * el aviso de E2 para comunicarse con la estética. Si el servidor rechaza (409 o 422), su mensaje manda
- * aunque el front haya mostrado el botón, y se recarga la reserva para ver el estado real.
+ * Cambiar o cancelar el turno (CU14, CU15). Con 24 horas o más: reprogramar (una sola vez) y cancelar,
+ * con su confirmación. Con menos: el aviso para comunicarse con la estética (E2 de CU14, E1 de CU15).
+ * Si el servidor rechaza la cancelación (409 o 422), su mensaje manda aunque el front haya mostrado el
+ * botón, y se recarga la reserva para ver el estado real.
  */
-function CancelBooking({ booking, now, onCancelled, onRejected }) {
+function ManageBooking({ booking, now, onCancelled, onRejected }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { cancel, cancelLate } = availableActions(booking, now);
+  const { cancel, cancelLate, reschedule, rescheduleLate, rescheduleUsed } = availableActions(booking, now);
 
   async function confirm() {
     setBusy(true);
@@ -113,17 +114,38 @@ function CancelBooking({ booking, now, onCancelled, onRejected }) {
 
   if (cancelLate) {
     return <p className="notice notice--warning">
-      Faltan menos de 24 horas para tu turno, así que ya no se puede cancelar desde acá.
-      Para cancelarlo, comunicate con la estética.
+      Faltan menos de 24 horas para tu turno, así que ya no se puede {rescheduleLate
+        ? 'cancelar ni reprogramar' : 'cancelar'} desde acá. Para cambiarlo, comunicate con la estética.
     </p>;
   }
-  if (!cancel) return null;
-  return <div className="client-cancel">
-    <p className="fine-print">¿No vas a poder venir? Podés cancelar hasta 24 horas antes del turno.</p>
-    <Button variant="secondary" onClick={() => { setError(''); setConfirming(true); }}>Cancelar turno</Button>
+  if (!cancel && !reschedule) return null;
+  const hint = reschedule
+    ? '¿Cambió tu agenda? Hasta 24 horas antes podés reprogramar el turno una vez o cancelarlo.'
+    : rescheduleUsed
+      ? 'Ya reprogramaste este turno una vez. Para otro cambio, comunicate con la estética. '
+        + 'Podés cancelarlo hasta 24 horas antes.'
+      : '¿No vas a poder venir? Podés cancelar hasta 24 horas antes del turno.';
+  return <div className="client-manage">
+    <p className="fine-print">{hint}</p>
+    <div className="client-manage__actions">
+      {reschedule && <Button variant="secondary" to={`/mis-turnos/${booking.bookingId}/reprogramar`}>
+        Reprogramar turno</Button>}
+      {cancel && <Button variant="secondary" onClick={() => { setError(''); setConfirming(true); }}>
+        Cancelar turno</Button>}
+    </div>
     {confirming && <CancelBookingDialog booking={booking} busy={busy} error={error}
       onConfirm={confirm} onClose={() => setConfirming(false)} />}
   </div>;
+}
+
+/** Aviso al volver de reprogramar: el resultado, o por qué el servidor no lo permitió. */
+function rescheduleNotice(state) {
+  if (state?.rescheduled) {
+    return { ok: true, text: state.rescheduled.noticeQueued
+      ? 'Listo, cambiamos tu turno. Ya le avisamos a la estética.' : 'Listo, cambiamos tu turno.' };
+  }
+  if (state?.rescheduleError) return { ok: false, text: state.rescheduleError };
+  return null;
 }
 
 /** "Tu turno": estado en pasos, qué falta y hasta cuándo, y los datos del turno. */
@@ -133,7 +155,8 @@ export default function BookingDetailsPage() {
   const now = useNow();
   const loadBooking = useCallback((signal) => getMyBooking(bookingId, signal), [bookingId]);
   const { data: booking, error: loadError, setData: setBooking } = useApi(loadBooking);
-  const [cancelNotice, setCancelNotice] = useState(null);
+  // Lo que pasó con la última acción: cancelar acá o reprogramar en su página (llega por el estado de la ruta).
+  const [cancelNotice, setCancelNotice] = useState(() => rescheduleNotice(state));
   const error = loadError && (loadError.status === 404
     ? 'No encontramos esta reserva en tu cuenta.' : 'No pudimos cargar esta reserva.');
 
@@ -205,7 +228,7 @@ export default function BookingDetailsPage() {
           <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
         </dl>
 
-        <CancelBooking booking={booking} now={now}
+        <ManageBooking booking={booking} now={now}
           onCancelled={cancelled} onRejected={cancelRejected} />
 
         <div className="detail-links">

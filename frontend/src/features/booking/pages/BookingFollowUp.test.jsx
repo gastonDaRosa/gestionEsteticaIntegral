@@ -46,6 +46,7 @@ function open(path = '/mis-turnos') {
     <Route path="/mis-turnos" element={<MyBookingsPage />} />
     <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
     <Route path="/tratamientos/:id" element={<p>Tratamiento elegido</p>} />
+    <Route path="/mis-turnos/:bookingId/reprogramar" element={<p>Elegir nuevo horario</p>} />
   </Routes></MemoryRouter>);
 }
 
@@ -250,13 +251,54 @@ describe('cancelar el turno (CU14)', () => {
     expect(within(dialog).getByRole('button', { name: 'Sí, cancelar turno' })).toBeEnabled();
   });
 
-  it('con menos de 24 horas no muestra el botón y explica que se cancela por WhatsApp', async () => {
+  it('con menos de 24 horas no muestra los botones y explica que se cambia con la estética', async () => {
     const soon = new Date(Date.now() + 3 * 60 * 60 * 1000);
     const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
     getMyBooking.mockResolvedValue({ ...confirmed, startsAt: local });
     open('/mis-turnos/' + bookingId);
 
-    expect(await screen.findByText(/ya no se puede cancelar desde acá/)).toBeTruthy();
+    expect(await screen.findByText(/ya no se puede cancelar ni reprogramar desde acá/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cancelar turno' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Reprogramar turno' })).toBeNull();
+  });
+});
+
+describe('reprogramar el turno (CU15)', () => {
+  const confirmed = { ...booking, status: 'CONFIRMED', heldUntil: null, transferDetails: null,
+    paymentStatus: 'APPROVED', clientRescheduleCount: 0 };
+
+  it('ofrece reprogramar junto a cancelar y lleva a elegir el nuevo horario', async () => {
+    getMyBooking.mockResolvedValue(confirmed);
+    open('/mis-turnos/' + bookingId);
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Reprogramar turno' }));
+    expect(screen.getByText('Elegir nuevo horario')).toBeTruthy();
+  });
+
+  it('si ya lo reprogramó, solo ofrece cancelar y explica por qué', async () => {
+    getMyBooking.mockResolvedValue({ ...confirmed, clientRescheduleCount: 1 });
+    open('/mis-turnos/' + bookingId);
+
+    expect(await screen.findByText(/Ya reprogramaste este turno una vez/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Reprogramar turno' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancelar turno' })).toBeTruthy();
+  });
+
+  it('una solicitud pendiente de pago no ofrece reprogramar', async () => {
+    getMyBooking.mockResolvedValue(booking);
+    open('/mis-turnos/' + bookingId);
+
+    expect(await screen.findByRole('button', { name: 'Cancelar turno' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Reprogramar turno' })).toBeNull();
+  });
+
+  it('al volver de reprogramar muestra el resultado', async () => {
+    getMyBooking.mockResolvedValue({ ...confirmed, clientRescheduleCount: 1 });
+    render(<MemoryRouter initialEntries={[{ pathname: '/mis-turnos/' + bookingId,
+      state: { rescheduled: { noticeQueued: true } } }]}><Routes>
+      <Route path="/mis-turnos/:bookingId" element={<BookingDetailsPage />} />
+    </Routes></MemoryRouter>);
+
+    expect(await screen.findByText('Listo, cambiamos tu turno. Ya le avisamos a la estética.')).toBeTruthy();
   });
 });

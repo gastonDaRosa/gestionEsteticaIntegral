@@ -601,7 +601,8 @@ fieldset:disabled .payment-option { cursor: default; }
 .payment-result__actions { display: grid; gap: 0.6rem; }
 
 /* ---------- Cancelar turno (CU14) ---------- */
-.client-cancel { display: grid; gap: 0.5rem; justify-items: start; }
+.client-manage { display: grid; gap: 0.5rem; justify-items: start; }
+.client-manage__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .client-dialog .client-danger-button { background: var(--color-error); color: #fff; }
 .client-dialog .client-danger-button:hover { background: var(--color-error-text); }
 .client-dialog {
@@ -617,6 +618,21 @@ fieldset:disabled .payment-option { cursor: default; }
 .client-dialog__surface h2 { font-size: 1.125rem; margin: 0; }
 .client-dialog__subject { color: var(--color-muted); font-size: 0.9375rem; margin: 0; }
 .client-dialog__notes { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.4rem; font-size: 0.9375rem; }
+/* Reprogramar: el turno de antes tachado y el nuevo destacado, para comparar de un vistazo. */
+.client-dialog__change {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius);
+  background: var(--color-primary-light);
+}
+.client-dialog__change-row { display: grid; gap: 0.1rem; }
+.client-dialog__change-row dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-muted); }
+.client-dialog__change-row dd { margin: 0; font-weight: 700; }
+.client-dialog__change-row dd::first-letter { text-transform: uppercase; }
+.client-dialog__change-row--previous dd { font-weight: 400; color: var(--color-muted); text-decoration: line-through; }
+.client-reschedule__rule { margin-top: 0.5rem; }
 .client-dialog__actions { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 0.5rem; }
 @media (max-width: 480px) {
   .client-dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }

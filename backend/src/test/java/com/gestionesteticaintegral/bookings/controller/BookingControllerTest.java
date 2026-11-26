@@ -36,6 +36,7 @@ import com.gestionesteticaintegral.bookings.service.BookingCancellationService;
 import com.gestionesteticaintegral.bookings.service.BookingPreviewService;
 import com.gestionesteticaintegral.bookings.service.BookingQueryService;
 import com.gestionesteticaintegral.bookings.service.BookingRequestService;
+import com.gestionesteticaintegral.bookings.service.ClientRescheduleService;
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.Client;
 import com.gestionesteticaintegral.domain.PaymentMethod;
@@ -67,6 +68,7 @@ class BookingControllerTest {
     @MockitoBean JwtService jwtService;
     @MockitoBean UserRepository users;
     @MockitoBean BookingCancellationService cancellations;
+    @MockitoBean ClientRescheduleService clientReschedules;
 
     @BeforeEach void givenAuthenticatedClient() {
         var user = User.registerCustomer("booking-client@example.test", null);
@@ -188,5 +190,21 @@ class BookingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
                         "authorization, content-type, idempotency-key"));
+    }
+
+    @Test void rescheduleWithoutNewStartIsRejectedBeforeReachingTheService() throws Exception {
+        mvc.perform(post(URL + "/" + UUID.randomUUID() + "/reschedule")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedStartsAt\":\"2035-06-08T10:00:00\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(clientReschedules);
+    }
+
+    @Test void rescheduleOptionsRequireAnIsoDate() throws Exception {
+        mvc.perform(get(URL + "/" + UUID.randomUUID() + "/reschedule-options").param("date", "08/06/2035")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(clientReschedules);
     }
 }

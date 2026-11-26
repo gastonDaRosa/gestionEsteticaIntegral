@@ -135,6 +135,7 @@
  * @property {string | null} paymentStatus
  * @property {'PENDING'|'CONFIRMED'|'REVIEW'|null} [paymentContinuationStatus]
  * @property {string | null} paymentStatusReason
+ * @property {number} [clientRescheduleCount] veces que la clienta lo reprogramó desde la web (máximo 1)
  */
 
 /**
@@ -143,6 +144,11 @@
  * @typedef {object} BookingCancellationResult
  * @property {MyBooking} booking
  * @property {boolean} noticeQueued
+ */
+
+/**
+ * Respuesta de POST /bookings/{id}/reschedule (bookings/dto/ClientRescheduleResult), igual que la cancelación.
+ * @typedef {BookingCancellationResult} ClientRescheduleResult
  */
 
 /**

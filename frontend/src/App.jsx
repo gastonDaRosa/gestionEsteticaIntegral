@@ -18,6 +18,7 @@ import BookingPage from './features/booking/pages/BookingPage.jsx';
 import MercadoPagoReturnPage from './features/booking/pages/MercadoPagoReturnPage.jsx';
 import BookingDetailsPage from './features/booking/pages/BookingDetailsPage.jsx';
 import MyBookingsPage from './features/booking/pages/MyBookingsPage.jsx';
+import RescheduleBookingPage from './features/booking/pages/RescheduleBookingPage.jsx';
 import ActivateAccountPage from './features/auth/pages/ActivateAccountPage.jsx';
 
 // El panel administrativo va en archivos aparte: quien entra a reservar no descarga su código
@@ -98,6 +99,8 @@ export default function App() {
         />
         <Route path="mis-turnos/:bookingId" element={isAuthenticated
           ? <BookingDetailsPage /> : <Navigate to="/ingresar" replace />} />
+        <Route path="mis-turnos/:bookingId/reprogramar" element={isAuthenticated
+          ? <RescheduleBookingPage /> : <Navigate to="/ingresar" replace />} />
         <Route
           path="mis-cuponeras"
           element={

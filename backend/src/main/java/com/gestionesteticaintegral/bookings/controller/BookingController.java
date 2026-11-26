@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.bookings.controller;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -25,10 +26,13 @@ import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
 import com.gestionesteticaintegral.bookings.dto.BookingRequest;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
+import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
+import com.gestionesteticaintegral.bookings.dto.ClientRescheduleResult;
 import com.gestionesteticaintegral.bookings.service.BookingCancellationService;
 import com.gestionesteticaintegral.bookings.service.BookingPreviewService;
 import com.gestionesteticaintegral.bookings.service.BookingQueryService;
 import com.gestionesteticaintegral.bookings.service.BookingRequestService;
+import com.gestionesteticaintegral.bookings.service.ClientRescheduleService;
 import com.gestionesteticaintegral.clients.service.ClientProfileService;
 import com.gestionesteticaintegral.payments.dto.TransferProofReceipt;
 import com.gestionesteticaintegral.payments.service.TransferProofService;
@@ -46,6 +50,7 @@ public class BookingController {
     private final TransferProofService transferProofs;
     private final ClientProfileService clientProfiles;
     private final BookingCancellationService cancellations;
+    private final ClientRescheduleService clientReschedules;
 
     @GetMapping("/preview")
     public BookingPreviewResponse preview(
@@ -89,5 +94,17 @@ public class BookingController {
     @PostMapping("/{bookingId}/cancellation")
     public BookingCancellationResult cancel(@AuthenticationPrincipal UUID userId, @PathVariable UUID bookingId) {
         return cancellations.cancelOwn(userId, bookingId);
+    }
+
+    @GetMapping("/{bookingId}/reschedule-options")
+    public List<LocalDateTime> rescheduleOptions( @AuthenticationPrincipal UUID userId, @PathVariable UUID bookingId,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return clientReschedules.options(userId, bookingId, date);
+    }
+
+    @PostMapping("/{bookingId}/reschedule")
+    public ClientRescheduleResult rescheduleMine( @AuthenticationPrincipal UUID userId,
+        @PathVariable UUID bookingId, @Valid @RequestBody BookingReschedule.Request request) {
+        return clientReschedules.rescheduleOwn(userId, bookingId, request);
     }
 }

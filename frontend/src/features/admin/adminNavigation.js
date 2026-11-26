@@ -1,5 +1,6 @@
 // Menú del panel según rol y permisos. La API valida los permisos reales;
-// esto solo decide qué accesos se muestran.
+// esto solo decide qué accesos se muestran. `quick: false` deja el acceso en el
+// menú lateral (y en "Más" en el celular) pero fuera de la barra inferior.
 
 export function adminNavigation(role, permissions = []) {
   if (role === 'ADMIN') {
@@ -8,7 +9,7 @@ export function adminNavigation(role, permissions = []) {
         { to: '/admin', label: 'Hoy', icon: 'home', end: true },
         { to: '/admin/turnos', label: 'Agenda', icon: 'calendar' },
         { to: '/admin/pendientes', label: 'Pendientes', icon: 'inbox', badge: true },
-        { to: '/admin/comprobantes', label: 'Comprobantes', icon: 'file' },
+        { to: '/admin/comprobantes', label: 'Comprobantes', icon: 'file', quick: false },
       ],
       settings: [
         { to: '/admin/servicios', label: 'Servicios', icon: 'sparkle' },

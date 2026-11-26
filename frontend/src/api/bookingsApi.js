@@ -93,6 +93,33 @@ export function cancelMyBooking(bookingId) {
 }
 
 /**
+ * Horarios libres de un día para reprogramar una reserva propia (CU15): mismo tratamiento y profesional,
+ * sin contar su propio turno. Si la reserva ya no se puede reprogramar, el servidor responde 409 o 422.
+ * @param {string} bookingId
+ * @param {string} date AAAA-MM-DD
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<string[]>} inicios en hora local del negocio
+ */
+export function getMyRescheduleOptions(bookingId, date, signal) {
+  const query = new URLSearchParams({ date });
+  return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/reschedule-options?' + query, { signal });
+}
+
+/**
+ * Reprograma una reserva propia (CU15). expectedStartsAt es el horario que la clienta tenía a la vista:
+ * si cambió mientras elegía, el servidor responde 409 BOOKING_CHANGED en lugar de pisar el cambio.
+ * @param {string} bookingId
+ * @param {string} expectedStartsAt
+ * @param {string} startsAt
+ * @returns {Promise<import('./types.js').ClientRescheduleResult>}
+ */
+export function rescheduleMyBooking(bookingId, expectedStartsAt, startsAt) {
+  return apiRequest('/bookings/' + encodeURIComponent(bookingId) + '/reschedule', {
+    method: 'POST', body: JSON.stringify({ expectedStartsAt, startsAt }),
+  });
+}
+
+/**
  * @param {string | null} professionalId
  * @param {AbortSignal} [signal]
  * @returns {Promise<import('./types.js').StaffBooking[]>}

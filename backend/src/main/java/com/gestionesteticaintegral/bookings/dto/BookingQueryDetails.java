@@ -17,7 +17,7 @@ public record BookingQueryDetails(UUID bookingId, String serviceName, String pro
         LocalDateTime heldUntil, BigDecimal agreedPrice, BigDecimal agreedDeposit,
         PaymentMethod paymentMethod, TransferDetails transferDetails, BigDecimal requestedPaymentAmount,
         PaymentStatus paymentStatus, String paymentStatusReason, UUID serviceId, PaymentContinuationStatus paymentContinuationStatus,
-        List<TransferProofSummary> transferProofs) {
+        List<TransferProofSummary> transferProofs, int clientRescheduleCount) {
     public record TransferDetails(String bankName, String accountHolder, String accountType,
             String accountNumber, String currency, String instructions) { }
     public static BookingQueryDetails from(Booking booking, Payment payment) {
@@ -44,6 +44,6 @@ public record BookingQueryDetails(UUID bookingId, String serviceName, String pro
                 payment == null ? null : payment.getStatus(),
                 payment == null ? null : payment.getStatusReason(),
                 booking.getProfessionalService().getTreatmentService().getId(), continuation,
-                transferProofs == null ? null : List.copyOf(transferProofs));
+                transferProofs == null ? null : List.copyOf(transferProofs), booking.getClientRescheduleCount());
     }
 }

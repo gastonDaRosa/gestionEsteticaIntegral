@@ -1,22 +1,35 @@
 package com.gestionesteticaintegral.bookings.service;
 
-import com.gestionesteticaintegral.bookings.dto.AgendaSnapshot;
-
-import com.gestionesteticaintegral.domain.AgendaConfiguration;
-import com.gestionesteticaintegral.domain.AgendaDefinition;
-import com.gestionesteticaintegral.repository.AgendaBookingRepository;
-import com.gestionesteticaintegral.repository.AgendaRepository;
-
-import java.time.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.gestionesteticaintegral.domain.*;
-import com.gestionesteticaintegral.repository.*;
-import com.gestionesteticaintegral.shared.exception.*;
+
+import com.gestionesteticaintegral.bookings.dto.AgendaSnapshot;
+import com.gestionesteticaintegral.domain.AgendaConfiguration;
+import com.gestionesteticaintegral.domain.AgendaDefinition;
+import com.gestionesteticaintegral.domain.AvailabilityMode;
+import com.gestionesteticaintegral.domain.Booking;
+import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.ProfessionalService;
+import com.gestionesteticaintegral.domain.UserStatus;
+import com.gestionesteticaintegral.repository.AgendaBookingRepository;
+import com.gestionesteticaintegral.repository.AgendaRepository;
+import com.gestionesteticaintegral.repository.ProfessionalAvailabilityRepository;
+import com.gestionesteticaintegral.repository.ProfessionalBlockRepository;
+import com.gestionesteticaintegral.repository.ProfessionalServiceRepository;
+import com.gestionesteticaintegral.repository.RecurringServiceAvailabilityRepository;
+import com.gestionesteticaintegral.repository.ServiceAvailabilityRepository;
+import com.gestionesteticaintegral.repository.TreatmentServiceRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ConflictException;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -231,6 +244,11 @@ public class AgendaService {
     /** Reprogramación por el personal: los servicios habituales conservan pasos de 15 minutos. */
     public List<LocalDateTime> availableStarts(ProfessionalService offering, LocalDate date, UUID excludedBookingId) {
         return starts(offering, date, excludedBookingId, false);
+    }
+
+    /** Reprogramación de la clienta: la misma grilla que al reservar, sin contar su propia reserva. */
+    public List<LocalDateTime> availableStartsForClient(ProfessionalService offering, LocalDate date, UUID excludedBookingId) {
+        return starts(offering, date, excludedBookingId, true);
     }
 
     private List<LocalDateTime> starts(ProfessionalService offering, LocalDate date, UUID excludedBookingId,

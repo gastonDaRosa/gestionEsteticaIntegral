@@ -76,6 +76,9 @@ public class Booking {
     @Column(name = "starts_at", nullable = false)
     private LocalDateTime startsAt;
 
+    @Column(name = "client_reschedule_count", nullable = false)
+    private int clientRescheduleCount = 0;
+
     @NotNull
     @Column(name = "ends_at", nullable = false)
     private LocalDateTime endsAt;
@@ -131,6 +134,8 @@ public class Booking {
 
     @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
+
+    public static final int MAX_CLIENT_RESCHEDULES = 1;
 
     protected Booking() {
         // Required by JPA.
@@ -278,6 +283,19 @@ public class Booking {
         this.endsAt = endsAt;
     }
 
+    public void rescheduleByClient(LocalDateTime startsAt, LocalDateTime endsAt) {
+        if (status != BookingStatus.CONFIRMED && status != BookingStatus.PENDING_TRANSFER_VALIDATION) {
+            throw new IllegalStateException("Only confirmed or pending-validation bookings can be rescheduled by the client");
+        }
+        if (clientRescheduleCount > 0) {
+            throw new IllegalStateException("The booking was already rescheduled by the client");
+        }
+        requireWindow(startsAt, endsAt);
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+        clientRescheduleCount++;
+    }
+
     public void rejectCash() {
         if (status != BookingStatus.PENDING_CASH_APPROVAL || paymentMethod != PaymentMethod.CASH) {
             throw new IllegalStateException("Only pending cash requests can be rejected");
@@ -366,4 +384,5 @@ public class Booking {
     public String getRequestSignature() { return requestSignature; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }
     public String getCancellationReason() { return cancellationReason; }
+    public int  getClientRescheduleCount() { return clientRescheduleCount; }
 }

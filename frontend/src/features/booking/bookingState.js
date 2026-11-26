@@ -84,19 +84,35 @@ const CLIENT_CANCELLABLE = new Set([
 /** Anticipación mínima para cancelar sola (CU14 RN1). Con 24 horas exactas todavía se puede. */
 export const MINIMUM_CANCELLATION_NOTICE_MS = 24 * 60 * 60 * 1000;
 
+/** Estados que la clienta puede reprogramar desde la web (igual que ReschedulePolicy en el backend). */
+const CLIENT_RESCHEDULABLE = new Set(['CONFIRMED', 'PENDING_TRANSFER_VALIDATION']);
+
+/** Reprogramaciones que la clienta puede hacer sola por turno (CU15, Booking.MAX_CLIENT_RESCHEDULES). */
+export const MAX_CLIENT_RESCHEDULES = 1;
+
 /**
- * Qué acciones mostrar en el detalle de la reserva (CU13 paso 10, CU14).
+ * Qué acciones mostrar en el detalle de la reserva (CU13 paso 10, CU14, CU15).
  * - cancel: la clienta puede cancelar desde la web.
- * - cancelLate: sigue vigente pero faltan menos de 24 horas; se le indica escribir por WhatsApp (E2).
- * Es solo una ayuda visual: el servidor vuelve a validar estado y anticipación al cancelar.
+ * - cancelLate: sigue vigente pero faltan menos de 24 horas; se le indica comunicarse con la estética (E2).
+ * - reschedule: la puede reprogramar desde la web (confirmada o con el comprobante en revisión).
+ * - rescheduleLate: se podría reprogramar, pero faltan menos de 24 horas (CU15 E1).
+ * - rescheduleUsed: ya usó su única reprogramación (CU15 E2).
+ * Es solo una ayuda visual: el servidor vuelve a validar estado, contador y anticipación.
  * @param {MyBooking} booking @param {number} [now]
  */
 export function availableActions(booking, now = Date.now()) {
   const open = CLIENT_CANCELLABLE.has(booking?.status) && !isHoldExpired(booking, now);
   const timeLeft = new Date(booking?.startsAt).getTime() - now;
+  const early = timeLeft >= MINIMUM_CANCELLATION_NOTICE_MS;
+  const late = timeLeft > 0 && !early;
+  const reschedulable = CLIENT_RESCHEDULABLE.has(booking?.status) && !isHoldExpired(booking, now);
+  const used = (booking?.clientRescheduleCount ?? 0) >= MAX_CLIENT_RESCHEDULES;
   return {
-    cancel: open && timeLeft >= MINIMUM_CANCELLATION_NOTICE_MS,
-    cancelLate: open && timeLeft > 0 && timeLeft < MINIMUM_CANCELLATION_NOTICE_MS,
+    cancel: open && early,
+    cancelLate: open && late,
+    reschedule: reschedulable && early && !used,
+    rescheduleLate: reschedulable && late,
+    rescheduleUsed: reschedulable && early && used,
   };
 }
 
@@ -116,6 +132,21 @@ export function cancellationConsequences(booking) {
       + 'para coordinar la devolución.');
   } else {
     notes.push('Como no hay un pago aprobado, no queda nada pendiente de devolución.');
+  }
+  return notes;
+}
+
+/**
+ * Qué cambia y qué no al reprogramar, para la confirmación (CU15 paso 7).
+ * @param {MyBooking} booking
+ */
+export function rescheduleConsequences(booking) {
+  const notes = ['Es la única reprogramación que podés hacer desde la web. Para otro cambio, comunicate con la estética.',
+    'Tu horario actual se libera para otra persona.'];
+  if (booking.status === 'PENDING_TRANSFER_VALIDATION') {
+    notes.push('La estética sigue revisando tu comprobante. El plazo para validarlo no cambia.');
+  } else if (booking.paymentStatus === 'APPROVED') {
+    notes.push('Lo que ya pagaste sigue asociado a este turno.');
   }
   return notes;
 }

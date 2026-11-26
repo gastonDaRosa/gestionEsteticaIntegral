@@ -66,6 +66,8 @@ describe('Navegación pública', () => {
     expect(within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')).toBe('page');
     const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
     expect(within(quick).getByRole('link', { name: 'Pendientes' }).getAttribute('href')).toBe('/admin/pendientes');
+    expect(within(quick).queryByRole('link', { name: 'Comprobantes' })).toBeNull();
+    expect(within(navigation).getByRole('link', { name: 'Comprobantes' }).getAttribute('href')).toBe('/admin/comprobantes');
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
     expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));

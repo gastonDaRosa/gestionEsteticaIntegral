@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableActions, bookingReference, bookingSteps, bookingTone, cancellationConsequences, countByTone, filterByTone,
-  needsClientAction, splitBookings,
+  needsClientAction, rescheduleConsequences, splitBookings,
 } from './bookingState.js';
 
 const now = new Date('2026-11-15T12:00:00').getTime();
@@ -64,17 +64,17 @@ describe('acciones disponibles para cancelar (CU14)', () => {
   const confirmed = (startsAt) => booking({ status: 'CONFIRMED', heldUntil: null, startsAt });
 
   it('permite cancelar con 24 horas exactas o más', () => {
-    expect(availableActions(confirmed('2026-11-16T12:00:00'), now)).toEqual({ cancel: true, cancelLate: false });
-    expect(availableActions(confirmed('2026-11-20T10:00:00'), now)).toEqual({ cancel: true, cancelLate: false });
+    expect(availableActions(confirmed('2026-11-16T12:00:00'), now)).toMatchObject({ cancel: true, cancelLate: false });
+    expect(availableActions(confirmed('2026-11-20T10:00:00'), now)).toMatchObject({ cancel: true, cancelLate: false });
   });
 
-  it('con menos de 24 horas indica escribir por WhatsApp en lugar de cancelar', () => {
-    expect(availableActions(confirmed('2026-11-16T11:59:00'), now)).toEqual({ cancel: false, cancelLate: true });
+  it('con menos de 24 horas indica comunicarse con la estética en lugar de cancelar', () => {
+    expect(availableActions(confirmed('2026-11-16T11:59:00'), now)).toMatchObject({ cancel: false, cancelLate: true });
   });
 
   it('un turno que ya empezó no ofrece ninguna acción', () => {
-    expect(availableActions(confirmed('2026-11-15T12:00:00'), now)).toEqual({ cancel: false, cancelLate: false });
-    expect(availableActions(confirmed('2026-11-14T10:00:00'), now)).toEqual({ cancel: false, cancelLate: false });
+    expect(availableActions(confirmed('2026-11-15T12:00:00'), now)).toMatchObject({ cancel: false, cancelLate: false });
+    expect(availableActions(confirmed('2026-11-14T10:00:00'), now)).toMatchObject({ cancel: false, cancelLate: false });
   });
 
   it.each(['PENDING_PAYMENT', 'PENDING_TRANSFER_VALIDATION', 'PENDING_CASH_APPROVAL', 'PENDING_ADMIN_APPROVAL'])(
@@ -85,12 +85,66 @@ describe('acciones disponibles para cancelar (CU14)', () => {
   it.each(['PENDING_ATTENDANCE_CONFIRMATION', 'ATTENDED', 'NO_SHOW', 'EXPIRED', 'CASH_REJECTED',
     'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'])('una reserva %s no ofrece cancelar', (status) => {
     expect(availableActions(booking({ status, startsAt: '2026-11-18T10:00:00' }), now))
-      .toEqual({ cancel: false, cancelLate: false });
+      .toMatchObject({ cancel: false, cancelLate: false });
   });
 
   it('una solicitud con la retención vencida ya no se ofrece cancelar', () => {
     const expired = booking({ startsAt: '2026-11-18T10:00:00', heldUntil: '2026-11-15T11:00:00' });
-    expect(availableActions(expired, now)).toEqual({ cancel: false, cancelLate: false });
+    expect(availableActions(expired, now)).toMatchObject({ cancel: false, cancelLate: false });
+  });
+});
+
+describe('acciones disponibles para reprogramar (CU15)', () => {
+  const confirmed = (overrides) => booking({ status: 'CONFIRMED', heldUntil: null, ...overrides });
+
+  it('una confirmada o con el comprobante en revisión se puede reprogramar con 24 horas exactas o más', () => {
+    expect(availableActions(confirmed({ startsAt: '2026-11-16T12:00:00' }), now).reschedule).toBe(true);
+    expect(availableActions(confirmed({ status: 'PENDING_TRANSFER_VALIDATION', startsAt: '2026-11-20T10:00:00' }),
+      now).reschedule).toBe(true);
+  });
+
+  it('con menos de 24 horas indica comunicarse con la estética (E1)', () => {
+    expect(availableActions(confirmed({ startsAt: '2026-11-16T11:59:00' }), now))
+      .toMatchObject({ reschedule: false, rescheduleLate: true, rescheduleUsed: false });
+  });
+
+  it('después de la única reprogramación ya no la ofrece y lo explica (E2)', () => {
+    expect(availableActions(confirmed({ startsAt: '2026-11-20T10:00:00', clientRescheduleCount: 1 }), now))
+      .toMatchObject({ reschedule: false, rescheduleLate: false, rescheduleUsed: true, cancel: true });
+  });
+
+  it('sin el contador (respuesta vieja) asume que no se reprogramó', () => {
+    expect(availableActions(confirmed({ startsAt: '2026-11-20T10:00:00', clientRescheduleCount: undefined }), now)
+      .reschedule).toBe(true);
+  });
+
+  it.each(['PENDING_PAYMENT', 'PENDING_CASH_APPROVAL', 'PENDING_ADMIN_APPROVAL', 'ATTENDED', 'EXPIRED',
+    'CANCELLED_BY_CLIENT'])('una reserva %s no se reprograma desde la web', (status) => {
+    expect(availableActions(booking({ status, startsAt: '2026-11-20T10:00:00' }), now))
+      .toMatchObject({ reschedule: false, rescheduleLate: false, rescheduleUsed: false });
+  });
+
+  it('un turno que ya empezó no ofrece reprogramar', () => {
+    expect(availableActions(confirmed({ startsAt: '2026-11-15T12:00:00' }), now))
+      .toMatchObject({ reschedule: false, rescheduleLate: false, rescheduleUsed: false });
+  });
+});
+
+describe('consecuencias de reprogramar', () => {
+  it('avisa que es la única vez y que el horario actual se libera', () => {
+    const notes = rescheduleConsequences(booking({ status: 'CONFIRMED' }));
+    expect(notes[0]).toMatch(/única reprogramación/);
+    expect(notes[1]).toMatch(/se libera/);
+  });
+
+  it('con el comprobante en revisión aclara que el plazo no cambia', () => {
+    expect(rescheduleConsequences(booking({ status: 'PENDING_TRANSFER_VALIDATION' })).at(-1))
+      .toMatch(/plazo para validarlo no cambia/);
+  });
+
+  it('con pago aprobado aclara que sigue asociado al turno', () => {
+    expect(rescheduleConsequences(booking({ status: 'CONFIRMED', paymentStatus: 'APPROVED' })).at(-1))
+      .toMatch(/sigue asociado/);
   });
 });
 

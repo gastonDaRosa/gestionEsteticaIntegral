@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.domain.LatePaymentIncident;
 import com.gestionesteticaintegral.domain.LatePaymentIncidentStatus;
 import com.gestionesteticaintegral.repository.LatePaymentIncidentRepository;
@@ -47,6 +48,7 @@ public class LatePaymentIncidentController {
     public List<Incident> open() {
         return incidents.findByStatusInOrderByCreatedAtDesc(List.of(
                 LatePaymentIncidentStatus.OPEN, LatePaymentIncidentStatus.OVERDUE))
-                .stream().map(Incident::from).toList();
+                .stream().filter(value -> value.getBooking().getStatus() != BookingStatus.CANCELLED_BY_BUSINESS)
+                .map(Incident::from).toList();
     }
 }

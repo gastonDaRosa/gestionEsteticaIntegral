@@ -36,6 +36,8 @@ const BOOKING_FILTERS = [
 const REVIEW_TONES = { PENDING: 'warning', ACCEPTED: 'success', REJECTED: 'danger' };
 
 function ProofRow({ item, onView, onLateReview }) {
+  const reviewLabel = item.bookingStatus === 'CANCELLED_BY_BUSINESS'
+    ? 'Revisar transferencia de reserva cancelada' : 'Revisar transferencia vencida';
   const booking = { status: item.bookingStatus, paymentMethod: 'BANK_TRANSFER' };
   return (
     <article className="booking-list-item">
@@ -62,8 +64,10 @@ function ProofRow({ item, onView, onLateReview }) {
           Ver comprobante
         </button>
         {item.lateReviewAvailable && <button type="button" className="button button--primary"
-          aria-label={`Revisar la transferencia vencida de ${item.clientName}`} onClick={() => onLateReview(item)}>
-          Revisar transferencia vencida
+          aria-label={item.bookingStatus === 'CANCELLED_BY_BUSINESS'
+            ? `${reviewLabel} de ${item.clientName}` : `Revisar la transferencia vencida de ${item.clientName}`}
+          onClick={() => onLateReview(item)}>
+          {reviewLabel}
         </button>}
       </div>
     </article>
@@ -92,7 +96,9 @@ function TransferProofHistory() {
     try {
       const result = await approveLateTransfer(item.proofId);
       setReviewing(null);
-      setNotice(result.outcome === 'ALREADY_CONFIRMED'
+      setNotice(result.outcome === 'REFUND_PENDING'
+        ? 'Transferencia acreditada. La reserva sigue cancelada y quedó una devolución pendiente.'
+        : result.outcome === 'ALREADY_CONFIRMED'
         ? `El turno de ${item.clientName} ya estaba confirmado; no se repitió ningún cambio.`
         : `Transferencia confirmada. El turno de ${item.clientName} quedó confirmado.`);
       reload();

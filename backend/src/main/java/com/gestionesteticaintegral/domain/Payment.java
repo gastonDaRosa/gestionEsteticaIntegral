@@ -156,6 +156,10 @@ public class Payment {
         status = PaymentStatus.REJECTED;
     }
 
+    public boolean isRefundable() {
+        return status == PaymentStatus.APPROVED || status == PaymentStatus.APPROVED_BUT_BLOCKED;
+    }
+
     public void markRefunded() {
         requireApprovedForResolution();
         status = PaymentStatus.REFUNDED;

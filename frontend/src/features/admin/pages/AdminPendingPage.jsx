@@ -23,6 +23,7 @@ import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
+import BookingRefunds from '../components/BookingRefunds.jsx';
 import PaymentProcessingReview from '../components/PaymentProcessingReview.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
@@ -226,7 +227,10 @@ export default function AdminPendingPage() {
         })}
       </ul>}
 
-      {isAdmin && <PaymentProcessingReview />}
+      {isAdmin && <>
+        <PaymentProcessingReview />
+        <BookingRefunds />
+      </>}
 
       {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}
         showProfessional={isAdmin} onClose={() => setDialog(null)}

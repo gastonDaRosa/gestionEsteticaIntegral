@@ -11,6 +11,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 ## Funcionalidades
 
+- [Cancelación administrativa de reservas (CU30, issue #34)](funcionalidades/cu30-cancelacion-administrativa.md)
+
 - [Resolución de solicitudes de efectivo al asistir (CU24, issue #36)](funcionalidades/cu24-decision-efectivo.md)
 
 - [Reprogramación administrativa de reservas (CU31, issue #35)](funcionalidades/cu31-reprogramacion-administrativa.md)

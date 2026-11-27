@@ -23,7 +23,7 @@ public class PaymentProcessingQueryService {
     }
     @Transactional(readOnly = true)
     public List<PaymentContinuationResponse> continuations(int page) {
-        return continuations.findByStatusNot(PaymentContinuationStatus.CONFIRMED, page(page))
+        return continuations.findForConfirmationReview(PaymentContinuationStatus.CONFIRMED, page(page))
                 .stream().map(PaymentContinuationResponse::from).toList();
     }
     public PaymentContinuationResponse retry(java.util.UUID id) {

@@ -14,6 +14,7 @@ import { downloadBookingCalendar, googleCalendarUrl, opensCalendarFiles } from '
 import { formatMoney, formatMoneyShort } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
 import { bookingStatusInfo, paymentStatusLabel } from '../bookingStatus.js';
+import { classifyUploadError } from '../proofUploadErrors.js';
 import BookingProgress from '../components/BookingProgress.jsx';
 import CancelBookingDialog from '../components/CancelBookingDialog.jsx';
 import CopyField from '../components/CopyField.jsx';
@@ -32,11 +33,16 @@ function deadlineLabel(heldUntil) {
   return `${weekdayLong} ${day} ${month}, ${heldUntil.slice(11, 16)}`;
 }
 
-/** Datos bancarios con botones para copiar y la subida del comprobante. */
-function TransferStep({ booking, settings, onUploaded, now }) {
+/**
+ * Datos bancarios con botones para copiar y la subida del comprobante. Un error al subir se explica
+ * según su causa; si el comprobante llegó, la actualización posterior la resuelve la página
+ * (onUploaded) y ya no se invita a enviarlo otra vez.
+ */
+function TransferStep({ booking, settings, onUploaded, onStateChanged, onRefresh, now }) {
   const { profile } = useAuth();
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
   const details = booking.transferDetails || (settings?.configured ? settings : null);
   const amount = booking.requestedPaymentAmount ?? booking.agreedDeposit;
   const left = remainingTime(booking.heldUntil, now);
@@ -44,16 +50,33 @@ function TransferStep({ booking, settings, onUploaded, now }) {
 
   async function upload(file) {
     setUploading(true);
-    setError('');
+    setError(null);
+    let receipt;
     try {
-      await uploadTransferProof(booking.bookingId, file);
-      await onUploaded();
-      return true;
+      receipt = await uploadTransferProof(booking.bookingId, file);
     } catch (cause) {
-      setError(cause.message || 'No pudimos recibir el comprobante. Intentá nuevamente.');
+      const failure = classifyUploadError(cause);
+      setError(failure);
+      // La reserva cambió (venció o ya tiene comprobante): se muestra su estado real.
+      if (failure.kind === 'state') onStateChanged();
       return false;
     } finally {
       setUploading(false);
+    }
+    await onUploaded(receipt);
+    return true;
+  }
+
+  /** Tras un corte de conexión: ver si el comprobante llegó antes de volver a enviarlo. */
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+      setError(null);
+    } catch {
+      setError({ kind: 'unknown', message: 'Seguimos sin poder confirmarlo. Probá actualizar de nuevo en unos segundos.' });
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -74,8 +97,12 @@ function TransferStep({ booking, settings, onUploaded, now }) {
           {reference && <CopyField label="Referencia" value={reference} />}
         </dl>
         {details.instructions && <p className="fine-print">{details.instructions}</p>}
-        <ProofUpload onSubmit={upload} uploading={uploading} />
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
+        <ProofUpload onSubmit={upload} uploading={uploading || refreshing} />
+        {error && <div className="notice notice--error" role="alert">
+          <p>{error.message}</p>
+          {error.kind === 'unknown' && <Button variant="secondary" onClick={refresh} disabled={refreshing}>
+            {refreshing ? 'Actualizando…' : 'Actualizar estado'}</Button>}
+        </div>}
       </> : <p className="notice">Los datos bancarios todavía no están disponibles. Escribile a la estética.</p>}
     </section>
   );
@@ -171,6 +198,34 @@ export default function BookingDetailsPage() {
     setBooking(await getMyBooking(bookingId));
   }
 
+  // Comprobante recibido pero sin poder recargar la reserva: se avisa que llegó y se ofrece actualizar.
+  const [proofStale, setProofStale] = useState(null);
+
+  async function proofUploaded(receipt) {
+    try {
+      await reload();
+      setProofStale(null);
+    } catch {
+      // El POST ya confirmó la recepción: se toma su estado para no volver a pedir el comprobante.
+      setBooking((current) => ({ ...current, status: receipt?.bookingStatus || 'PENDING_TRANSFER_VALIDATION' }));
+      setProofStale({ refreshing: false, failedAgain: false });
+    }
+  }
+
+  async function refreshAfterProof() {
+    setProofStale((current) => current && { ...current, refreshing: true });
+    try {
+      await reload();
+      setProofStale(null);
+    } catch {
+      setProofStale({ refreshing: false, failedAgain: true });
+    }
+  }
+
+  async function reloadQuietly() {
+    try { await reload(); } catch { /* Se mantiene la reserva que ya se veía. */ }
+  }
+
   function cancelled(result) {
     setBooking(result.booking);
     setCancelNotice({ ok: true, text: result.noticeQueued
@@ -198,6 +253,12 @@ export default function BookingDetailsPage() {
     {booking && <>
       {cancelNotice && <p className={`notice ${cancelNotice.ok ? 'notice--success' : 'notice--error'}`}
         role={cancelNotice.ok ? 'status' : 'alert'}>{cancelNotice.text}</p>}
+      {proofStale && <div className="notice notice--success" role="status">
+        <p>Recibimos tu comprobante. No pudimos actualizar el resto de la reserva{proofStale.failedAgain
+          ? ' y seguimos sin poder hacerlo. Probá de nuevo en unos segundos.' : '.'} No hace falta enviarlo otra vez.</p>
+        <Button variant="secondary" onClick={refreshAfterProof} disabled={proofStale.refreshing}>
+          {proofStale.refreshing ? 'Actualizando…' : 'Actualizar estado'}</Button>
+      </div>}
       {state?.justBooked && !cancelNotice && <p className="notice notice--success" role="status">
         Listo, te guardamos el horario. {pending ? 'Falta un paso para confirmarlo.' : 'Te avisamos cuando quede confirmado.'}
       </p>}
@@ -218,7 +279,8 @@ export default function BookingDetailsPage() {
         {booking.paymentMethod === 'MERCADO_PAGO'
           && <OnlinePaymentPanel booking={booking} initialError={state?.checkoutError} now={now} onUpdated={reload} />}
         {pending && booking.paymentMethod === 'BANK_TRANSFER'
-          && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
+          && <TransferStep booking={booking} settings={settings} onUploaded={proofUploaded}
+            onStateChanged={reloadQuietly} onRefresh={reload} now={now} />}
 
         <dl className="detail-facts">
           <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>

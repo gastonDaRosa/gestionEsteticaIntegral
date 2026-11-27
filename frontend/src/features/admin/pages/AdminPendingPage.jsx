@@ -211,7 +211,8 @@ export default function AdminPendingPage() {
         <Button variant="secondary" onClick={() => load()}>Reintentar</Button>
       </div>}
       {items === null && !loadError && <p role="status">Cargando pendientes…</p>}
-      {items && items.length > 0 && <FilterChips label="Filtrar pendientes" options={filters}
+      {/* El filtro por medio de pago solo ayuda cuando la lista es larga. */}
+      {items && items.length > 5 && <FilterChips label="Filtrar pendientes" options={filters}
         value={filter} onChange={setFilter} />}
       {items && visible.length === 0 && <p className="admin-empty">
         {items.length === 0 ? 'No hay turnos esperando aprobación.' : 'No hay pendientes con este filtro.'}

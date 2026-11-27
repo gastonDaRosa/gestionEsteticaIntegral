@@ -55,6 +55,10 @@ it('separa próximos y anteriores y permite repetir un servicio realizado', asyn
   open();
   expect(await screen.findByRole('link', { name: 'Depilación' })).toBeTruthy();
   expect(screen.getByText('Pendiente de comprobante')).toBeTruthy();
+  // Falta el comprobante: va arriba, destacada y con el botón para resolverlo.
+  const urgent = screen.getByRole('region', { name: 'Requieren acción' });
+  expect(within(urgent).getByRole('link', { name: 'Subir comprobante: Depilación' }).getAttribute('href'))
+    .toBe('/mis-turnos/' + bookingId);
   expect(screen.queryByRole('link', { name: 'Masaje' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Anteriores (1)' }));
   expect(screen.getByRole('link', { name: 'Masaje' })).toBeTruthy();
@@ -218,6 +222,7 @@ describe('cancelar el turno (CU14)', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, cancelar turno' }));
 
     expect(await screen.findByText('Cancelaste el turno. Ya le avisamos a la estética.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reservar otro horario' }).getAttribute('href')).toBe('/tratamientos/service-1');
     expect(cancelMyBooking).toHaveBeenCalledWith(bookingId);
     expect(screen.getByText('Reserva cancelada')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cancelar turno' })).toBeNull();

@@ -201,12 +201,21 @@ it('Pendientes exige un motivo propio al rechazar con "Otro motivo"', async () =
 
 it('Pendientes filtra por tipo y el colaborador no ve transferencias', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
-  getStaffBookings.mockResolvedValue([cash, transfer]);
+  // El filtro por medio de pago aparece recién con más de cinco pendientes.
+  const many = [cash, transfer, ...[2, 3, 4, 5].map((n) => ({ ...transfer, bookingId: 'transfer-' + n,
+    proofId: 'proof-' + n, clientName: 'Clienta ' + n }))];
+  getStaffBookings.mockResolvedValue(many);
   const view = render(<MemoryRouter><AdminPendingPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: /Efectivo/ }));
   expect(screen.getAllByRole('article')).toHaveLength(1);
   expect(screen.getByRole('article')).toHaveAccessibleName('Turno de Ana Pérez');
   view.unmount();
+  getStaffBookings.mockResolvedValue([cash, transfer]);
+  const short = render(<MemoryRouter><AdminPendingPage /></MemoryRouter>);
+  expect(await screen.findAllByRole('article')).toHaveLength(2);
+  expect(screen.queryByRole('group', { name: 'Filtrar pendientes' })).toBeNull();
+  short.unmount();
+  getStaffBookings.mockResolvedValue([cash, transfer]);
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
   render(<MemoryRouter><AdminPendingPage /></MemoryRouter>);
   expect(await screen.findByRole('article')).toHaveAccessibleName('Turno de Ana Pérez');

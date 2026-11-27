@@ -1,4 +1,5 @@
 import { groupByPeriod, slotKey, slotTime } from '../../booking/availability.js';
+import '../../../styles/schedule-picker.css';
 
 /** Horarios agrupados en Mañana / Tarde / Noche. */
 export default function SlotPicker({ slots, selectedKey, onSelect, disabled = false, showProfessional = false }) {

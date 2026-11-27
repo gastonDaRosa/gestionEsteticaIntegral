@@ -235,7 +235,9 @@ export default function BookingDetailsPage() {
           && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
 
         <section className="client-payment-summary" aria-label="Resumen del pago">
-          {paymentSummary(booking, formatMoneyShort).map((line) => <p key={line}>{line}</p>)}
+          {/* Si el recuadro de pago ya dice cuánto pagar, el resumen solo agrega el resto. */}
+          {paymentSummary(booking, formatMoneyShort).slice(hasPaymentStep ? 1 : 0)
+            .map((line) => <p key={line}>{line}</p>)}
           <p className="fine-print">Reserva <span className="mono">{bookingReference(booking.bookingId)}</span></p>
         </section>
 

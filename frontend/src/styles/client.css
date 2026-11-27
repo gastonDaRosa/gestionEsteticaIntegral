@@ -601,8 +601,41 @@ fieldset:disabled .payment-option { cursor: default; }
 .payment-result__actions { display: grid; gap: 0.6rem; }
 
 /* ---------- Cancelar turno (CU14) ---------- */
-.client-manage { display: grid; gap: 0.5rem; justify-items: start; }
-.client-manage__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.client-manage {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-divider);
+}
+.client-manage__title { font-size: 1.05rem; }
+.client-manage__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.client-deadline {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.85rem;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 0.9rem;
+}
+.client-deadline .icon { flex: none; margin-top: 0.1rem; }
+.text-button--danger { color: var(--color-error); }
+.client-payment-summary {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.client-primary-actions { display: grid; gap: 0.5rem; }
+.client-primary-actions .button { width: 100%; }
+.client-primary-actions .text-button { justify-self: center; }
+@media (min-width: 720px) {
+  .client-primary-actions { display: flex; flex-wrap: wrap; align-items: center; }
+  .client-primary-actions .button { width: auto; }
+}
 .client-dialog .client-danger-button { background: var(--color-error); color: #fff; }
 .client-dialog .client-danger-button:hover { background: var(--color-error-text); }
 .client-dialog {
@@ -638,3 +671,15 @@ fieldset:disabled .payment-option { cursor: default; }
   .client-dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }
   .client-dialog__actions .button { flex: 1 1 100%; }
 }
+
+/* Estado del pago en línea: una etiqueta y una frase. */
+.client-payment-state { display: grid; gap: 0.4rem; justify-items: start; font-size: 0.9rem; }
+.client-state-chip {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.client-state-chip--warning { background: var(--color-warning-bg); color: var(--color-warning-text); }

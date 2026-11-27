@@ -241,8 +241,8 @@ it('Pagos guarda los datos bancarios y queda restringido para colaboradores', as
 
 it('el menú del panel depende del rol y de los permisos', () => {
   const labels = (nav) => [...nav.daily, ...nav.settings].map((item) => item.label);
-  expect(labels(adminNavigation('ADMIN'))).toEqual(['Hoy', 'Agenda', 'Pendientes', 'Comprobantes', 'Servicios',
-    'Profesionales', 'Horarios del centro', 'Configuración de pagos', 'Usuarios y roles']);
+  expect(labels(adminNavigation('ADMIN'))).toEqual(['Hoy', 'Agenda', 'Pendientes', 'Servicios',
+    'Profesionales', 'Horarios', 'Pagos', 'Usuarios y roles', 'Historial de comprobantes']);
   expect(labels(adminNavigation('COLLABORATOR', []))).toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios']);
   expect(labels(adminNavigation('COLLABORATOR', ['MANAGE_SERVICES', 'MANAGE_AGENDA'])))
     .toEqual(['Hoy', 'Mis turnos', 'Pendientes', 'Mis horarios', 'Servicios', 'Horarios del centro']);

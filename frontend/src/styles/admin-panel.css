@@ -108,8 +108,6 @@
 }
 .icon-button:hover { background: var(--color-primary-light); color: var(--color-panel); }
 .icon-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.admin-menu-toggle { color: #fff; }
-.admin-menu-toggle:hover { background: #ffffff1f; color: #fff; }
 
 .admin-body { display: flex; align-items: stretch; }
 
@@ -121,21 +119,52 @@
   background: var(--color-panel);
   color: #fff;
 }
+/* Celular: "Más" abre una hoja desde abajo, sobre la barra inferior, solo con los ajustes. */
 .admin-sidebar.is-open {
   display: flex;
   position: fixed;
-  inset: 64px 0 0 auto;
+  inset: auto 0 calc(66px + env(safe-area-inset-bottom)) 0;
   z-index: 30;
-  width: min(300px, 86vw);
+  max-height: calc(100dvh - 140px);
+  padding: 0.6rem 1rem 1rem;
   overflow-y: auto;
+  border-radius: 1.4rem 1.4rem 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
   box-shadow: var(--shadow-overlay);
+}
+.admin-sidebar.is-open::before {
+  content: '';
+  align-self: center;
+  flex: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border);
 }
 .admin-scrim {
   position: fixed;
-  inset: 64px 0 0 0;
+  inset: 64px 0 calc(66px + env(safe-area-inset-bottom)) 0;
   z-index: 25;
   border: 0;
   background: var(--color-backdrop);
+}
+@media (max-width: 999px) {
+  .admin-sidebar .admin-nav__group--daily { display: none; }
+  .admin-sidebar.is-open .admin-nav__title { color: var(--color-muted); }
+  .admin-sidebar.is-open .admin-nav a,
+  .admin-sidebar.is-open .admin-sidebar__back {
+    min-height: 52px;
+    border-radius: 0;
+    border-bottom: 1px solid var(--color-divider);
+    color: var(--color-text);
+    font-size: 1rem;
+  }
+  .admin-sidebar.is-open .admin-nav a.active { background: var(--color-primary-light); color: var(--color-panel); border-radius: 0.6rem; }
+  .admin-sidebar.is-open .admin-sidebar__back { border: 0; color: var(--color-primary); font-weight: 700; }
+  .admin-sidebar.is-open :focus-visible { outline-color: var(--color-primary); }
+  .admin-bottom-nav button.is-active { color: var(--color-panel); font-weight: 700; }
+  .admin-bottom-nav button.is-active .admin-bottom-nav__icon { background: var(--color-primary-container); }
 }
 .admin-nav { display: flex; flex-direction: column; gap: 1.25rem; }
 .admin-nav__group { display: flex; flex-direction: column; gap: 0.15rem; }
@@ -237,7 +266,6 @@
 .admin-bottom-nav .nav-badge { position: absolute; top: -4px; right: 6px; margin: 0; }
 
 @media (min-width: 1000px) {
-  .admin-menu-toggle,
   .admin-bottom-nav,
   .admin-scrim { display: none; }
   .admin-sidebar,
@@ -1207,3 +1235,16 @@
 .proof-states dd { margin: 0; }
 .admin-check { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
 .admin-check input { width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; flex: none; }
+
+/* Cancelación administrativa: devolución destacada y motivos frecuentes. */
+.admin-callout--warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.admin-callout--warning .admin-callout__icon { color: var(--color-warning-text); }
+.admin-callout--warning strong { color: var(--color-text); }
+.quick-reasons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.quick-reasons .choice-chip { font: inherit; font-size: 0.85rem; cursor: pointer; background: var(--color-surface); color: var(--color-text); }
+.quick-reasons .choice-chip.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-weight: 700;
+}

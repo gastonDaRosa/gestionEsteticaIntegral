@@ -70,17 +70,6 @@ function StaffShell() {
             </button>
           </div>
         </details>
-        <button
-          ref={menuButton}
-          type="button"
-          className="icon-button admin-menu-toggle"
-          aria-expanded={menuOpen}
-          aria-controls="admin-navigation"
-          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
-        </button>
       </header>
 
       <div className="admin-body">
@@ -88,7 +77,8 @@ function StaffShell() {
         {menuOpen && <div className="admin-scrim" aria-hidden="true" onClick={() => closeMenu(true)} />}
         <aside id="admin-navigation" className={`admin-sidebar${menuOpen ? ' is-open' : ''}`}>
           <nav className="admin-nav" aria-label="Navegación administrativa">
-            <div className="admin-nav__group">
+            {/* En el celular el día a día ya está en la barra inferior: "Más" muestra solo los ajustes. */}
+            <div className="admin-nav__group admin-nav__group--daily">
               <h2 className="admin-nav__title">Día a día</h2>
               {navigation.daily.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} onClick={() => closeMenu()}>
@@ -99,7 +89,7 @@ function StaffShell() {
               ))}
             </div>
             {navigation.settings.length > 0 && <div className="admin-nav__group">
-              <h2 className="admin-nav__title">Configuración</h2>
+              <h2 className="admin-nav__title">Ajustes</h2>
               {navigation.settings.map((item) => (
                 <NavLink key={item.to} to={item.to} onClick={() => closeMenu()}>
                   <Icon name={item.icon} />
@@ -125,7 +115,7 @@ function StaffShell() {
       </div>
 
       <nav className="admin-bottom-nav" aria-label="Accesos rápidos">
-        {navigation.daily.filter((item) => item.quick !== false).map((item) => (
+        {navigation.daily.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end}>
             <span className="admin-bottom-nav__icon">
               <Icon name={item.icon} size={22} />
@@ -134,7 +124,9 @@ function StaffShell() {
             {item.label}
           </NavLink>
         ))}
-        <button type="button" aria-expanded={menuOpen} aria-controls="admin-navigation"
+        <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="admin-navigation"
+          aria-label={menuOpen ? 'Cerrar ajustes' : 'Más opciones'}
+          className={menuOpen ? 'is-active' : undefined}
           onClick={() => setMenuOpen((open) => !open)}>
           <span className="admin-bottom-nav__icon"><Icon name="menu" size={22} /></span>
           Más

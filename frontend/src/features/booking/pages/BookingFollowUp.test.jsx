@@ -114,7 +114,7 @@ it.each([
   fireEvent.click(screen.getByRole('link', { name: 'Depilación' }));
   expect(await screen.findByText(title)).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Avance de la reserva' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Pagar con Mercado Pago' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Pagar .* con Mercado Pago$/ })).toBeNull();
 });
 
 it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago para reintentar', async () => {
@@ -126,7 +126,7 @@ it('al llegar recién reservado lo confirma y muestra el error de Mercado Pago p
   </MemoryRouter>);
   expect(await screen.findByText(/te guardamos el horario/)).toBeTruthy();
   expect(screen.getByRole('alert')).toHaveTextContent('Mercado Pago no respondió.');
-  expect(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: /^Pagar .* con Mercado Pago$/ })).toBeEnabled();
   // Fuera del iPhone, Google Calendar con el turno cargado; el .ics queda como alternativa.
   expect(screen.getByRole('link', { name: 'Agregar a Google Calendar' }).getAttribute('href'))
     .toContain('calendar.google.com');

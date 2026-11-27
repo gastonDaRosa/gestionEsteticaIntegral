@@ -117,7 +117,7 @@ function TransferProofHistory() {
 
   return (
     <section className="admin-page booking-page">
-      <PageHeading title="Comprobantes"
+      <PageHeading title="Historial de comprobantes"
         description="Todos los comprobantes de transferencia, también los ya revisados o de reservas vencidas y canceladas." />
       <div className="agenda-toolbar">
         <label className="booking-professional-filter">Estado del comprobante

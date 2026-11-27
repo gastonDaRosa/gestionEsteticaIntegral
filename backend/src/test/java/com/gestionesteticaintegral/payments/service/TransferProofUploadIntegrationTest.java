@@ -3,6 +3,9 @@ package com.gestionesteticaintegral.payments.service;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.reset;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
@@ -29,6 +32,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -84,7 +88,7 @@ class TransferProofUploadIntegrationTest {
     @Autowired PaymentSettingsRepository paymentSettings;
     @Autowired BookingRepository bookings;
     @Autowired PaymentRepository payments;
-    @Autowired PaymentProofRepository proofs;
+    @MockitoSpyBean PaymentProofRepository proofs;
     @Autowired AgendaService agenda;
     @Autowired JwtService jwt;
     @Autowired EntityManager entities;
@@ -194,6 +198,92 @@ class TransferProofUploadIntegrationTest {
                 .isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
     }
 
+    /** Si no se puede escribir el archivo, no se crea nada y la reserva queda como estaba. */
+    @Test void storageFailureLeavesTheBookingAsItWas(@TempDir Path directory) throws Exception {
+        // Una ruta ocupada por un archivo común: no se puede crear la carpeta de comprobantes.
+        Path blocked = Files.writeString(directory.resolve("ocupado"), "no es una carpeta");
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", blocked.toString());
+        var fixture = fixture(LocalDateTime.of(2036, 3, 5, 10, 0));
+        UUID bookingId = request(fixture);
+        UUID owner = ownerOf(fixture);
+        var before = snapshot(bookingId, directory);
+
+        assertThatThrownBy(() -> transferProofs.upload(owner, bookingId,
+                file("comprobante.png", "image/png", TransferProofSamples.png())))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(snapshot(bookingId, directory)).isEqualTo(before);
+        assertThat(Files.readString(blocked)).isEqualTo("no es una carpeta");
+    }
+
+    /** Si falla la base después de escribir el archivo, se revierte todo y el archivo se borra. */
+    @Test void persistenceFailureRollsBackAndRemovesTheStoredFile(@TempDir Path directory) throws Exception {
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        var fixture = fixture(LocalDateTime.of(2036, 3, 5, 12, 0));
+        UUID bookingId = request(fixture);
+        UUID owner = ownerOf(fixture);
+        var before = snapshot(bookingId, directory);
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("fallo simulado"))
+                .when(proofs).saveAndFlush(any());
+        try {
+            assertThatThrownBy(() -> transferProofs.upload(owner, bookingId,
+                    file("comprobante.pdf", "application/pdf", TransferProofSamples.pdf())))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            reset(proofs);
+        }
+
+        assertThat(snapshot(bookingId, directory)).isEqualTo(before);
+
+        // La clienta puede reintentar y esta vez la reserva queda en revisión.
+        var receipt = transferProofs.upload(owner, bookingId,
+                file("comprobante.pdf", "application/pdf", TransferProofSamples.pdf()));
+        assertThat(receipt.bookingStatus()).isEqualTo(BookingStatus.PENDING_TRANSFER_VALIDATION);
+        assertThat(snapshot(bookingId, directory).files()).hasSize(1);
+    }
+
+    /** Reservas vencidas, con otro medio de pago o con un comprobante ya enviado: se rechazan sin efectos. */
+    @Test void notAllowedUploadsAreRejectedWithoutSideEffects(@TempDir Path directory) throws Exception {
+        ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
+        byte[] valid = TransferProofSamples.png();
+
+        var expiredFixture = fixture(LocalDateTime.of(2036, 3, 6, 10, 0));
+        UUID expired = request(expiredFixture);
+        transactions.executeWithoutResult(status -> entities.createQuery(
+                        "update Booking b set b.heldUntil = :past where b.id = :id")
+                .setParameter("past", LocalDateTime.now().minusDays(1)).setParameter("id", expired).executeUpdate());
+        var expiredBefore = snapshot(expired, directory);
+        assertThatThrownBy(() -> transferProofs.upload(ownerOf(expiredFixture), expired, file("c.png", "image/png", valid)))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> {
+                            assertThat(error.getCode()).isEqualTo("TRANSFER_HOLD_EXPIRED");
+                            // Texto visible para la clienta: sin caracteres mal codificados.
+                            assertThat(error.getMessage()).isEqualTo("El plazo para presentar el comprobante venció");
+                        });
+        assertThat(snapshot(expired, directory)).isEqualTo(expiredBefore);
+
+        var cashFixture = fixture(LocalDateTime.of(2036, 3, 6, 12, 0), true);
+        UUID cash = request(cashFixture, PaymentMethod.CASH);
+        var cashBefore = snapshot(cash, directory);
+        assertThatThrownBy(() -> transferProofs.upload(ownerOf(cashFixture), cash, file("c.png", "image/png", valid)))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_PROOF_NOT_ALLOWED"));
+        assertThat(snapshot(cash, directory)).isEqualTo(cashBefore);
+
+        // Una segunda carga sobre la misma reserva no reemplaza ni suma comprobantes.
+        var repeatedFixture = fixture(LocalDateTime.of(2036, 3, 6, 14, 0));
+        UUID repeated = request(repeatedFixture);
+        UUID owner = ownerOf(repeatedFixture);
+        var first = transferProofs.upload(owner, repeated, file("c.png", "image/png", valid));
+        var afterFirst = snapshot(repeated, directory);
+        assertThatThrownBy(() -> transferProofs.upload(owner, repeated,
+                file("otro.pdf", "application/pdf", TransferProofSamples.pdf())))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        error -> assertThat(error.getCode()).isEqualTo("TRANSFER_PROOF_NOT_ALLOWED"));
+        assertThat(snapshot(repeated, directory)).isEqualTo(afterFirst);
+        assertThat(proofs.findById(first.proofId())).isPresent();
+    }
+
     private HttpResponse<String> upload(UUID bookingId, String token, String name, String type, byte[] content)
             throws Exception {
         String boundary = "comprobante-" + UUID.randomUUID();
@@ -215,8 +305,27 @@ class TransferProofUploadIntegrationTest {
     }
 
     private UUID request(Fixture fixture) {
+        return request(fixture, PaymentMethod.BANK_TRANSFER);
+    }
+
+    private UUID request(Fixture fixture, PaymentMethod method) {
         return requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
-                fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null)).bookingId();
+                fixture.startsAt(), method, UUID.randomUUID(), null, null)).bookingId();
+    }
+
+    /** Estado observable de una reserva, sus pagos, los comprobantes y los archivos guardados. */
+    private record Snapshot(BookingStatus status, LocalDateTime heldUntil, int payments, long proofs, List<Path> files) { }
+
+    private Snapshot snapshot(UUID bookingId, Path directory) throws Exception {
+        var booking = bookings.findById(bookingId).orElseThrow();
+        List<Path> files = List.of();
+        if (Files.isDirectory(directory)) {
+            try (Stream<Path> stored = Files.list(directory)) {
+                files = stored.sorted().toList();
+            }
+        }
+        return new Snapshot(booking.getStatus(), booking.getHeldUntil(),
+                payments.findByBookingIdOrderByCreatedAtDesc(bookingId).size(), proofs.count(), files);
     }
 
     private UUID ownerOf(Fixture fixture) {
@@ -228,8 +337,13 @@ class TransferProofUploadIntegrationTest {
     }
 
     private Fixture fixture(LocalDateTime start) {
+        return fixture(start, false);
+    }
+
+    private Fixture fixture(LocalDateTime start, boolean cashEnabled) {
         var price = new BigDecimal("1000.00");
-        var deposit = new BigDecimal("200.00");
+        // El efectivo al asistir solo se ofrece sin seña previa.
+        var deposit = cashEnabled ? new BigDecimal("0.00") : new BigDecimal("200.00");
         return transactions.execute(status -> {
             if (agenda.get().version() < 0) {
                 var hours = java.util.stream.IntStream.rangeClosed(1, 7)
@@ -248,7 +362,7 @@ class TransferProofUploadIntegrationTest {
             entities.persist(professional);
             var treatment = new TreatmentService("Tratamiento de prueba", 60, price, deposit);
             treatment.configurePaymentConditions(new PaymentConditions(
-                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit, true, false, false, price));
+                    PaymentMode.DEPOSIT, DepositType.FIXED_AMOUNT, deposit, true, cashEnabled, false, price));
             treatment.publish();
             entities.persist(treatment);
             var offering = new ProfessionalService(professional, treatment, AvailabilityMode.GENERAL);

@@ -1248,3 +1248,59 @@
   color: var(--color-primary-hover);
   font-weight: 700;
 }
+
+/* Pendientes: pestañas Aprobar / Pagos / Devoluciones con su contador. */
+.admin-page[hidden] { display: none; }
+.pending-tabs { display: flex; width: 100%; max-width: 520px; }
+.pending-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; white-space: nowrap; }
+.pending-tabs button[aria-selected='true'] {
+  background: var(--color-surface);
+  color: var(--color-panel);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(41, 38, 62, 0.12);
+}
+.pending-tabs .filter-chip__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--color-primary-container);
+  font-size: 0.72rem;
+  line-height: 20px;
+}
+
+/* Ficha del turno: cancelar queda separado de las acciones frecuentes. */
+.button--danger-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-error);
+}
+.button--danger-quiet:hover { background: var(--color-error-bg); color: var(--color-error-text); }
+.admin-dialog__footer > .booking-detail__cancel { margin-right: auto; min-width: 0; }
+
+/* Hoy: otros pendientes (pagos y devoluciones) debajo del aviso de aprobaciones. */
+.today-other { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.today-other a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 48px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.85rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.today-other a:hover { background: var(--color-primary-light); }
+.today-other a .icon { margin-left: auto; color: var(--color-muted); }
+.today-other__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}

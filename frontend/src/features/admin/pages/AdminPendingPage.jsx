@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
   approveCashBooking,
@@ -25,6 +25,7 @@ import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
 import BookingRefunds from '../components/BookingRefunds.jsx';
 import PaymentProcessingReview from '../components/PaymentProcessingReview.jsx';
+import LatePaymentIncidents from '../components/LatePaymentIncidents.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
 import Toast from '../components/Toast.jsx';
@@ -105,6 +106,15 @@ function RejectDialog({ item, busy, error, onConfirm, onClose }) {
   );
 }
 
+/** Pestañas de la bandeja (solo administración): qué aprobar, pagos que llegaron mal y devoluciones. */
+const TABS = [
+  ['APPROVE', 'Aprobar'], ['PAYMENTS', 'Pagos'], ['REFUNDS', 'Devoluciones'],
+];
+
+function sum(...values) {
+  return values.every((value) => value === null) ? null : values.reduce((total, value) => total + (value ?? 0), 0);
+}
+
 export default function AdminPendingPage() {
   const { role } = useAuth();
   const isAdmin = role === 'ADMIN';
@@ -116,6 +126,17 @@ export default function AdminPendingPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('ver');
+  const tab = isAdmin && TABS.some(([value]) => value === requestedTab) ? requestedTab : 'APPROVE';
+  const [continuations, setContinuations] = useState(null);
+  const [lateIncidents, setLateIncidents] = useState(null);
+  const [refunds, setRefunds] = useState(null);
+  const tabCounts = { APPROVE: items?.length ?? null, PAYMENTS: sum(continuations, lateIncidents), REFUNDS: refunds };
+
+  function changeTab(value) {
+    setSearchParams(value === 'APPROVE' ? {} : { ver: value }, { replace: true });
+  }
 
   const load = useCallback(async (signal) => {
     try {
@@ -174,8 +195,17 @@ export default function AdminPendingPage() {
   return (
     <section className="admin-page" aria-busy={items === null}>
       <PageHeading title="Pendientes" description={isAdmin
-        ? 'Turnos que esperan tu aprobación. Si vence el plazo, el horario se libera solo.'
+        ? 'Todo lo que espera una decisión tuya. Si vence el plazo de un turno, el horario se libera solo.'
         : 'Turnos en efectivo que esperan tu aprobación.'} />
+      {isAdmin && <div className="segmented pending-tabs" role="tablist" aria-label="Qué revisar">
+        {TABS.map(([value, label]) => <button key={value} type="button" role="tab" id={`pending-tab-${value}`}
+          aria-selected={tab === value} aria-controls={`pending-panel-${value}`} onClick={() => changeTab(value)}>
+          {label}{tabCounts[value] !== null && <span className="filter-chip__count">{tabCounts[value]}</span>}
+        </button>)}
+      </div>}
+      <div id="pending-panel-APPROVE" role={isAdmin ? 'tabpanel' : undefined}
+        aria-labelledby={isAdmin ? 'pending-tab-APPROVE' : undefined} hidden={tab !== 'APPROVE'}
+        className="admin-page">
       {loadError && <div role="alert" className="admin-alert">
         <p>{loadError}</p>
         <Button variant="secondary" onClick={() => load()}>Reintentar</Button>
@@ -227,9 +257,20 @@ export default function AdminPendingPage() {
         })}
       </ul>}
 
+      </div>
+
+      {/* Las otras pestañas se montan igual (ocultas) para mostrar sus contadores. */}
       {isAdmin && <>
-        <PaymentProcessingReview />
-        <BookingRefunds />
+        <div id="pending-panel-PAYMENTS" role="tabpanel" aria-labelledby="pending-tab-PAYMENTS"
+          hidden={tab !== 'PAYMENTS'} className="admin-page">
+          <p className="admin-muted">Pagos que llegaron, pero el turno no quedó confirmado.</p>
+          <PaymentProcessingReview onCount={setContinuations} />
+          <LatePaymentIncidents onCount={setLateIncidents} />
+        </div>
+        <div id="pending-panel-REFUNDS" role="tabpanel" aria-labelledby="pending-tab-REFUNDS"
+          hidden={tab !== 'REFUNDS'} className="admin-page">
+          <BookingRefunds onCount={setRefunds} />
+        </div>
       </>}
 
       {dialog?.type === 'approve' && <ApproveBookingDialog item={dialog.item} busy={busy} error={actionError}

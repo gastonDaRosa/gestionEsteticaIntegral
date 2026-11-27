@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { getStaffBookings } from '../../../api/bookingsApi.js';
+import { getLatePaymentIncidents, getStaffBookings } from '../../../api/bookingsApi.js';
+import { getBookingRefunds } from '../../../api/bookingCancellationApi.js';
+import { getPaymentContinuations } from '../../../api/paymentProcessingApi.js';
 import useApi from '../../../hooks/useApi.js';
 import {
   capitalize,
@@ -37,6 +39,23 @@ function PendingAlert({ pending }) {
   );
 }
 
+/** Lo que espera a la administradora fuera de las aprobaciones: pagos por revisar y devoluciones. */
+function OtherPending({ payments, refunds }) {
+  if (!payments && !refunds) return null;
+  return <ul className="today-other" aria-label="Otros pendientes">
+    {payments > 0 && <li><Link to="/admin/pendientes?ver=PAYMENTS">
+      <span className="today-other__count">{payments}</span>
+      {payments === 1 ? 'Pago por revisar' : 'Pagos por revisar'}
+      <Icon name="chevronRight" size={16} /></Link></li>}
+    {refunds > 0 && <li><Link to="/admin/pendientes?ver=REFUNDS">
+      <span className="today-other__count">{refunds}</span>
+      {refunds === 1 ? 'Devolución pendiente' : 'Devoluciones pendientes'}
+      <Icon name="chevronRight" size={16} /></Link></li>}
+  </ul>;
+}
+
+const countOf = (value) => (Array.isArray(value) ? value.length : 0);
+
 function NextBooking({ item, showProfessional, now }) {
   const inProgress = new Date(item.startsAt).getTime() <= now;
   return (
@@ -55,6 +74,7 @@ function NextBooking({ item, showProfessional, now }) {
 }
 
 const loadAllBookings = (signal) => getStaffBookings(null, signal);
+const loadContinuations = (signal) => getPaymentContinuations(0, signal);
 
 export default function AdminHomePage() {
   const { role, profile } = useAuth();
@@ -63,6 +83,11 @@ export default function AdminHomePage() {
   const bookings = data && (Array.isArray(data) ? data : []);
   const error = loadError ? loadError.message || 'No pudimos cargar los turnos de hoy.' : '';
   const now = Date.now();
+  // Solo la administradora ve pagos y devoluciones; si alguna consulta falla, ese aviso no se muestra.
+  const continuations = useApi(loadContinuations, { enabled: isAdmin });
+  const incidents = useApi(getLatePaymentIncidents, { enabled: isAdmin });
+  const refunds = useApi(getBookingRefunds, { enabled: isAdmin });
+  const otherPayments = countOf(continuations.data) + countOf(incidents.data);
 
   const today = sortByStart((bookings ?? []).filter((item) => isActive(item) && isSameDay(item.startsAt, now)));
   const pending = (bookings ?? []).filter((item) => needsAction(item, isAdmin));
@@ -88,6 +113,7 @@ export default function AdminHomePage() {
       {bookings && <div className="today-grid">
         <div className="admin-section">
           <PendingAlert pending={pending} />
+          {isAdmin && <OtherPending payments={otherPayments} refunds={countOf(refunds.data)} />}
           {next && <NextBooking item={next} showProfessional={showProfessional} now={now} />}
         </div>
         <section className="admin-section" aria-labelledby="today-list">

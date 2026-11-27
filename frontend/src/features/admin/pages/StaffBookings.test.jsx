@@ -86,20 +86,6 @@ it('Admin filtra los turnos por profesional', async () => {
   expect(getStaffBookings).toHaveBeenCalledWith('b', expect.any(AbortSignal));
 });
 
-it('Admin ve los pagos tardíos por resolver en el panel de turnos', async () => {
-  useAuth.mockReturnValue({ role: 'ADMIN' });
-  listProfessionals.mockResolvedValue([]);
-  getStaffBookings.mockResolvedValue([]);
-  getLatePaymentIncidents.mockResolvedValue([{ id: 'incident-1', bookingId: first.bookingId,
-    clientName: 'Cliente Uno', clientPhone: '+59899123456', serviceName: 'Depilación',
-    amount: 1000, reason: 'Horario ocupado' }]);
-
-  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Pagos tardíos por resolver' })).toBeTruthy();
-  expect(screen.getByText(/Horario ocupado/)).toBeTruthy();
-  expect(screen.getByText(/Contacto: \+59899123456/)).toBeTruthy();
-});
-
 it('el historial permite ver turnos confirmados al elegir Todos', async () => {
   getStaffBookings.mockResolvedValue([{ ...first, status: 'CONFIRMED' }]);
   render(<StaffPendingBookings />);

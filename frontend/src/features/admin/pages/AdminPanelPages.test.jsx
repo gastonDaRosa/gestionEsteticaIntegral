@@ -8,7 +8,8 @@ import { getBookingRefunds, recordBookingRefund } from '../../../api/bookingCanc
 import { getPaymentContinuations } from '../../../api/paymentProcessingApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
-  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getPaymentSettings, getStaffBookings, rejectCashBooking, rejectTransfer,
+  approveCashBooking, approveWithoutUpfrontBooking, approveTransfer, getLatePaymentIncidents, getPaymentSettings, getStaffBookings,
+  rejectCashBooking, rejectTransfer,
   savePaymentSettings,
 } from '../../../api/bookingsApi.js';
 import { adminNavigation } from '../adminNavigation.js';
@@ -24,12 +25,29 @@ vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), approveWithoutUpfrontBooking: vi.fn(), approveTransfer: vi.fn(), rejectCashBooking: vi.fn(), rejectTransfer: vi.fn(),
   getStaffBookings: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
-  getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(),
+  getPaymentSettings: vi.fn(), savePaymentSettings: vi.fn(), getLatePaymentIncidents: vi.fn(),
 }));
 
 beforeEach(() => {
   getPaymentContinuations.mockResolvedValue([]);
   getBookingRefunds.mockResolvedValue([]);
+  getLatePaymentIncidents.mockResolvedValue([]);
+});
+
+it('Pendientes reúne los pagos tardíos en la pestaña Pagos, con WhatsApp de la clienta', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([]);
+  getLatePaymentIncidents.mockResolvedValue([{ id: 'incident-1', bookingId: 'abcdef12-0000-0000-0000-000000000000',
+    clientName: 'Cliente Uno', clientPhone: '+59899123456', serviceName: 'Depilación',
+    amount: 1000, reason: 'Horario ocupado' }]);
+  renderInPanel(<AdminPendingPage />);
+
+  fireEvent.click(await screen.findByRole('tab', { name: 'Pagos 1' }));
+  const late = screen.getByRole('region', { name: 'Pagos tardíos por resolver' });
+  expect(within(late).getByText('Horario ocupado')).toBeTruthy();
+  expect(within(late).getByText(/Contacto: \+59899123456/)).toBeTruthy();
+  expect(within(late).getByRole('link', { name: 'Escribir por WhatsApp' }).getAttribute('href'))
+    .toBe('https://wa.me/59899123456');
 });
 afterEach(() => vi.resetAllMocks());
 
@@ -78,6 +96,7 @@ it('Pendientes muestra el seguimiento de pagos en línea a administradores', asy
   ]);
   renderInPanel(<AdminPendingPage />);
 
+  fireEvent.click(screen.getByRole('tab', { name: /Pagos/ }));
   const review = screen.getByRole('region', { name: 'Turnos sin confirmar con pago aprobado' });
   expect(await within(review).findByText(/Requiere coordinación/)).toBeInTheDocument();
 });
@@ -94,8 +113,11 @@ it('Pendientes registra devoluciones en una tarjeta separada de las confirmacion
   recordBookingRefund.mockResolvedValue();
   renderInPanel(<AdminPendingPage />);
 
+  // Las devoluciones tienen su pestaña, con el contador visible aunque no esté abierta.
+  expect(await screen.findByRole('tab', { name: 'Devoluciones 1' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: /Devoluciones/ }));
   const refunds = screen.getByRole('region', { name: 'Devoluciones pendientes' });
-  const approvals = screen.getByRole('region', { name: 'Turnos sin confirmar con pago aprobado' });
+  expect(screen.queryByRole('region', { name: 'Turnos sin confirmar con pago aprobado' })).toBeNull();
   expect(await within(refunds).findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
   expect(within(refunds).getByText(/Facial.*Transferencia/)).toBeInTheDocument();
   fireEvent.click(within(refunds).getByRole('button', { name: 'Ver cancelación' }));
@@ -106,7 +128,6 @@ it('Pendientes registra devoluciones en una tarjeta separada de las confirmacion
   expect(within(details).getByText('Importe acreditado')).toBeInTheDocument();
   expect(recordBookingRefund).not.toHaveBeenCalled();
   fireEvent.click(within(details).getByRole('button', { name: 'Cerrar detalle' }));
-  expect(within(approvals).queryByText(/Ana Pérez/)).not.toBeInTheDocument();
   fireEvent.click(within(refunds).getByRole('button', { name: 'Registrar devolución' }));
   const dialog = screen.getByRole('dialog', { name: 'Registrar devolución realizada' });
   fireEvent.change(within(dialog).getByLabelText('Referencia de la devolución'), { target: { value: 'REF-1' } });
@@ -284,4 +305,19 @@ it('si otra persona cambió la configuración, pide recargar en vez de pisarla',
   fireEvent.click(screen.getByRole('button', { name: 'Recargar' }));
   expect(await screen.findByRole('button', { name: 'Guardar configuración' })).toBeTruthy();
   expect(getPaymentSettings).toHaveBeenCalledTimes(2);
+});
+
+it('Hoy suma los pagos por revisar y las devoluciones, con acceso a cada pestaña', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN', profile: { firstName: 'Leniza' } });
+  getStaffBookings.mockResolvedValue([]);
+  getPaymentContinuations.mockResolvedValue([{ id: 'c-1', bookingId: 'b-1', status: 'PENDING', amount: 100 }]);
+  getLatePaymentIncidents.mockResolvedValue([{ id: 'i-1', bookingId: 'b-2', clientName: 'Ana', amount: 50 }]);
+  getBookingRefunds.mockResolvedValue([{ bookingId: 'b-3', paymentId: 'p-1', amount: 200 }]);
+  renderInPanel(<AdminHomePage />);
+
+  const other = await screen.findByRole('list', { name: 'Otros pendientes' });
+  await waitFor(() => expect(within(other).getByRole('link', { name: /2 Pagos por revisar/ })
+    .getAttribute('href')).toBe('/admin/pendientes?ver=PAYMENTS'));
+  expect(within(other).getByRole('link', { name: /1 Devolución pendiente/ }).getAttribute('href'))
+    .toBe('/admin/pendientes?ver=REFUNDS');
 });

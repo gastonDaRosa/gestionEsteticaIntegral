@@ -3,12 +3,13 @@ import { getPaymentContinuations, retryPaymentContinuation } from '../../../api/
 import useApi from '../../../hooks/useApi.js';
 import Button from '../../../components/ui/Button.jsx';
 import Dialog from './Dialog.jsx';
+import StatusBadge from './StatusBadge.jsx';
 import { bookingReference } from '../../booking/bookingState.js';
 import { formatMoney } from '../../../utils/money.js';
 
 const REFRESH_MS = 5000;
 
-export default function PaymentProcessingReview() {
+export default function PaymentProcessingReview({ onCount }) {
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -40,6 +41,11 @@ export default function PaymentProcessingReview() {
     if (page > 0 && isEmpty) setPage(0);
   }, [isEmpty, page]);
 
+  // El contador de la pestaña usa la primera página (hasta 25): alcanza para saber si hay algo por revisar.
+  useEffect(() => {
+    if (page === 0 && currentItems) onCount?.(currentItems.length);
+  }, [currentItems, onCount, page]);
+
   async function retry(id) {
     setBusy(true);
     setMessage('');
@@ -56,7 +62,7 @@ export default function PaymentProcessingReview() {
       reload();
     }
   }
-  return <section className="admin-card admin-section" aria-labelledby="payment-review-title">
+  return <section className="admin-section" aria-labelledby="payment-review-title">
     <h2 id="payment-review-title">Turnos sin confirmar con pago aprobado</h2>
     {message && <p role="status">{message}</p>}
     {error && <div className="admin-alert">
@@ -65,15 +71,22 @@ export default function PaymentProcessingReview() {
     </div>}
     {loading && currentItems === null && <p role="status">Cargando turnos…</p>}
     {!error && isEmpty && page === 0 && <p className="admin-muted">No hay turnos con pago aprobado para revisar.</p>}
-    {items.length > 0 && <ul>{items.map((item) => <li key={item.id}>
-      <strong>Reserva {bookingReference(item.bookingId)}: {item.status === 'PENDING' ? 'Confirmación pendiente' : 'Requiere coordinación'}</strong>
-      <p>{formatMoney(item.amount)} {item.currency}</p>
-      {item.status === 'PENDING' && <Button variant="secondary" onClick={() => {
+    {items.length > 0 && <ul className="pending-list">{items.map((item) => <li key={item.id}
+      className="admin-card pending-card">
+      <div className="pending-card__header">
+        <div>
+          <h3>Reserva <span className="mono">{bookingReference(item.bookingId)}</span></h3>
+          <p className="admin-muted">Mercado Pago · {formatMoney(item.amount)} aprobado</p>
+        </div>
+        <StatusBadge tone={item.status === 'PENDING' ? 'danger' : 'warning'}>
+          {item.status === 'PENDING' ? 'Confirmación pendiente' : 'Requiere coordinación'}</StatusBadge>
+      </div>
+      {item.status === 'PENDING' && <div className="admin-actions admin-actions--fill"><Button onClick={() => {
         setActionError('');
         setSelected(item);
       }}
         aria-label={'Reintentar confirmación de ' + bookingReference(item.bookingId)}>
-        Reintentar confirmación</Button>}
+        Reintentar confirmación</Button></div>}
     </li>)}</ul>}
     {(items.length === 25 || (page > 0 && !isEmpty)) && <div className="admin-actions">
       <Button variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Turnos anteriores</Button>

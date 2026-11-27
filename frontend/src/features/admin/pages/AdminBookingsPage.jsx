@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
 import { getAgenda } from '../../../api/agendaApi.js';
-import { getLatePaymentIncidents, getStaffBookings } from '../../../api/bookingsApi.js';
+import { getStaffBookings } from '../../../api/bookingsApi.js';
 import { bookingReference } from '../../booking/bookingState.js';
 import useApi from '../../../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
@@ -49,7 +49,9 @@ function BookingDetail({ item, isAdmin, onClose, onReschedule, onCancel, onViewP
   return (
     <Dialog title={item.clientName} onClose={onClose}
       footer={(item.proofs?.length > 0 || canCancel || needsAction(item, isAdmin)) && <>
-        {canCancel && <button className="button button--danger" type="button" onClick={onCancel}>Cancelar reserva</button>}
+        {/* Lo frecuente a la derecha y lo destructivo aparte, a la izquierda y sin relleno. */}
+        {canCancel && <button className="button button--danger-quiet booking-detail__cancel" type="button"
+          onClick={onCancel}>Cancelar reserva</button>}
         {item.proofs?.length > 0 && <TransferProofButtons item={item} onView={onViewProof} />}
         {item.status === 'CONFIRMED'
           ? <button className="button button--primary" type="button" onClick={onReschedule}>Reprogramar</button>
@@ -207,12 +209,9 @@ export default function AdminBookingsPage() {
   const isAdmin = role === 'ADMIN';
   const [selectedId, setSelectedId] = useState('');
   const [view, setView] = useState('WEEK');
-  // Filtro por profesional e incidencias de pago: solo para la administradora.
+  // Filtro por profesional: solo para la administradora. Los pagos tardíos están en Pendientes.
   const { data: professionals, error: professionalsError } = useApi(listProfessionals, { enabled: isAdmin });
-  const { data: incidentData, error: incidentsError } = useApi(getLatePaymentIncidents, { enabled: isAdmin });
-  const incidents = incidentData ?? [];
-  const error = incidentsError ? 'No pudimos cargar las incidencias de pago.'
-    : professionalsError ? 'No pudimos cargar los profesionales.' : '';
+  const error = professionalsError ? 'No pudimos cargar los profesionales.' : '';
 
   const professionalId = isAdmin ? selectedId || null : null;
 
@@ -235,14 +234,6 @@ export default function AdminBookingsPage() {
         </select>
       </label>}
     </div>
-    {isAdmin && incidents.length > 0 && <section className="admin-section" aria-label="Pagos tardíos por resolver">
-      <h2>Pagos tardíos por resolver</h2>
-      {incidents.map((incident) => <p key={incident.id}>
-        {incident.clientName} · {incident.serviceName} · ${Number(incident.amount).toLocaleString('es-UY')}
-        {incident.clientPhone && <> · Contacto: {incident.clientPhone}</>}
-        {' · '}{incident.reason} (reserva <span className="mono">{bookingReference(incident.bookingId)}</span>)
-      </p>)}
-    </section>}
     {error && <p role="alert" className="admin-alert">{error}</p>}
     {view === 'WEEK'
       ? <WeekView key={professionalId ?? 'all'} professionalId={professionalId} isAdmin={isAdmin} />

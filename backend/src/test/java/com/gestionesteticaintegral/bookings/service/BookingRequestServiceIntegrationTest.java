@@ -99,6 +99,7 @@ import com.gestionesteticaintegral.repository.PaymentRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 import com.gestionesteticaintegral.shared.exception.ConflictException;
 import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
+import com.gestionesteticaintegral.support.fixtures.TransferProofSamples;
 
 import jakarta.persistence.EntityManager;
 
@@ -859,7 +860,7 @@ class BookingRequestServiceIntegrationTest {
 
         ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
         var png = new MockMultipartFile("file", "receipt.png", "image/png",
-                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+                TransferProofSamples.png());
         assertThatThrownBy(() -> transferProofs.upload(otherOwner, created.bookingId(), png))
                 .isInstanceOf(ResourceNotFoundException.class);
         var receipt = transferProofs.upload(owner, created.bookingId(), png);
@@ -897,8 +898,8 @@ class BookingRequestServiceIntegrationTest {
         var rejected = requests.request(command(rejectedFixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         var withoutProof = requests.request(command(withoutProofFixture, PaymentMethod.BANK_TRANSFER,
                 UUID.randomUUID()));
-        byte[] approvedPng = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 'o', 'k'};
-        byte[] rejectedPdf = {'%', 'P', 'D', 'F', '-', '1', '.', '4', 'n', 'o'};
+        byte[] approvedPng = TransferProofSamples.png();
+        byte[] rejectedPdf = TransferProofSamples.pdf();
         var approvedProof = transferProofs.upload(ownerOf(approvedFixture), approved.bookingId(),
                 new MockMultipartFile("file", "aprobado.png", "image/png", approvedPng)).proofId();
         var rejectedProof = transferProofs.upload(ownerOf(rejectedFixture), rejected.bookingId(),
@@ -1014,8 +1015,7 @@ class BookingRequestServiceIntegrationTest {
 
         // Inmutable: la dueña no puede reemplazarlo ni borrarlo después de la confirmación.
         mvc.perform(multipart("/api/v1/bookings/" + approved.bookingId() + "/transfer-proof")
-                        .file(new MockMultipartFile("file", "otro.png", "image/png",
-                                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 'x'}))
+                        .file(new MockMultipartFile("file", "otro.png", "image/png", TransferProofSamples.png()))
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("TRANSFER_PROOF_NOT_ALLOWED"));
@@ -1035,8 +1035,7 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 6, 28, 10, 0));
         var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         var proofId = transferProofs.upload(ownerOf(fixture), created.bookingId(),
-                new MockMultipartFile("file", "comprobante.png", "image/png",
-                        new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10})).proofId();
+                new MockMultipartFile("file", "comprobante.png", "image/png", TransferProofSamples.png())).proofId();
         try (var files = java.nio.file.Files.list(directory)) {
             for (var file : files.toList()) java.nio.file.Files.delete(file);
         }
@@ -1073,7 +1072,7 @@ class BookingRequestServiceIntegrationTest {
 
         // Con pagos ya registrados no se admite otra carga.
         mvc.perform(multipart("/api/v1/bookings/" + created.bookingId() + "/transfer-proof")
-                        .file(new MockMultipartFile("file", "nuevo.png", "image/png", currentPng))
+                        .file(new MockMultipartFile("file", "nuevo.png", "image/png", TransferProofSamples.png()))
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("TRANSFER_PROOF_EXISTS"));
@@ -1698,7 +1697,7 @@ class BookingRequestServiceIntegrationTest {
         var created = requests.request(command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID()));
         var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
         var png = new MockMultipartFile("file", "receipt.png", "image/png",
-                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+                TransferProofSamples.png());
 
         expireHold(created.bookingId());
 
@@ -1717,7 +1716,7 @@ class BookingRequestServiceIntegrationTest {
         var owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
         ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
         var png = new MockMultipartFile("file", "receipt.png", "image/png",
-                new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+                TransferProofSamples.png());
         var receipt = transferProofs.upload(owner, created.bookingId(), png);
 
         expireHold(created.bookingId());
@@ -1750,7 +1749,7 @@ class BookingRequestServiceIntegrationTest {
         ReflectionTestUtils.setField(transferProofs, "storageDirectory", directory.toString());
         UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
         var receipt = transferProofs.upload(owner, created.bookingId(), new MockMultipartFile(
-                "file", "receipt.pdf", "application/pdf", new byte[]{'%', 'P', 'D', 'F', 1}));
+                "file", "receipt.pdf", "application/pdf", TransferProofSamples.pdf()));
         transactions.executeWithoutResult(status -> {
             var proof = entities.find(PaymentProof.class, receipt.proofId());
             assertThat(proof.getPayment().getAmount()).isEqualByComparingTo("1000");

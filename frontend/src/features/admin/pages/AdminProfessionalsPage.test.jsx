@@ -266,14 +266,17 @@ it('borra una franja y permite agregar una fecha puntual desde la edición mensu
 it('guarda el horario habitual únicamente en el perfil profesional seleccionado', async () => {
   profiles.push(profile('professional-2', 'Pablo'));
   page();
-  await screen.findByRole('heading', { name: 'Horario habitual de Leniza' });
+  await screen.findByRole('heading', { level: 2, name: 'Leniza' });
   fireEvent.click(within(screen.getByRole('group', { name: 'Profesional' })).getByRole('button', { name: 'Pablo' }));
+  fireEvent.click(screen.getByRole('tab', { name: /Horario habitual/ }));
   expect(screen.getByRole('heading', { name: 'Horario habitual de Pablo' })).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Vigente desde'), { target: { value: '2035-01-01' } });
-  fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
-  fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '12:00' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario habitual' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja' }));
+  const dialog = screen.getByRole('dialog', { name: 'Agregar franja habitual' });
+  fireEvent.change(within(dialog).getByLabelText('Día'), { target: { value: '2' } });
+  fireEvent.change(within(dialog).getByLabelText('Vigente desde'), { target: { value: '2035-01-01' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de fin'), { target: { value: '12:00' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar horario habitual' }));
   await screen.findByText('Horario habitual agregado.');
   expect(addProfessionalWeeklySlot).toHaveBeenCalledWith('professional-2', {
     weekday: 2, startTime: '09:00', endTime: '12:00',
@@ -285,7 +288,8 @@ it('borra una franja habitual confirmada y presenta las acciones sin viñetas', 
   profiles[0].weeklySlots = [{ id: 'slot-1', weekday: 1, startTime: '09:00:00',
     endTime: '13:00:00', effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
   page();
-  const list = await screen.findByRole('list', { name: 'Horario habitual' });
+  fireEvent.click(await screen.findByRole('tab', { name: /Horario habitual/ }));
+  const list = screen.getByRole('list', { name: 'Horario habitual' });
   expect(list.classList.contains('professional-slot-list')).toBe(true);
   fireEvent.click(within(list).getByRole('button', { name: 'Borrar' }));
   const dialog = screen.getByRole('dialog', { name: 'Borrar horario habitual' });
@@ -326,7 +330,7 @@ it('crea la ficha en un modal y asigna con el horario de siempre si la profesion
   profiles[0].weeklySlots = [{ id: 'slot-9', weekday: 1, startTime: '09:00:00', endTime: '13:00:00',
     effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
   page();
-  await screen.findByRole('heading', { name: 'Horario habitual de Leniza' });
+  await screen.findByRole('heading', { level: 2, name: 'Leniza' });
   expect(screen.getByText(/en su horario de siempre/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Servicio publicado'), { target: { value: 'service-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Asignar servicio' }));
@@ -338,8 +342,21 @@ it('crea la ficha en un modal y asigna con el horario de siempre si la profesion
   fireEvent.change(within(dialog).getByLabelText('Cuenta'), { target: { value: 'user-9' } });
   fireEvent.change(within(dialog).getByLabelText('Nombre visible del profesional'), { target: { value: 'Sofía' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Crear ficha' }));
-  await screen.findByRole('heading', { name: 'Horario habitual de Sofía' });
+  await screen.findByRole('heading', { level: 2, name: 'Sofía' });
   expect(screen.queryByRole('dialog', { name: 'Nueva ficha profesional' })).toBeNull();
   // Sin horario habitual, se asigna con el del centro.
-  expect(screen.getByText(/cuando abre el centro/)).toBeTruthy();
+  expect(screen.getByText(/Se reserva «cuando abre el centro»/)).toBeTruthy();
+});
+
+it('muestra el error de una franja dentro del modal, sin cerrarlo', async () => {
+  addProfessionalWeeklySlot.mockRejectedValue(new Error('La franja se superpone con otra'));
+  page();
+  fireEvent.click(await screen.findByRole('tab', { name: /Horario habitual/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja' }));
+  const dialog = screen.getByRole('dialog', { name: 'Agregar franja habitual' });
+  fireEvent.change(within(dialog).getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de fin'), { target: { value: '12:00' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar horario habitual' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('La franja se superpone con otra');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
 });

@@ -1,41 +1,58 @@
 @import './admin-catalog.css';
 
 .professional-config { display: grid; gap: 1.25rem; }
-.professional-panel {
-  display: grid; gap: 1rem; padding: 1.25rem; border-radius: var(--radius);
+/* Encabezado de la profesional elegida y pestañas Servicios / Horario habitual. */
+.professional-head { display: grid; gap: .35rem; }
+.professional-head h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.5rem; }
+.professional-head p { margin: 0; font-size: .9rem; }
+.professional-tab { display: grid; gap: 1rem; }
+.professional-tab[hidden] { display: none; }
+.professional-assign {
+  display: grid; gap: .75rem; padding: 1rem 1.25rem; border-radius: var(--radius);
   background: var(--catalog-lavender);
 }
-.professional-panel label { display: grid; gap: .4rem; font-weight: 400; }
-.professional-panel input, .professional-panel select {
-  min-width: 0; width: 100%; padding: .7rem; border: 1px solid var(--color-border);
-  border-radius: .5rem; background: white;
+.professional-assign .admin-field select { background: white; }
+@media (min-width: 640px) {
+  .professional-assign { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .professional-assign .professional-hint { grid-column: 1 / -1; }
 }
-.professional-inline-form { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: white; }
-.professional-center-hours { margin: 0; padding: .75rem 1rem; border-radius: .75rem; background: white; font-size: .9rem; }
-.professional-center-hours h3, .professional-center-hours p { margin: 0; }
-.professional-center-hours h3, .professional-inline-form h3 { font-weight: 400; }
+.professional-hours-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; }
+.professional-hours-head h3 { margin: 0; font-size: 1.05rem; }
+.professional-hours-head p { margin: .2rem 0 0; font-size: .875rem; }
+.professional-slot-form { display: grid; gap: 1rem; }
+.professional-slot-form__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .75rem; }
+.professional-slot-form .admin-field { align-content: start; }
 .professional-offerings { display: grid; gap: 1rem; }
-.professional-offering { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: .75rem; background: white; scroll-margin-top: 1rem; }
+.professional-offering { display: grid; gap: .75rem; padding: 1.25rem; border-radius: var(--radius); background: var(--catalog-lavender); scroll-margin-top: 1rem; }
+.professional-offering select, .professional-offering input { min-width: 0; width: 100%; padding: .65rem; border: 1px solid var(--color-border); border-radius: .5rem; background: white; }
+.professional-offering label { display: grid; gap: .35rem; }
 .professional-offering h3, .professional-offering h4, .professional-offering p { margin: 0; }
-.professional-offering h3, .professional-offering h4, .professional-offering label { font-weight: 400; }
+.professional-offering h3 { font-weight: 700; font-size: 1.05rem; }
+.professional-offering h4, .professional-offering label { font-weight: 400; }
 .professional-offering-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .professional-remove { flex: 0 0 auto; width: auto; padding: .3rem .55rem; border: 0; border-radius: .35rem; background: transparent; color: var(--color-primary); font: inherit; cursor: pointer; }
 .professional-remove:hover, .professional-remove:focus-visible { background: var(--color-primary); color: white; }
 .professional-window-list { display: grid; gap: .75rem; }
 .professional-window-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .professional-window-list li span { flex: 1 1 14rem; }
-.professional-panel .professional-slot-list { list-style: none; padding-left: 0; }
-.professional-slot-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
-.professional-slot-list li > span { flex: 1 1 16rem; }
-.professional-slot-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
-.professional-fields { display: grid; gap: .75rem; }
-.professional-panel ul { margin: 0; padding-left: 1.25rem; }
-.professional-panel li { margin-block: .35rem; }
-.professional-error { color: #8c1934; padding: 1rem; border: 1px solid #e8bcc6; border-radius: .75rem; }
-@media (min-width: 768px) {
-  .professional-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.professional-slot-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.professional-slot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+  padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--catalog-lavender);
 }
+.professional-slot.is-off .professional-slot__when { color: var(--color-muted); }
+.professional-slot__when { display: grid; gap: .15rem; flex: 1 1 12rem; }
+.professional-slot__when small { color: var(--color-muted); }
+.professional-slot-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-left: auto; }
+.professional-error { color: #8c1934; padding: 1rem; border: 1px solid #e8bcc6; border-radius: .75rem; }
 
 /* Nueva ficha en modal y aviso del horario con el que se asigna. */
 .professional-create { display: grid; gap: 1rem; }
 .professional-hint { margin: 0; font-size: .875rem; color: var(--color-muted); }
+/* Formulario de franjas dentro de la tarjeta de cada servicio. */
+.professional-inline-form { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: var(--color-bg); }
+.professional-inline-form h3, .professional-inline-form h4 { margin: 0; font-weight: 700; font-size: 1rem; }
+.professional-fields { display: grid; gap: .75rem; }
+@media (min-width: 768px) {
+  .professional-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

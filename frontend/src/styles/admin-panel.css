@@ -836,7 +836,8 @@
 .admin-shell .booking-professional-filter { margin: 0; max-width: 22rem; font-weight: 700; font-size: 0.9rem; }
 
 .admin-shell .service-card,
-.admin-shell .professional-panel,
+.admin-shell .professional-offering,
+.admin-shell .professional-slot,
 .admin-shell .agenda-page fieldset {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1242,8 +1243,8 @@
 
 /* Pendientes: pestañas Aprobar / Pagos / Devoluciones con su contador. */
 .admin-page[hidden] { display: none; }
-.pending-tabs { display: flex; width: 100%; max-width: 520px; }
-.pending-tabs button {
+.admin-tabs { display: flex; width: 100%; max-width: 520px; }
+.admin-tabs button {
   position: relative;
   flex: 1;
   display: inline-flex;
@@ -1252,21 +1253,21 @@
   gap: 0.4rem;
   white-space: nowrap;
 }
-.pending-tabs button[aria-selected='true'] {
+.admin-tabs button[aria-selected='true'] {
   background: var(--color-surface);
   color: var(--color-panel);
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(41, 38, 62, 0.12);
 }
 /* La elegida también lleva una línea, no solo color: con alto contraste el fondo y la sombra desaparecen. */
-.pending-tabs button[aria-selected='true']::after {
+.admin-tabs button[aria-selected='true']::after {
   content: '';
   position: absolute;
   inset: auto 25% 3px;
   border-bottom: 2px solid currentColor;
   border-radius: 1px;
 }
-.pending-tabs .filter-chip__count {
+.admin-tabs .filter-chip__count {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;

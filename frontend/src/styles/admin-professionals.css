@@ -11,7 +11,7 @@
   border-radius: .5rem; background: white;
 }
 .professional-inline-form { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: white; }
-.professional-center-hours { display: grid; gap: .5rem; padding: 1rem; border-radius: .75rem; background: white; }
+.professional-center-hours { margin: 0; padding: .75rem 1rem; border-radius: .75rem; background: white; font-size: .9rem; }
 .professional-center-hours h3, .professional-center-hours p { margin: 0; }
 .professional-center-hours h3, .professional-inline-form h3 { font-weight: 400; }
 .professional-offerings { display: grid; gap: 1rem; }
@@ -35,3 +35,7 @@
 @media (min-width: 768px) {
   .professional-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Nueva ficha en modal y aviso del horario con el que se asigna. */
+.professional-create { display: grid; gap: 1rem; }
+.professional-hint { margin: 0; font-size: .875rem; color: var(--color-muted); }

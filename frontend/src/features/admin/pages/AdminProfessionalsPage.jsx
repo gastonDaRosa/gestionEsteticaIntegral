@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listServices } from '../../../api/servicesApi.js';
 import { getAgenda } from '../../../api/agendaApi.js';
@@ -12,11 +12,20 @@ import {
 import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import ProfessionalOfferingCard from '../components/ProfessionalOfferingCard.jsx';
+import Dialog from '../components/Dialog.jsx';
+import FilterChips from '../components/FilterChips.jsx';
+import { availabilityModeName, defaultAvailabilityMode } from '../professionalAvailability.js';
 import { businessDate } from '../../../utils/dates.js';
 import useConfirm from '../useConfirm.js';
 import '../../../styles/admin-professionals.css';
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+/** "Lunes 09:00–17:00, Martes 09:00–13:00": las franjas del centro en una línea. */
+function centerSummary(slots) {
+  return slots.map((slot) => `${days[slot.weekday - 1]} ${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)}`)
+    .join(', ');
+}
 
 function ProfessionalConfiguration({ isAdmin }) {
   const [professionals, setProfessionals] = useState([]);
@@ -25,6 +34,7 @@ function ProfessionalConfiguration({ isAdmin }) {
   const [agenda, setAgenda] = useState(null);
   const [selectedId, setSelectedId] = useState('');
   const [editingGeneralSlot, setEditingGeneralSlot] = useState(null);
+  const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -88,6 +98,7 @@ function ProfessionalConfiguration({ isAdmin }) {
       'Ficha profesional creada. Ahora asigná sus servicios.');
     if (saved) {
       setSelectedId(result.id);
+      setCreating(false);
       form.reset();
     }
   }
@@ -97,8 +108,9 @@ function ProfessionalConfiguration({ isAdmin }) {
     const form = event.currentTarget;
     const data = new FormData(form);
     const { saved, result } = await perform(
-      () => assignProfessionalService(selectedId, data.get('serviceId'), data.get('availabilityMode')),
-      'Servicio asignado. Configurá sus horarios en la tarjeta correspondiente.');
+      () => assignProfessionalService(selectedId, data.get('serviceId'), defaultAvailabilityMode(selected)),
+      `Servicio asignado: se reserva «${availabilityModeName(defaultAvailabilityMode(selected)).toLowerCase()}». `
+        + 'Lo podés cambiar en su tarjeta.');
     if (saved) {
       form.reset();
       setTimeout(() => document.getElementById('offering-' + result.id)?.scrollIntoView?.({
@@ -161,59 +173,57 @@ function ProfessionalConfiguration({ isAdmin }) {
 
   if (denied) return <p role="alert">No tenés permisos para gestionar estos horarios.</p>;
   return <section className="admin-page professional-config">
-    <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios profesionales'}
-      description={isAdmin
-        ? 'Asigná servicios y administrá los horarios de cada profesional.'
-        : 'Coordiná las franjas de los servicios que ofrecés.'} />
+    <div className="admin-page-header">
+      <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios profesionales'}
+        description={isAdmin
+          ? 'Asigná servicios y administrá los horarios de cada profesional.'
+          : 'Coordiná las franjas de los servicios que ofrecés.'} />
+      {isAdmin && !loading && <Button onClick={() => setCreating(true)} disabled={busy}>Nueva ficha</Button>}
+    </div>
     {loading && <p role="status">Cargando configuración…</p>}
     {error && <p className="professional-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {confirmDialog}
     {!loading && <>
-      {isAdmin && <form className="professional-panel" onSubmit={register}>
-        <h2>Crear ficha profesional</h2>
-        {eligibleStaff.length === 0 ? <p>No hay cuentas Admin o Colaborador disponibles para vincular.</p> : <>
-          <label>Cuenta
-            <select name="userId" required defaultValue="" disabled={busy}>
-              <option value="" disabled>Elegí una cuenta</option>
-              {eligibleStaff.map((account) => <option key={account.userId} value={account.userId}>
-                {account.email || account.phone} ({account.role === 'ADMIN' ? 'Admin' : 'Colaborador'})
-              </option>)}
-            </select>
-          </label>
-          <label>Nombre visible del profesional
-            <input name="name" type="text" maxLength="150" required disabled={busy} />
-          </label>
-          <Button type="submit" disabled={busy}>Crear ficha</Button>
-        </>}
-      </form>}
+      {isAdmin && creating && <Dialog title="Nueva ficha profesional" busy={busy} onClose={() => setCreating(false)}
+        description="Vinculá una cuenta del personal para poder asignarle servicios y horarios.">
+        {eligibleStaff.length === 0
+          ? <p>No hay cuentas Admin o Colaborador sin ficha. Creá la cuenta en Usuarios y roles.</p>
+          : <form className="professional-create" onSubmit={register} aria-label="Nueva ficha profesional">
+            <label className="admin-field">Cuenta
+              <select name="userId" required defaultValue="" disabled={busy} data-autofocus>
+                <option value="" disabled>Elegí una cuenta</option>
+                {eligibleStaff.map((account) => <option key={account.userId} value={account.userId}>
+                  {account.email || account.phone} ({account.role === 'ADMIN' ? 'Admin' : 'Colaborador'})
+                </option>)}
+              </select>
+            </label>
+            <label className="admin-field">Nombre visible del profesional
+              <input name="name" type="text" maxLength="150" required disabled={busy} />
+            </label>
+            <div className="admin-dialog__footer admin-dialog__footer--split">
+              <Button variant="secondary" data-dialog-dismiss disabled={busy}>Cancelar</Button>
+              <Button type="submit" disabled={busy}>Crear ficha</Button>
+            </div>
+          </form>}
+      </Dialog>}
 
       <div className="professional-panel">
         <h2>Horarios y servicios por profesional</h2>
         {professionals.length === 0
-          ? <p>{isAdmin ? 'Primero creá una ficha profesional.'
+          ? <p>{isAdmin ? 'Primero creá una ficha profesional con «Nueva ficha».'
             : 'Todavía no tenés una ficha profesional vinculada. Consultá al administrador.'}</p>
           : <>
-            {isAdmin ? <label>Profesional
-              <select value={selectedId} onChange={(event) => {
-                setSelectedId(event.target.value); setEditingGeneralSlot(null);
-              }}
-                disabled={busy}>
-                {professionals.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label> : <h3>{selected?.name}</h3>}
-            <div className="professional-center-hours">
-              <h3>Franjas actuales del centro</h3>
+            {isAdmin ? <FilterChips label="Profesional" value={selectedId}
+              options={professionals.map((item) => ({ value: item.id, label: item.name }))}
+              onChange={(id) => { if (!busy) { setSelectedId(id); setEditingGeneralSlot(null); } }} />
+              : <h3>{selected?.name}</h3>}
+            <p className="professional-center-hours">
               {agenda?.definition?.weeklySlots?.length > 0
-                ? <ul aria-label="Franjas del centro">
-                  {agenda.definition.weeklySlots.map((slot, index) =>
-                    <li key={slot.weekday + '-' + index}>
-                      {days[slot.weekday - 1]} {slot.startTime.slice(0, 5)}–{slot.endTime.slice(0, 5)}
-                    </li>)}
-                </ul>
-                : <p>El centro aún no tiene franjas habituales configuradas.</p>}
-              {isAdmin && <Button to="/admin/agenda">Configurar agenda del centro</Button>}
-            </div>
+                ? <>Horario del centro: {centerSummary(agenda.definition.weeklySlots)}.</>
+                : 'El centro aún no tiene franjas habituales configuradas.'}
+              {isAdmin && <> <Link to="/admin/agenda">Configurar agenda del centro</Link></>}
+            </p>
 
             {isAdmin && <form className="professional-inline-form" onSubmit={assign}>
               <h3>Asignar otro servicio a {selected?.name}</h3>
@@ -226,13 +236,11 @@ function ProfessionalConfiguration({ isAdmin }) {
                   </option>)}
                 </select>
               </label>
-              <label>Horario para este servicio
-                <select name="availabilityMode" defaultValue="CENTER_HOURS" disabled={busy}>
-                  <option value="CENTER_HOURS">Usar franjas del centro</option>
-                  <option value="GENERAL">Usar horario habitual del profesional</option>
-                  <option value="SPECIFIC_WINDOWS">Configurar horario propio del servicio</option>
-                </select>
-              </label>
+              <p className="professional-hint">
+                Se reserva «{availabilityModeName(defaultAvailabilityMode(selected)).toLowerCase()}»
+                {defaultAvailabilityMode(selected) === 'GENERAL' ? ', porque tiene horario habitual' : ''}.
+                Después lo podés cambiar en la tarjeta del servicio.
+              </p>
               <Button type="submit" disabled={busy || availableServices.length === 0}>
                 Asignar servicio
               </Button>
@@ -249,7 +257,7 @@ function ProfessionalConfiguration({ isAdmin }) {
 
             <div className="professional-inline-form">
               <h3>Horario habitual de {selected?.name}</h3>
-              <p>Estas franjas pertenecen solo a este profesional y se aplican a sus servicios con «Horario habitual del profesional».</p>
+              <p>Estas franjas pertenecen solo a este profesional y se aplican a sus servicios marcados «En su horario de siempre».</p>
               {selected?.weeklySlots.length > 0 && <ul className="professional-slot-list" aria-label="Horario habitual">
                 {selected.weeklySlots.map((slot) => <li key={slot.id}>
                   <span>{days[slot.weekday - 1]} {slot.startTime.slice(0, 5)}–{slot.endTime.slice(0, 5)}

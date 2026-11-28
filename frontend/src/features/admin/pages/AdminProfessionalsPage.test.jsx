@@ -155,7 +155,7 @@ it('muestra cada servicio con sus propios horarios y cambia la lista al elegir p
   expect(within(corte).queryByText(/2035-06-25/)).toBeNull();
   expect(within(screen.getByRole('article', { name: 'Servicio Depilación' }))
     .getByText(/2035-06-25/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Profesional'), { target: { value: 'professional-2' } });
+  fireEvent.click(within(screen.getByRole('group', { name: 'Profesional' })).getByRole('button', { name: 'Pablo' }));
   expect(screen.queryByRole('article', { name: 'Servicio Depilación' })).toBeNull();
   expect(screen.getByRole('article', { name: 'Servicio Corte' })).toBeTruthy();
 });
@@ -267,7 +267,7 @@ it('guarda el horario habitual únicamente en el perfil profesional seleccionado
   profiles.push(profile('professional-2', 'Pablo'));
   page();
   await screen.findByRole('heading', { name: 'Horario habitual de Leniza' });
-  fireEvent.change(screen.getByLabelText('Profesional'), { target: { value: 'professional-2' } });
+  fireEvent.click(within(screen.getByRole('group', { name: 'Profesional' })).getByRole('button', { name: 'Pablo' }));
   expect(screen.getByRole('heading', { name: 'Horario habitual de Pablo' })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('Vigente desde'), { target: { value: '2035-01-01' } });
@@ -319,4 +319,27 @@ it('el colaborador solo ve y configura sus horarios sin opciones de agenda centr
   expect(addServiceDatedWindow).toHaveBeenCalledWith('professional-self', 'offering-self', {
     startsAt: '2035-06-25T10:00', endsAt: '2035-06-25T13:00',
   });
+});
+
+it('crea la ficha en un modal y asigna con el horario de siempre si la profesional lo tiene', async () => {
+  eligible = [{ userId: 'user-9', email: 'sofia@correo.uy', role: 'COLLABORATOR' }];
+  profiles[0].weeklySlots = [{ id: 'slot-9', weekday: 1, startTime: '09:00:00', endTime: '13:00:00',
+    effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
+  page();
+  await screen.findByRole('heading', { name: 'Horario habitual de Leniza' });
+  expect(screen.getByText(/en su horario de siempre/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Servicio publicado'), { target: { value: 'service-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar servicio' }));
+  await screen.findByText(/Servicio asignado/);
+  expect(assignProfessionalService).toHaveBeenCalledWith('professional-1', 'service-1', 'GENERAL');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva ficha' }));
+  const dialog = screen.getByRole('dialog', { name: 'Nueva ficha profesional' });
+  fireEvent.change(within(dialog).getByLabelText('Cuenta'), { target: { value: 'user-9' } });
+  fireEvent.change(within(dialog).getByLabelText('Nombre visible del profesional'), { target: { value: 'Sofía' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Crear ficha' }));
+  await screen.findByRole('heading', { name: 'Horario habitual de Sofía' });
+  expect(screen.queryByRole('dialog', { name: 'Nueva ficha profesional' })).toBeNull();
+  // Sin horario habitual, se asigna con el del centro.
+  expect(screen.getByText(/cuando abre el centro/)).toBeTruthy();
 });

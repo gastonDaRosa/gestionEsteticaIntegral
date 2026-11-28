@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Button from '../../../components/ui/Button.jsx';
 import { businessDate } from '../../../utils/dates.js';
 import useConfirm from '../useConfirm.js';
+import { AVAILABILITY_MODES, availabilityModeHint } from '../professionalAvailability.js';
 import {
   addServiceDatedWindow, addServiceWeeklyWindow,
   deleteServiceDatedWindow, deleteServiceWeeklyWindow,
@@ -11,11 +12,7 @@ import {
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const occurrenceNames = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto'];
-const modeNames = {
-  CENTER_HOURS: 'Horario del centro',
-  GENERAL: 'Horario habitual del profesional',
-  SPECIFIC_WINDOWS: 'Horario propio del servicio',
-};
+
 function emptyDraft() {
   return {
     weekday: '1', weekOfMonth: '1', date: '', startTime: '', endTime: '',
@@ -140,16 +137,10 @@ export default function ProfessionalOfferingCard({ professionalId, offering, bus
     <label>Tipo de horario de {offering.serviceName}
       <select value={offering.availabilityMode} disabled={busy || !offering.enabled}
         onChange={(event) => changeMode(offering, event.target.value)}>
-        <option value="CENTER_HOURS">Horario del centro</option>
-        <option value="GENERAL">Horario habitual del profesional</option>
-        <option value="SPECIFIC_WINDOWS">Horario propio del servicio</option>
+        {AVAILABILITY_MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
-    <p>Configuración actual: {modeNames[offering.availabilityMode]}.</p>
-    {offering.availabilityMode === 'CENTER_HOURS'
-      && <p>Este servicio toma las franjas vigentes del centro.</p>}
-    {offering.availabilityMode === 'GENERAL'
-      && <p>Este servicio usa las franjas habituales compartidas del profesional.</p>}
+    <p>{availabilityModeHint(offering.availabilityMode)}</p>
 
     {(weekly.length > 0 || dated.length > 0) && <div>
       <h4>Horarios de este servicio</h4>

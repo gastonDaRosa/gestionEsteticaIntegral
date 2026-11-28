@@ -16,7 +16,7 @@ import Dialog from '../components/Dialog.jsx';
 import FilterChips from '../components/FilterChips.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TabList from '../components/TabList.jsx';
-import { availabilityModeName, defaultAvailabilityMode } from '../professionalAvailability.js';
+import { availabilityModeName, centerSummary, defaultAvailabilityMode } from '../professionalAvailability.js';
 import { businessDate } from '../../../utils/dates.js';
 import useConfirm from '../useConfirm.js';
 import '../../../styles/admin-professionals.css';
@@ -31,11 +31,6 @@ function formatSlotDate(value) {
     .format(new Date(Date.UTC(year, month - 1, day))).replace('.', '');
 }
 
-function centerSummary(slots) {
-  return slots.map((slot) => `${days[slot.weekday - 1]} ${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)}`)
-    .join(', ');
-}
-
 function ProfessionalConfiguration({ isAdmin }) {
   const [professionals, setProfessionals] = useState([]);
   const [eligibleStaff, setEligibleStaff] = useState([]);
@@ -44,7 +39,8 @@ function ProfessionalConfiguration({ isAdmin }) {
   const [selectedId, setSelectedId] = useState('');
   // Franja habitual en el modal: undefined cerrado, null nueva, objeto en edición.
   const [editingGeneralSlot, setEditingGeneralSlot] = useState(undefined);
-  const [tab, setTab] = useState('services');
+  // La colaboradora entra a ver su horario; la administradora, a repartir servicios.
+  const [tab, setTab] = useState(isAdmin ? 'services' : 'hours');
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -189,10 +185,10 @@ function ProfessionalConfiguration({ isAdmin }) {
   if (denied) return <p role="alert">No tenés permisos para gestionar estos horarios.</p>;
   return <section className="admin-page professional-config">
     <div className="admin-page-header">
-      <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios profesionales'}
+      <PageHeading title={isAdmin ? 'Profesionales y servicios' : 'Mis horarios'}
         description={isAdmin
           ? 'Asigná servicios y administrá los horarios de cada profesional.'
-          : 'Coordiná las franjas de los servicios que ofrecés.'} />
+          : 'Cuándo atendés y en qué horario se reserva cada uno de tus servicios.'} />
       {isAdmin && !loading && <Button onClick={() => { setError(''); setCreating(true); }} disabled={busy}>Nueva ficha</Button>}
     </div>
     {loading && <p role="status">Cargando configuración…</p>}
@@ -234,7 +230,7 @@ function ProfessionalConfiguration({ isAdmin }) {
             onChange={(id) => { if (!busy) { setSelectedId(id); setEditingGeneralSlot(undefined); } }} />}
 
           <div className="professional-head">
-            <h2>{selected?.name}</h2>
+            {isAdmin && <h2>{selected?.name}</h2>}
             <p className="admin-muted">
               {agenda?.definition?.weeklySlots?.length > 0
                 ? <>Horario del centro: {centerSummary(agenda.definition.weeklySlots)}.</>
@@ -244,9 +240,12 @@ function ProfessionalConfiguration({ isAdmin }) {
           </div>
 
           <TabList label={'Configuración de ' + selected?.name} idPrefix="professional" value={tab} onChange={setTab}
-            tabs={[
+            tabs={isAdmin ? [
               { value: 'services', label: 'Servicios', count: activeOfferings.length },
               { value: 'hours', label: 'Horario habitual', count: selected?.weeklySlots.length ?? 0 },
+            ] : [
+              { value: 'hours', label: 'Mi horario', count: selected?.weeklySlots.length ?? 0 },
+              { value: 'services', label: 'Mis servicios', count: activeOfferings.length },
             ]} />
 
           <div role="tabpanel" id="professional-panel-services" aria-labelledby="professional-tab-services"
@@ -289,8 +288,9 @@ function ProfessionalConfiguration({ isAdmin }) {
             hidden={tab !== 'hours'} className="professional-tab">
             <div className="professional-hours-head">
               <div>
-                <h3>Horario habitual de {selected?.name}</h3>
-                <p className="admin-muted">Se usa en sus servicios marcados «En su horario de siempre».</p>
+                <h3>{isAdmin ? `Horario habitual de ${selected?.name}` : 'Tu horario habitual'}</h3>
+                <p className="admin-muted">{isAdmin ? 'Se usa en sus servicios marcados «En su horario de siempre».'
+                  : 'Se usa en tus servicios marcados «En su horario de siempre».'}</p>
               </div>
               <Button onClick={() => { setError(''); setEditingGeneralSlot(null); }} disabled={busy}>Agregar franja</Button>
             </div>

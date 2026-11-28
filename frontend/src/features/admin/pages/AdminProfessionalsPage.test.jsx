@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminProfessionalsPage from './AdminProfessionalsPage.jsx';
+import { centerSummary } from '../professionalAvailability.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listServices } from '../../../api/servicesApi.js';
 import { getAgenda } from '../../../api/agendaApi.js';
@@ -309,6 +310,11 @@ it('el colaborador solo ve y configura sus horarios sin opciones de agenda centr
     offering('offering-self', 'service-2', 'Depilación'),
   ])];
   page();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Mis horarios' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tu horario habitual' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: /Mi horario/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('heading', { level: 2, name: 'Pablo' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: /Mis servicios/ }));
   const card = await screen.findByRole('article', { name: 'Servicio Depilación' });
   expect(screen.queryByRole('button', { name: 'Asignar servicio' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Configurar agenda del centro' })).toBeNull();
@@ -359,4 +365,13 @@ it('muestra el error de una franja dentro del modal, sin cerrarlo', async () => 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar horario habitual' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('La franja se superpone con otra');
   expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+it('resume el horario del centro juntando los días seguidos con el mismo horario', () => {
+  const slot = (weekday, startTime, endTime) => ({ weekday, startTime: startTime + ':00', endTime: endTime + ':00' });
+  expect(centerSummary([1, 2, 3, 4, 5].map((day) => slot(day, '09:00', '19:00')).concat(slot(6, '09:00', '13:00'))))
+    .toBe('Lunes a viernes 09:00–19:00; sábado 09:00–13:00');
+  expect(centerSummary([slot(1, '14:00', '18:00'), slot(1, '09:00', '12:00'), slot(2, '09:00', '12:00'),
+    slot(2, '14:00', '18:00'), slot(4, '10:00', '16:00')]))
+    .toBe('Lunes y martes 09:00–12:00 y 14:00–18:00; jueves 10:00–16:00');
 });

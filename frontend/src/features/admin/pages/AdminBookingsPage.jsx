@@ -246,7 +246,7 @@ export default function AdminBookingsPage() {
   const professionalId = isAdmin ? selectedId || null : null;
 
   return <section className="admin-page booking-page">
-    <PageHeading title={isAdmin ? 'Agenda' : 'Mis turnos profesionales'}
+    <PageHeading title={isAdmin ? 'Agenda' : 'Mis turnos'}
       description={isAdmin
         ? 'Turnos de la semana e historial completo de reservas.'
         : 'Tus turnos de la semana y el historial de tus reservas.'} />

@@ -116,7 +116,7 @@ it('el colaborador abre sus turnos sin selector de otros profesionales', async (
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
   getStaffBookings.mockResolvedValue([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Mis turnos profesionales' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Mis turnos' })).toBeTruthy();
   expect(screen.queryByRole('group', { name: 'Profesional' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();

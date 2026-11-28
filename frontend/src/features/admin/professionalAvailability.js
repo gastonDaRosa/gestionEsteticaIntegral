@@ -24,3 +24,30 @@ export const defaultAvailabilityMode = (professional) => (hasOwnHours(profession
 export const professionalsFor = (professionals, serviceId) => (professionals || [])
   .filter((professional) => professional.services?.some((offering) => offering.serviceId === serviceId
     && offering.enabled));
+
+const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+/**
+ * Horario del centro en una línea, juntando los días seguidos con el mismo horario:
+ * "Lunes a viernes 09:00–19:00; sábado 09:00–13:00".
+ */
+export function centerSummary(slots) {
+  const byDay = DAYS.map((_, index) => slots
+    .filter((slot) => slot.weekday === index + 1)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    .map((slot) => `${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)}`)
+    .join(' y '));
+  const groups = [];
+  byDay.forEach((hours, index) => {
+    if (!hours) return;
+    const last = groups[groups.length - 1];
+    if (last && last.hours === hours && last.to === index - 1) last.to = index;
+    else groups.push({ from: index, to: index, hours });
+  });
+  return groups.map(({ from, to, hours }, position) => {
+    const name = (index) => (position === 0 && index === from ? DAYS[index] : DAYS[index].toLowerCase());
+    const range = from === to ? name(from)
+      : `${name(from)} ${to === from + 1 ? 'y' : 'a'} ${DAYS[to].toLowerCase()}`;
+    return `${range} ${hours}`;
+  }).join('; ');
+}

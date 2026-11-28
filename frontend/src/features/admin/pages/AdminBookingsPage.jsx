@@ -10,8 +10,8 @@ import StaffAgendaWeek from '../components/StaffAgendaWeek.jsx';
 import StaffBookingDetail from '../components/StaffBookingDetail.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { statusLabel, statusTone } from '../bookingUtils.js';
-import { dateLabel, dayKey, monday, range, statusText } from '../staffAgendaUtils.js';
-import { addDays, businessDate } from '../../../utils/dates.js';
+import { bookingTiming, businessDateTime, dateLabel, dayKey, monday, range, statusText } from '../staffAgendaUtils.js';
+import { addDays } from '../../../utils/dates.js';
 import '../../../styles/booking.css';
 
 const WEEK_STATUSES = ['CONFIRMED', 'PENDING_PAYMENT', 'PENDING_TRANSFER_VALIDATION', 'PENDING_CASH_APPROVAL',
@@ -21,12 +21,13 @@ const HISTORY_STATUSES = [...WEEK_STATUSES, 'EXPIRED', 'CASH_REJECTED', 'PAYMENT
 export default function AdminBookingsPage() {
   const { role } = useAuth();
   const isAdmin = role === 'ADMIN';
-  const today = businessDate();
-  const currentWeek = monday(today);
+  const [now, setNow] = useState(businessDateTime);
+  const currentWeek = monday(dayKey(now));
   const [week, setWeek] = useState(currentWeek);
   const [historyFrom, setHistoryFrom] = useState(currentWeek);
   const [historyThrough, setHistoryThrough] = useState(addDays(currentWeek, 6));
   const [history, setHistory] = useState(false);
+  const [showAvailability, setShowAvailability] = useState(false);
   const [professionalId, setProfessionalId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [status, setStatus] = useState('');
@@ -45,7 +46,12 @@ export default function AdminBookingsPage() {
   const sameScope = data?.history === history && data.professionalId === professionalId;
   const validationError = !validPeriod || error?.status === 422 || error?.status === 400;
   const snapshot = sameScope && (!error || validationError) ? data : null;
-  const services = sameScope ? data.services : [];
+  const services = data?.professionalId === professionalId ? data.services : [];
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(businessDateTime()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const expiresAt = Date.parse(data?.nextHoldExpiry);
@@ -62,13 +68,25 @@ export default function AdminBookingsPage() {
     reload();
   }
 
+  function changeView(showHistory) {
+    if (showHistory === history) return;
+    if (showHistory) {
+      setHistoryFrom(week);
+      setHistoryThrough(addDays(week, 6));
+    } else {
+      if (validPeriod) setWeek(monday(historyFrom));
+      if (!WEEK_STATUSES.includes(status)) setStatus('');
+    }
+    setHistory(showHistory);
+  }
+
   return <section className="admin-page booking-page">
     <PageHeading title={isAdmin ? 'Agenda' : 'Mis turnos profesionales'}
       description="Consultá horarios, bloqueos y reservas en hora de Uruguay." />
     <div className="agenda-toolbar">
       <div className="segmented" role="group" aria-label="Vista">
-        <button type="button" aria-pressed={!history} onClick={() => { setHistory(false); setStatus(''); }}>Semana</button>
-        <button type="button" aria-pressed={history} onClick={() => { setHistory(true); setStatus(''); }}>Historial</button>
+        <button type="button" aria-pressed={!history} onClick={() => changeView(false)}>Semana</button>
+        <button type="button" aria-pressed={history} onClick={() => changeView(true)}>Historial</button>
       </div>
       {isAdmin && <label className="booking-professional-filter">Profesional
         <select value={professionalId} onChange={(event) => { setProfessionalId(event.target.value); setServiceId(''); }}>
@@ -124,6 +142,11 @@ export default function AdminBookingsPage() {
           </label>
           {week !== currentWeek && <button type="button" className="button button--secondary"
             onClick={() => setWeek(currentWeek)}>Ir a esta semana</button>}
+          <label className="agenda-availability-toggle">
+            <input type="checkbox" checked={showAvailability}
+              onChange={(event) => setShowAvailability(event.target.checked)} />
+            Mostrar horarios disponibles
+          </label>
         </>}
       </div>
       {validationError && <p role="alert" className="admin-alert">
@@ -140,11 +163,13 @@ export default function AdminBookingsPage() {
           {snapshot.bookings.length === 0 && <p>No hay reservas para este período y filtros.</p>}
           {snapshot.bookings.map((entry) => {
             const { booking } = entry;
+            const timing = bookingTiming(entry, now);
             return <article className="booking-list-item" key={booking.bookingId}>
               <div>
                 <h3>{booking.clientName} · {booking.serviceName}</h3>
                 <p>{booking.professionalName} · {dateLabel(booking.startsAt)} · {range(booking)}</p>
                 <StatusBadge tone={statusTone({ status: entry.status })}>{statusText(entry)}</StatusBadge>
+                {timing && <p className="agenda-slot__timing">{timing}</p>}
               </div>
               <button className="button button--secondary" type="button" onClick={() => setSelected(entry)}>
                 Ver detalle<span className="sr-only"> de {booking.clientName}</span>
@@ -152,7 +177,8 @@ export default function AdminBookingsPage() {
             </article>;
           })}
         </div>
-        : <StaffAgendaWeek snapshot={snapshot} today={today} onSelect={setSelected} showProfessional={isAdmin && !professionalId} />)}
+        : <StaffAgendaWeek snapshot={snapshot} now={now} onSelect={setSelected}
+          showProfessional={isAdmin && !professionalId} showAvailability={showAvailability} />)}
     </div>
     {result && <p role={result.noticeQueued ? 'status' : 'alert'} className="admin-alert">
       {result.cancelled
@@ -160,7 +186,7 @@ export default function AdminBookingsPage() {
           {!result.noticeQueued && ' El aviso quedó pendiente de un teléfono de contacto.'}</>
         : result.noticeQueued ? 'La reserva fue reprogramada.' : 'La reserva fue reprogramada, pero no se pudo registrar el aviso al cliente.'}
     </p>}
-    {selected && <StaffBookingDetail key={selected.booking.bookingId} entry={selected} onChanged={reload}
+    {selected && <StaffBookingDetail key={selected.booking.bookingId} entry={selected} now={now} onChanged={reload}
       onClose={() => setSelected(null)} onSaved={onSaved} />}
   </section>;
 }

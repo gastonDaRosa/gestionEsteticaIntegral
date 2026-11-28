@@ -137,7 +137,7 @@ public class StaffAgendaService {
         var holdExpiresAt = entry.held() ? booking.getHeldUntil().atZone(agendaClock.getZone()).toInstant() : null;
         return new StaffAgenda.Detail(entry, payment == null ? null : payment.getStatus(),
                 booking.getPaymentMethod() == null, holdExpiresAt, CancellationPolicy.isCancellableByStaff(booking, now),
-                BookingRescheduleService.isEligible(booking), canResolve);
+                BookingRescheduleService.isEligible(booking, now), canResolve);
     }
 
     private StaffAgenda.Entry entry(Booking booking, LocalDateTime now, List<TransferProofSummary> summaries) {

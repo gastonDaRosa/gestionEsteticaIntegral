@@ -28,8 +28,12 @@ const first = {
   startsAt: '2035-06-08T10:00:00', status: 'PENDING_CASH_APPROVAL',
 };
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+});
 beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse(businessDate() + 'T03:00:00Z'));
   getLatePaymentIncidents.mockResolvedValue([]);
   listProfessionals.mockResolvedValue([]);
   mockAgenda();
@@ -394,8 +398,11 @@ it('muestra horarios y bloqueos sin reservas y permite consultar canceladas desd
   });
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByText('Bloqueo del centro')).toBeTruthy();
-  fireEvent.click(screen.getByText('Disponibilidad (1)'));
-  expect(screen.getByText('09:00 a 10:00')).toBeVisible();
+  expect(screen.queryByText(/Disponible · 09:00/)).toBeNull();
+  const availability = screen.getByRole('checkbox', { name: 'Mostrar horarios disponibles' });
+  expect(availability).not.toBeChecked();
+  fireEvent.click(availability);
+  expect(screen.getByText('Disponible · 09:00 a 10:00')).toBeVisible();
   expect(screen.queryByText(/Cliente Rechazada/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByRole('heading', { name: /Cliente Rechazada/ })).toBeTruthy();
@@ -421,4 +428,33 @@ it('actualiza el detalle si cambia la reserva antes de iniciar una acción', asy
   await screen.findByRole('list', { name: 'Semana' });
   expect(screen.queryByRole('button', { name: 'Cancelar reserva' })).toBeNull();
   expect(getCancellationPreview).not.toHaveBeenCalled();
+});
+
+it('distingue el turno pasado y conserva el detalle sin acciones de cambio', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  vi.mocked(Date.now).mockReturnValue(Date.parse(thisWeek(12) + '-03:00'));
+  mockAgenda([{ ...first, startsAt: thisWeek(10), endsAt: thisWeek(11), status: 'CONFIRMED' }]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+
+  const booking = await screen.findByRole('button', { name: /Cliente Uno.*Turno pasado/ });
+  expect(booking).toHaveClass('agenda-slot--past');
+  fireEvent.click(booking);
+  const detail = await screen.findByRole('dialog', { name: 'Cliente Uno' });
+  expect(detail).toHaveTextContent('Turno confirmado');
+  expect(detail).toHaveTextContent('Turno pasado · atención por registrar');
+  expect(within(detail).queryByRole('button', { name: /Cancelar reserva|Reprogramar/ })).toBeNull();
+});
+
+it('lleva la semana seleccionada y el estado compatible al historial', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  await screen.findAllByText('Sin turnos');
+  fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }));
+  await screen.findAllByText('Sin turnos');
+  const from = screen.getByLabelText('Ir a una fecha').value;
+  fireEvent.change(screen.getByLabelText('Estado de la reserva'), { target: { value: 'CONFIRMED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  expect(screen.getByLabelText('Desde')).toHaveValue(from);
+  expect(screen.getByLabelText('Estado de la reserva')).toHaveValue('CONFIRMED');
+  await screen.findByText('No hay reservas para este período y filtros.');
 });

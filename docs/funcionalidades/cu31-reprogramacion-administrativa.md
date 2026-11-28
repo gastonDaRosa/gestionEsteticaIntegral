@@ -3,7 +3,8 @@
 Desde la vista semanal de agenda, abrí una reserva confirmada, elegí
 **Reprogramar**, seleccioná fecha y horario y revisá el resumen antes de
 confirmar. Puede hacerlo un administrador o el colaborador que sea el
-profesional asignado. El servicio de la reserva debe seguir activo.
+profesional asignado, antes de que empiece el turno original. El servicio
+de la reserva debe seguir activo.
 
 ## API
 

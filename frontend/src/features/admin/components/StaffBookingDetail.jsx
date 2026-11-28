@@ -5,7 +5,7 @@ import useApi from '../../../hooks/useApi.js';
 import { bookingReference } from '../../booking/bookingState.js';
 import { paymentStatusLabel } from '../../booking/bookingStatus.js';
 import { paymentLabel, statusTone } from '../bookingUtils.js';
-import { dateLabel, range, statusText, time } from '../staffAgendaUtils.js';
+import { bookingTiming, dateLabel, range, statusText, time } from '../staffAgendaUtils.js';
 import BookingRescheduleDialog from './BookingRescheduleDialog.jsx';
 import Dialog from './Dialog.jsx';
 import StaffBookingCancellationDialog from './StaffBookingCancellationDialog.jsx';
@@ -13,7 +13,7 @@ import StatusBadge from './StatusBadge.jsx';
 import TransferProofButtons from './TransferProofButtons.jsx';
 import TransferProofDialog from './TransferProofDialog.jsx';
 
-export default function StaffBookingDetail({ entry, onClose, onChanged, onSaved }) {
+export default function StaffBookingDetail({ entry, now, onClose, onChanged, onSaved }) {
   const id = entry.booking.bookingId;
   const request = useCallback((signal) => getStaffAgendaDetail(id, signal), [id]);
   const { data, loading, error, reload, setData } = useApi(request);
@@ -58,6 +58,8 @@ export default function StaffBookingDetail({ entry, onClose, onChanged, onSaved 
   }
 
   const item = data?.entry.booking;
+  const timing = data && bookingTiming(data.entry, now);
+  const hasStarted = item && item.startsAt <= now;
   function returnToDetail() {
     setAction('');
     onChanged();
@@ -72,10 +74,10 @@ export default function StaffBookingDetail({ entry, onClose, onChanged, onSaved 
 
   return <Dialog title={item?.clientName ?? 'Detalle de la reserva'} onClose={onClose} busy={checking}
     footer={item && <>
-      {data.canCancel && <button className="button button--danger" type="button" disabled={checking}
+      {!hasStarted && data.canCancel && <button className="button button--danger" type="button" disabled={checking}
         onClick={() => openAction('canCancel')}>Cancelar reserva</button>}
       <TransferProofButtons item={item} onView={(selected, index, total) => setProof({ proof: selected, index, total })} />
-      {data.canReschedule && <button className="button button--primary" type="button" disabled={checking}
+      {!hasStarted && data.canReschedule && <button className="button button--primary" type="button" disabled={checking}
         onClick={() => openAction('canReschedule')}>Reprogramar</button>}
       {data.canResolvePending && <button className="button button--primary" type="button" disabled={checking}
         onClick={() => openAction('canResolvePending')}>Resolver en Pendientes</button>}
@@ -89,6 +91,7 @@ export default function StaffBookingDetail({ entry, onClose, onChanged, onSaved 
     </div>}
     {item && <>
       <StatusBadge tone={statusTone({ status: data.entry.status })}>{statusText(data.entry)}</StatusBadge>
+      {timing && <p className="agenda-slot__timing">{timing}</p>}
       <dl className="admin-summary">
         <div><dt>Servicio</dt><dd>{item.serviceName}</dd></div>
         <div><dt>Día</dt><dd>{dateLabel(item.startsAt)}</dd></div>

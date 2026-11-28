@@ -45,8 +45,8 @@ public class BookingRescheduleService {
     @Transactional(readOnly = true)
     public BookingReschedule.Options options(UUID userId, Role role, UUID bookingId, LocalDate date) {
         var booking = bookings.findById(bookingId).orElseThrow(BookingRescheduleService::notFound);
-        requireEligible(booking, userId, role);
         var now = LocalDateTime.now(agendaClock);
+        requireEligible(booking, userId, role, now);
         var starts = agenda.availableStarts(booking.getProfessionalService(), date, bookingId).stream()
                 .filter(start -> start.isAfter(now) && !start.equals(booking.getStartsAt())).toList();
         return new BookingReschedule.Options(StaffBookingPending.from(booking, null, proofs(bookingId)), starts);
@@ -57,12 +57,13 @@ public class BookingRescheduleService {
             // La agenda se bloquea antes de la reserva, como en la continuación de pagos.
             agenda.lockForPaymentProcessing();
             var booking = bookings.lockById(bookingId).orElseThrow(BookingRescheduleService::notFound);
-            requireEligible(booking, userId, role);
+            var now = LocalDateTime.now(agendaClock);
+            requireEligible(booking, userId, role, now);
             if (!booking.getStartsAt().equals(request.expectedStartsAt())) {
                 throw new ConflictException("BOOKING_CHANGED", "El horario de la reserva cambió. Revisá el turno vigente");
             }
             var start = request.startsAt();
-            if (!start.isAfter(LocalDateTime.now(agendaClock)) || start.equals(booking.getStartsAt())
+            if (!start.isAfter(now) || start.equals(booking.getStartsAt())
                     || start.getSecond() != 0 || start.getNano() != 0) {
                 throw new BusinessRuleException("INVALID_RESCHEDULE_START", "Elegí un horario futuro distinto al actual");
             }
@@ -84,22 +85,26 @@ public class BookingRescheduleService {
         return proofs.findBookingProofsByBookingIds(List.of(bookingId)).stream().map(TransferProofSummary::from).toList();
     }
 
-    private static void requireEligible(Booking booking, UUID userId, Role role) {
+    private static void requireEligible(Booking booking, UUID userId, Role role, LocalDateTime now) {
         var offering = booking.getProfessionalService();
         if (role != Role.ADMIN && (role != Role.COLLABORATOR
                 || !offering.getProfessional().getUser().getId().equals(userId))) {
             throw notFound();
         }
-        if (isEligible(booking)) return;
+        if (isEligible(booking, now)) return;
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new ConflictException("BOOKING_NOT_RESCHEDULABLE",
                     "Solo se pueden reprogramar reservas confirmadas. Estado actual: " + booking.getStatus());
         }
+        if (!booking.getStartsAt().isAfter(now)) {
+            throw new ConflictException("BOOKING_ALREADY_STARTED", "El turno ya empezó y no se puede reprogramar");
+        }
         throw new BusinessRuleException("INACTIVE_SERVICE", "El servicio de la reserva ya no está activo");
     }
 
-    static boolean isEligible(Booking booking) {
+    static boolean isEligible(Booking booking, LocalDateTime now) {
         return booking.getStatus() == BookingStatus.CONFIRMED
+                && booking.getStartsAt().isAfter(now)
                 && booking.getProfessionalService().getTreatmentService().isPublished();
     }
 

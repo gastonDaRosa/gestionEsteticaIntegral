@@ -1,14 +1,15 @@
 import { addDays, dateParts } from '../../../utils/dates.js';
 import { statusTone } from '../bookingUtils.js';
-import { dayKey, range, statusText, time } from '../staffAgendaUtils.js';
+import { bookingTiming, dayKey, range, statusText, time } from '../staffAgendaUtils.js';
 
-export default function StaffAgendaWeek({ snapshot, today, onSelect, showProfessional }) {
+export default function StaffAgendaWeek({ snapshot, now, onSelect, showProfessional, showAvailability }) {
+  const today = dayKey(now);
   const days = Array.from({ length: 7 }, (_, index) => addDays(snapshot.from, index));
   return <ol className="week-grid" aria-label="Semana">
     {days.map((day) => {
       const entries = snapshot.bookings.filter(({ booking }) => dayKey(booking.startsAt) === day);
       const slots = snapshot.slots.filter((slot) => dayKey(slot.startsAt) === day);
-      const available = slots.filter((slot) => slot.type === 'AVAILABLE');
+      const available = showAvailability ? slots.filter((slot) => slot.type === 'AVAILABLE') : [];
       const blocked = slots.filter((slot) => slot.type === 'BLOCKED');
       const special = snapshot.specialDays.includes(day);
       const { weekdayLong, day: dayNumber } = dateParts(day);
@@ -24,12 +25,15 @@ export default function StaffAgendaWeek({ snapshot, today, onSelect, showProfess
         {entries.length === 0 && <p className="week-day__empty">Sin turnos</p>}
         {entries.length > 0 && <ul>{entries.map((entry) => {
           const { booking } = entry;
+          const timing = bookingTiming(entry, now);
+          const past = booking.endsAt && booking.endsAt <= now;
           return <li key={booking.bookingId}>
-            <button type="button" className={`agenda-slot agenda-slot--${statusTone({ status: entry.status })}`}
+            <button type="button" className={`agenda-slot agenda-slot--${statusTone({ status: entry.status })}${past ? ' agenda-slot--past' : ''}`}
               onClick={() => onSelect(entry)}>
               <strong>{time(booking.startsAt)} {booking.clientName}</strong>
               <span>{booking.serviceName}{showProfessional ? ` · ${booking.professionalName}` : ''}</span>
               <span>{statusText(entry)}</span>
+              {timing && <span className="agenda-slot__timing">{timing}</span>}
             </button>
           </li>;
         })}</ul>}
@@ -38,13 +42,14 @@ export default function StaffAgendaWeek({ snapshot, today, onSelect, showProfess
             : time(slot.startsAt) === '00:00' ? 'Todo el día' : `${time(slot.startsAt)} a fin del día`}</strong>
           <span>{slot.description}{slot.professionalName ? ` · ${slot.professionalName}` : ''}</span>
         </li>)}</ul>}
-        {available.length > 0 && <details className="agenda-availability">
-          <summary>Disponibilidad ({available.length})</summary>
-          <ul>{available.map((slot, index) => <li key={index} className="agenda-slot agenda-slot--available">
-            <strong>{range(slot)}</strong>
-            <span>{slot.description}{showProfessional ? ` · ${slot.professionalName}` : ''}</span>
-          </li>)}</ul>
-        </details>}
+        {showAvailability && (available.length > 0
+          ? <ul aria-label="Horarios disponibles">{available.map((slot, index) => (
+            <li key={index} className="agenda-slot agenda-slot--available">
+              <strong>Disponible · {range(slot)}</strong>
+              <span>{slot.description}{showProfessional ? ` · ${slot.professionalName}` : ''}</span>
+            </li>
+          ))}</ul>
+          : <p className="week-day__empty">Sin horarios disponibles</p>)}
       </li>;
     })}
   </ol>;

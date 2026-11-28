@@ -24,3 +24,13 @@ it('la miniatura usa la portada cuando hay fotos', () => {
   const { container } = render(<ServiceThumb service={{ id: 's1', name: 'Facial', images }} />);
   expect(container.querySelector('img').getAttribute('src')).toMatch(/images\/a$/);
 });
+
+it('con mouse se recorre con las flechas', async () => {
+  const { fireEvent } = await import('@testing-library/react');
+  render(<ServiceGallery service={{ name: 'Facial', images }} />);
+  const next = screen.getByRole('button', { name: 'Foto siguiente' });
+  expect(screen.getByRole('button', { name: 'Foto anterior' })).toBeDisabled();
+  fireEvent.click(next);
+  expect(screen.getByText('2 / 2')).toBeTruthy();
+  expect(next).toBeDisabled();
+});

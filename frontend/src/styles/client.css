@@ -203,6 +203,36 @@
   background: var(--color-primary-container);
 }
 .service-gallery:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.service-gallery-wrap { margin-bottom: 1rem; }
+.service-gallery-wrap .service-gallery { margin-bottom: 0; }
+.service-gallery__controls { display: none; }
+/* En la PC (mouse): una foto por vez a todo el ancho, con flechas y contador. */
+@media (hover: hover) and (pointer: fine) {
+  .service-gallery { grid-auto-columns: 100%; }
+  .service-gallery__controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-gallery__arrow {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface, #fff);
+    color: var(--color-primary);
+    cursor: pointer;
+  }
+  .service-gallery__arrow:hover:not(:disabled) { background: var(--color-primary-container); }
+  .service-gallery__arrow:disabled { opacity: 0.4; cursor: default; }
+}
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
 .section-heading h2 { font-size: 1.125rem; }
 .section-heading a { flex: none; color: var(--color-primary); font-weight: 700; font-size: 0.9rem; }

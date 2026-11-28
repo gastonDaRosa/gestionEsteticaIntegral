@@ -140,6 +140,24 @@ export function getStaffBookings(professionalId, signal) {
 }
 
 /**
+ * @param {{from: string, through: string, professionalId?: string, serviceId?: string, status?: string, history?: boolean}} filters
+ * @param {AbortSignal} [signal]
+ */
+export function getStaffAgenda({ from, through, professionalId, serviceId, status, history }, signal) {
+  const query = new URLSearchParams({ from, through });
+  if (professionalId) query.set('professionalId', professionalId);
+  if (serviceId) query.set('serviceId', serviceId);
+  if (status) query.set('status', status);
+  if (history) query.set('history', 'true');
+  return apiRequest('/staff/bookings/agenda?' + query, { signal });
+}
+
+/** @param {string} bookingId @param {AbortSignal} [signal] */
+export function getStaffAgendaDetail(bookingId, signal) {
+  return apiRequest('/staff/bookings/' + encodeURIComponent(bookingId) + '/agenda-detail', { signal });
+}
+
+/**
  * @param {string} bookingId
  * @param {string} reason
  */

@@ -16,6 +16,24 @@ import com.gestionesteticaintegral.domain.BookingStatus;
 import jakarta.persistence.LockModeType;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
+    @Query("select b from Booking b join fetch b.client join fetch b.professionalService ps "
+            + "join fetch ps.professional join fetch ps.treatmentService "
+            + "where (:professionalId is null or ps.professional.id = :professionalId) "
+            + "and (:serviceId is null or ps.treatmentService.id = :serviceId) "
+            + "and b.startsAt >= :start and b.startsAt < :end order by b.startsAt, b.id")
+    List<Booking> findAgendaPeriod(UUID professionalId, UUID serviceId, LocalDateTime start, LocalDateTime end);
+
+    @Query("select min(b.heldUntil) from Booking b where b.status in :statuses and b.heldUntil > :now "
+            + "and (:professionalId is null or b.professionalService.professional.id = :professionalId) "
+            + "and b.startsAt < :end and b.endsAt > :start")
+    Optional<LocalDateTime> findNextAgendaHoldExpiry(UUID professionalId, LocalDateTime start, LocalDateTime end,
+            LocalDateTime now, Collection<BookingStatus> statuses);
+
+    @Query("select b from Booking b join fetch b.client join fetch b.professionalService ps "
+            + "join fetch ps.professional join fetch ps.treatmentService "
+            + "where b.id = :bookingId and (:professionalId is null or ps.professional.id = :professionalId)")
+    Optional<Booking> findAgendaDetail(UUID bookingId, UUID professionalId);
+
     @Query("select b from Booking b where b.client.id = :clientId and b.requestKey = :requestKey")
     Optional<Booking> findByClientAndRequestKey(UUID clientId, UUID requestKey);
 

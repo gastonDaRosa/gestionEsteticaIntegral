@@ -138,6 +138,24 @@ Comprobación negativa: al reemplazar temporalmente el borrado del archivo en
 `persistenceFailureRollsBackAndRemovesTheStoredFile` falló mostrando el archivo
 residual. El código se restauró antes de continuar.
 
+### Después de integrar `dev` — 28/11/2026, merge `6f02464`
+
+El merge incorporó CU28 (consulta de agenda) y CU29 (registro administrativo de
+reservas) desde `dev` (`118e024`). Solo coincidieron con esta rama
+`BookingRequestServiceIntegrationTest` y `docs/README.md`, y ambos conservan los
+cambios de los dos lados. `dev` no agregó migraciones ni otra vía de carga de
+comprobantes: el único endpoint multipart sigue siendo el de la clienta y pasa por
+`TransferProofValidator`. CU29 solo registra cobros en efectivo.
+
+| Comando | Resultado |
+| --- | --- |
+| `backend: ./mvnw -o test` (PostgreSQL 16 en Testcontainers) | 404 pruebas, 0 fallos, 0 errores |
+| `frontend: npx vitest run` | 390 pruebas en 48 archivos, todas aprobadas |
+| `frontend: npx eslint src` | 0 errores (1 aviso previo en `AuthContext.jsx`) |
+| `frontend: tsc -p jsconfig.json` (TypeScript 5.6.3 del lockfile, desde la caché local) | Sin diagnósticos |
+| `frontend: npx vite build` | Correcto |
+| `git diff --check dev...HEAD` | Sin errores |
+
 ### Prueba manual (sección 6)
 
 | Paso | Fecha | Responsable | Resultado observado |

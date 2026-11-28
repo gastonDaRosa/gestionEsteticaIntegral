@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
@@ -7,6 +7,7 @@ import { getLatePaymentIncidents, getStaffBookings } from '../../../api/bookings
 import { bookingReference } from '../../booking/bookingState.js';
 import useApi from '../../../hooks/useApi.js';
 import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
+import StaffBookingRegistrationDialog from '../components/StaffBookingRegistrationDialog.jsx';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
 import StaffBookingCancellationDialog from '../components/StaffBookingCancellationDialog.jsx';
 import BookingRescheduleDialog from '../components/BookingRescheduleDialog.jsx';
@@ -89,9 +90,9 @@ function useSpecialDays() {
   return dates;
 }
 
-function WeekView({ professionalId, isAdmin }) {
+function WeekView({ professionalId, isAdmin, initialDate, refresh }) {
   const specialDays = useSpecialDays();
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(initialDate ? new Date(initialDate) : new Date()));
   const [selected, setSelected] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -99,6 +100,11 @@ function WeekView({ professionalId, isAdmin }) {
   const [result, setResult] = useState(null);
   const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
   const { data, error: loadError, reload, setData } = useApi(loadBookings, { keepData: true });
+  const previousRefresh = useRef(refresh);
+  useEffect(() => {
+    if (previousRefresh.current !== refresh) reload();
+    previousRefresh.current = refresh;
+  }, [refresh, reload]);
   const bookings = data && (Array.isArray(data) ? data : []);
   const error = loadError ? loadError.message || 'No pudimos cargar la agenda.' : '';
 
@@ -203,8 +209,12 @@ function WeekView({ professionalId, isAdmin }) {
 }
 
 export default function AdminBookingsPage() {
-  const { role } = useAuth();
+  const { role, permissions } = useAuth();
   const isAdmin = role === 'ADMIN';
+  const canRegister = isAdmin || role === 'COLLABORATOR' && permissions?.includes('MANAGE_AGENDA');
+  const [registering, setRegistering] = useState(false);
+  const [registration, setRegistration] = useState(null);
+  const [refresh, setRefresh] = useState(0);
   const [selectedId, setSelectedId] = useState('');
   const [view, setView] = useState('WEEK');
   // Filtro por profesional e incidencias de pago: solo para la administradora.
@@ -222,6 +232,8 @@ export default function AdminBookingsPage() {
         ? 'Turnos de la semana e historial completo de reservas.'
         : 'Tus turnos de la semana y el historial de tus reservas.'} />
     <div className="agenda-toolbar">
+      {canRegister && <button type="button" className="button button--primary"
+        onClick={() => setRegistering(true)}>Registrar reserva</button>}
       <div className="segmented" role="group" aria-label="Vista">
         <button type="button" aria-pressed={view === 'WEEK'} onClick={() => setView('WEEK')}>Semana</button>
         <button type="button" aria-pressed={view === 'HISTORY'} onClick={() => setView('HISTORY')}>Historial</button>
@@ -244,8 +256,17 @@ export default function AdminBookingsPage() {
       </p>)}
     </section>}
     {error && <p role="alert" className="admin-alert">{error}</p>}
+    {registration && <p role="status" className="admin-alert">Reserva registrada y confirmada.</p>}
     {view === 'WEEK'
-      ? <WeekView key={professionalId ?? 'all'} professionalId={professionalId} isAdmin={isAdmin} />
-      : <StaffPendingBookings professionalId={professionalId} canReviewTransfers={isAdmin} initialFilter="UPCOMING" />}
+      ? <WeekView key={`${professionalId ?? 'all'}-${registration?.bookingId ?? ''}`}
+        initialDate={registration?.startsAt} professionalId={professionalId} isAdmin={isAdmin} refresh={refresh} />
+      : <StaffPendingBookings key={refresh} professionalId={professionalId} canReviewTransfers={isAdmin} initialFilter="UPCOMING" />}
+    {registering && <StaffBookingRegistrationDialog onClose={() => setRegistering(false)}
+      onRefresh={() => setRefresh((current) => current + 1)} onSaved={(result) => {
+        setRegistration(result);
+        setSelectedId('');
+        setView('WEEK');
+        setRegistering(false);
+      }} />}
   </section>;
 }

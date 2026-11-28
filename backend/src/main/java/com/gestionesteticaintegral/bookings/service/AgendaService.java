@@ -104,8 +104,7 @@ public class AgendaService {
     public boolean isAvailable(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
         var snapshot = get();
         return snapshot.version() >= 0
-                && offeredStart(snapshot.definition(), professionalServiceId, start)
-                && available(snapshot.definition(), professionalServiceId, start, end);
+                && bookingAvailability(snapshot.definition(), professionalServiceId, start, end) == Availability.AVAILABLE;
     }
 
     /** Las clientas solo eligen los inicios que se ofrecen: hora en punto o bloques de la Jornada Especial. */
@@ -131,8 +130,25 @@ public class AgendaService {
     public void requireAvailableForBooking(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
         var definition = repository.lockConfiguration().orElseThrow(() ->
                 new BusinessRuleException("AGENDA_NOT_CONFIGURED", "La agenda aún no está configurada")).getDefinition();
-        if (!offeredStart(definition, professionalServiceId, start) || !available(definition, professionalServiceId, start, end))
+        if (bookingAvailability(definition, professionalServiceId, start, end) != Availability.AVAILABLE)
             throw new ConflictException("SLOT_UNAVAILABLE", "El profesional no está disponible en el horario seleccionado");
+    }
+
+    void validateStaffRegistrationSlot(UUID professionalServiceId, LocalDateTime start, LocalDateTime end) {
+        var snapshot = get();
+        if (snapshot.version() < 0)
+            throw new BusinessRuleException("AGENDA_NOT_CONFIGURED", "La agenda aún no está configurada");
+        var availability = bookingAvailability(snapshot.definition(), professionalServiceId, start, end);
+        if (availability == Availability.RESTRICTED)
+            throw new ConflictException("SLOT_RESTRICTED", "El horario está bloqueado o restringido para este servicio");
+        if (availability == Availability.OCCUPIED)
+            throw new ConflictException("SLOT_UNAVAILABLE", "El horario seleccionado ya está ocupado");
+    }
+
+    private Availability bookingAvailability(AgendaDefinition definition, UUID professionalServiceId,
+            LocalDateTime start, LocalDateTime end) {
+        return offeredStart(definition, professionalServiceId, start)
+                ? availability(definition, professionalServiceId, start, end, true, null) : Availability.RESTRICTED;
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
@@ -155,11 +171,6 @@ public class AgendaService {
         var configuration = repository.lockConfiguration().orElse(null);
         return configuration != null && start != null && start.isAfter(LocalDateTime.now(agendaClock))
                 && available(configuration.getDefinition(), professionalServiceId, start, end, false);
-    }
-
-    private boolean available(AgendaDefinition definition, UUID professionalServiceId,
-            LocalDateTime start, LocalDateTime end) {
-        return available(definition, professionalServiceId, start, end, true);
     }
 
     private boolean available(AgendaDefinition definition, UUID professionalServiceId,

@@ -31,7 +31,7 @@ export default function AccountSectionPage({ section }) {
         </div>
         <div className="client-profile-actions">
           <Button variant="secondary" to="/mis-turnos">Ver mis turnos</Button>
-          <button type="button" className="text-button" onClick={endSession}>Cerrar sesión</button>
+          <button type="button" className="text-button" onClick={endSession}>Salir</button>
         </div>
       </section>
     );

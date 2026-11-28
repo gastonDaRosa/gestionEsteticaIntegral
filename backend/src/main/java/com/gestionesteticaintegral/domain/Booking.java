@@ -202,6 +202,21 @@ public class Booking {
         return booking;
     }
 
+    /** Crea un turno confirmado con las condiciones verificadas por el personal. */
+    public static Booking registerByStaff(Client client, ProfessionalService offering,
+            LocalDateTime startsAt, LocalDateTime endsAt, BigDecimal price, BigDecimal requiredPayment,
+            PaymentChoice choice, String conditions, UUID requestKey, String requestSignature) {
+        boolean paid = requiredPayment.signum() > 0;
+        var booking = new Booking(client, offering, startsAt, endsAt, null, price, requiredPayment,
+                paid ? PaymentMethod.CASH : PaymentMethod.NO_UPFRONT,
+                paid ? BookingStatus.PENDING_CASH_APPROVAL : BookingStatus.PENDING_PAYMENT);
+        booking.requestKey = Objects.requireNonNull(requestKey);
+        booking.requestSignature = Objects.requireNonNull(requestSignature);
+        booking.capturePaymentConditions(choice, requiredPayment, conditions);
+        booking.confirm();
+        return booking;
+    }
+
     /** The voucher service must reserve exactly one matching session atomically. */
     public static Booking requestWithVoucher(Client client, ProfessionalService offering,
             LocalDateTime startsAt, LocalDateTime endsAt, BigDecimal agreedPrice) {

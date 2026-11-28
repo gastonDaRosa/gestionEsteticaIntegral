@@ -175,6 +175,34 @@
 .service-thumb--1 { background: linear-gradient(135deg, #e3ecf3, var(--color-primary-container)); }
 .service-thumb--2 { background: linear-gradient(135deg, #f6ead9, #f3e3ec); }
 .service-thumb--3 { background: linear-gradient(135deg, #e6f0e4, var(--color-primary-container)); }
+.service-thumb--photo { object-fit: cover; background: var(--color-primary-container); }
+
+/* Fotos del tratamiento: se deslizan de a una en el celular. */
+.service-gallery {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 88%;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.service-gallery::-webkit-scrollbar { display: none; }
+.service-gallery--single { grid-auto-columns: 100%; }
+.service-gallery li { scroll-snap-align: start; }
+.service-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 1rem;
+  background: var(--color-primary-container);
+}
+.service-gallery:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
 .section-heading h2 { font-size: 1.125rem; }
 .section-heading a { flex: none; color: var(--color-primary); font-weight: 700; font-size: 0.9rem; }

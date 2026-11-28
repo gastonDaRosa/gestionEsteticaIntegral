@@ -90,6 +90,8 @@ app:
     n8n-webhook-base-url: ${N8N_WEBHOOK_BASE_URL:http://localhost:5678/webhook}
     whatsapp-business-phone: ${WHATSAPP_BUSINESS_PHONE:59890000000}
     receipts-storage-path: ${RECEIPTS_STORAGE_PATH:./uploads/receipts}
+    # En Azure apunta a una subcarpeta del mismo recurso compartido que los comprobantes.
+    service-images-storage-path: ${SERVICE_IMAGES_STORAGE_PATH:./uploads/service-images}
     mercado-pago:
       api-base-url: ${MP_API_BASE_URL:https://api.mercadopago.com}
       access-token: ${MP_ACCESS_TOKEN:}

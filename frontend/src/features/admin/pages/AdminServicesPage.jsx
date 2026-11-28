@@ -18,6 +18,8 @@ import InfoTip from '../../../components/ui/InfoTip.jsx';
 import '../../../styles/admin-services.css';
 import Toast from '../components/Toast.jsx';
 import ServiceStaffDialog from '../components/ServiceStaffDialog.jsx';
+import ServicePhotosDialog from '../components/ServicePhotosDialog.jsx';
+import { apiAssetUrl } from '../../../api/httpClient.js';
 import { listProfessionals } from '../../../api/professionalsApi.js';
 import { professionalsFor } from '../professionalAvailability.js';
 
@@ -269,6 +271,7 @@ function ServicesContent({ isAdmin }) {
   // Quién hace cada servicio. null: no se sabe (colaborador o no se pudo cargar) y no se muestra.
   const [professionals, setProfessionals] = useState(null);
   const [staffing, setStaffing] = useState(null);
+  const [photosFor, setPhotosFor] = useState(null);
 
   function requestStatusChange(service, action) {
     setNotice('');
@@ -376,6 +379,10 @@ function ServicesContent({ isAdmin }) {
     }
   }
 
+  function photosChanged(serviceId, images) {
+    setServices((current) => current.map((item) => (item.id === serviceId ? { ...item, images } : item)));
+  }
+
   function replaceService(result) {
     setServices((current) => current.map((item) => (item.id === result.id ? result : item)));
   }
@@ -433,6 +440,8 @@ function ServicesContent({ isAdmin }) {
             <ul className="service-list" aria-label="Servicios registrados">
               {visible.map((service) => (
                 <li key={service.id} className="service-card">
+                  {service.images?.[0] && <img className="service-card__cover" src={apiAssetUrl(service.images[0].url)}
+                    alt="" loading="lazy" />}
                   <div>
                     <h2>{service.name}</h2>
                     <StatusBadge tone={statusTones[service.status] || 'neutral'}>
@@ -463,6 +472,15 @@ function ServicesContent({ isAdmin }) {
                       aria-label={`Editar ${service.name}`}
                     >
                       Editar
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setPhotosFor(service.id)}
+                      disabled={saving}
+                      aria-label={`Fotos de ${service.name}`}
+                    >
+                      <Icon name="image" size={18} />
+                      Fotos{service.images?.length ? ` (${service.images.length})` : ''}
                     </Button>
                     <Button
                       variant="ghost"
@@ -515,6 +533,13 @@ function ServicesContent({ isAdmin }) {
               fresh={staffing.fresh}
               onChanged={staffChanged}
               onClose={() => setStaffing(null)}
+            />
+          )}
+          {photosFor && (
+            <ServicePhotosDialog
+              service={services.find((item) => item.id === photosFor)}
+              onChanged={photosChanged}
+              onClose={() => setPhotosFor(null)}
             />
           )}
           {editing !== undefined && (

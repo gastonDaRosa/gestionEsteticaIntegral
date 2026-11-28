@@ -11,6 +11,7 @@ import DayStrip from '../components/DayStrip.jsx';
 import SlotPicker from '../components/SlotPicker.jsx';
 import StickyActionBar from '../../../components/ui/StickyActionBar.jsx';
 import ServiceThumb from '../components/ServiceThumb.jsx';
+import ServiceGallery from '../components/ServiceGallery.jsx';
 import { serviceFacts } from '../serviceDisplay.js';
 
 // Cantidad de días visibles en la tira y hasta dónde se puede reservar.
@@ -137,8 +138,9 @@ export default function TreatmentDetail({ id }) {
   // En la PC: información del tratamiento a la izquierda, día y hora a la derecha.
   return <div className="split-layout">
     <div className="split-layout__aside">
+      <ServiceGallery service={service} />
       <header className="treatment-header">
-        <ServiceThumb service={service} />
+        {!service.images?.length && <ServiceThumb service={service} />}
         <div>
           <h1>{service.name}</h1>
           <p className="treatment-header__facts">{serviceFacts(service)}</p>

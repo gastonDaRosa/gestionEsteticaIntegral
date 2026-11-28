@@ -17,9 +17,11 @@ WORKDIR /app
 
 ENV TZ=America/Montevideo \
   JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75" \
-  RECEIPTS_STORAGE_PATH=/app/uploads/receipts
+  RECEIPTS_STORAGE_PATH=/app/uploads/receipts \
+  SERVICE_IMAGES_STORAGE_PATH=/app/uploads/receipts/service-images
 
 # Usuario sin privilegios; la carpeta de comprobantes le pertenece.
+# Las fotos de servicios van en una subcarpeta para quedar en el mismo volumen de Azure Files.
 RUN groupadd --system app \
   && useradd --system --gid app --no-create-home app \
   && mkdir -p /app/uploads/receipts \

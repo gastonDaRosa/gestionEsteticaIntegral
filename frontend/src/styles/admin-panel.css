@@ -822,7 +822,43 @@
 .agenda-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; padding: 0; list-style: none; color: var(--color-muted); font-size: 0.8rem; }
 .agenda-legend li { display: flex; align-items: center; gap: 0.4rem; }
 .agenda-legend span { width: 12px; height: 12px; border-radius: 3px; }
+/* Celular y tableta: un día por vez, elegido en la tira. */
+.agenda-day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+.agenda-day-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-height: 60px;
+  padding: 0.35rem 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.agenda-day-strip span { font-size: 0.7rem; color: var(--color-muted); text-transform: capitalize; }
+.agenda-day-strip strong { font-size: 1.05rem; line-height: 1.1; }
+.agenda-day-strip small {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9px;
+  background: var(--color-primary-container);
+  color: var(--color-panel);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+.agenda-day-strip small.is-empty { visibility: hidden; }
+.agenda-day-strip button.is-today strong { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.agenda-day-strip button[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary); }
+.agenda-day-strip button[aria-pressed='true'] :is(span, strong) { color: #fff; }
+.agenda-day-strip button[aria-pressed='true'] small { background: #fff; }
+@media (max-width: 1099px) {
+  .week-grid .week-day:not(.week-day--focus) { display: none; }
+}
 @media (min-width: 1100px) {
+  .agenda-day-strip { display: none; }
   .week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
   .week-day { min-height: 14rem; padding: 0.6rem; }
 }
@@ -960,6 +996,9 @@
   .save-bar .button { flex: 1 1 0; white-space: nowrap; }
 }
 @media (min-width: 1000px) { .save-bar--floating { bottom: 1rem; } }
+/* Con la barra flotando, un campo enfocado con Tab o el teclado del celular no queda tapado. */
+html:has(.save-bar--floating) { scroll-padding-bottom: 11rem; }
+@media (min-width: 1000px) { html:has(.save-bar--floating) { scroll-padding-bottom: 6rem; } }
 
 .sr-only {
   position: absolute;
@@ -1210,8 +1249,6 @@
 .admin-account-card legend { float: left; width: 100%; padding: 0 2.5rem 0 0; line-height: 36px; font-weight: 700; }
 .admin-account-card__remove.icon-button { position: absolute; top: 0.6rem; right: 0.6rem; width: 36px; height: 36px; }
 .admin-account-card__fields { clear: both; display: grid; gap: 0.75rem; padding-top: 0.5rem; }
-.admin-payments__save { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 1; }
-.admin-payments__save .button { box-shadow: var(--shadow-card); }
 @media (min-width: 640px) {
   .admin-payments__hours { grid-template-columns: 1fr 1fr; }
   .admin-account-card__fields { grid-template-columns: 1fr 1fr; }
@@ -1219,7 +1256,6 @@
 }
 @media (min-width: 1024px) {
   .admin-payments { max-width: 52rem; }
-  .admin-payments__save { bottom: 1rem; }
 }
 .proof-states { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; }
 .proof-states div { display: flex; align-items: center; gap: 0.4rem; }

@@ -78,8 +78,8 @@ it('Admin filtra los turnos por profesional', async () => {
   getLatePaymentIncidents.mockResolvedValue([]);
   getStaffBookings.mockResolvedValue([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('option', { name: 'Otra profesional' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Profesional' }), { target: { value: 'b' } });
+  const chips = await screen.findByRole('group', { name: 'Profesional' });
+  fireEvent.click(within(chips).getByRole('button', { name: 'Otra profesional' }));
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
   expect(screen.getByRole('combobox', { name: 'Estado o período' }).value).toBe('UPCOMING');
@@ -117,7 +117,7 @@ it('el colaborador abre sus turnos sin selector de otros profesionales', async (
   getStaffBookings.mockResolvedValue([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Mis turnos profesionales' })).toBeTruthy();
-  expect(screen.queryByRole('combobox', { name: 'Profesional' })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Profesional' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
   expect(getStaffBookings).toHaveBeenCalledWith(null, expect.any(AbortSignal));
@@ -354,4 +354,20 @@ it('revisa el nuevo pago antes de confirmar la cancelación administrativa', asy
   expect(cancelStaffBooking).toHaveBeenLastCalledWith(item.bookingId, {
     reviewToken: 'changed', reason: 'Cambio de agenda', voucherEffect: null,
   });
+});
+
+it('en pantallas angostas la agenda muestra un día por vez, elegido en la tira', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  getStaffBookings.mockResolvedValue([]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  const strip = await screen.findByRole('group', { name: 'Elegir día' });
+  const buttons = within(strip).getAllByRole('button');
+  expect(buttons).toHaveLength(7);
+  expect(buttons.filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+  expect(buttons[0].getAttribute('aria-label')).toMatch(/sin turnos$/);
+  fireEvent.click(buttons[6]);
+  expect(buttons[6].getAttribute('aria-pressed')).toBe('true');
+  const focused = document.querySelectorAll('.week-day--focus');
+  expect(focused).toHaveLength(1);
+  expect(focused[0]).toBe(document.querySelectorAll('.week-day')[6]);
 });

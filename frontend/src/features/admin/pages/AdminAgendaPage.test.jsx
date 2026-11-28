@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Routes, Route } from 'react-router-dom';
 import AdminAgendaPage from './AdminAgendaPage.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getAgenda, saveAgenda } from '../../../api/agendaApi.js';
@@ -20,7 +20,8 @@ beforeEach(() => {
 });
 function page() {
   return render(<MemoryRouter initialEntries={['/admin/agenda']}><Routes>
-    <Route path="/admin/agenda" element={<AdminAgendaPage />} />
+    <Route path="/admin/agenda" element={<><Link to="/admin">Ir a Hoy</Link><AdminAgendaPage /></>} />
+    <Route path="/admin" element={<h1>Hoy</h1>} />
     <Route path="/ingresar" element={<h1>Ingresar</h1>} />
   </Routes></MemoryRouter>);
 }
@@ -192,7 +193,7 @@ it('adds a Jornada Especial and saves it with the agenda', async () => {
   fireEvent.change(start, { target: { value: '14:00' } });
   fireEvent.change(end, { target: { value: '18:00' } });
   fireEvent.click(screen.getByRole('button', { name: 'Agregar a los cambios' }));
-  expect(screen.getByText('2035-06-10 · 14:00 a 18:00')).toBeTruthy();
+  expect(screen.getByText('dom 10 jun 2035 · 14:00 a 18:00')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Revisar y guardar' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
   await screen.findByText('Configuración guardada correctamente.');
@@ -202,4 +203,30 @@ it('adds a Jornada Especial and saves it with the agenda', async () => {
 it('warns when no service is marked for Jornada Especial', async () => {
   page();
   expect(await screen.findByText('Ningún servicio está marcado como de Jornada Especial. Marcalo desde Servicios.')).toBeTruthy();
+});
+it('shows restriction dates in a readable way', async () => {
+  const restriction = { id: 'block-1', type: 'BLOCK', startDate: '2035-12-24', endDate: '2035-12-26', startTime: null, endTime: null, serviceIds: [] };
+  getAgenda.mockResolvedValue(structuredClone({ version: 3, definition: { ...empty.definition, restrictions: [restriction] } }));
+  page();
+  expect(await screen.findByText(/24 al 26 dic 2035 · Días completos/)).toBeTruthy();
+});
+it('leaves freely when nothing changed', async () => {
+  page();
+  await loaded();
+  fireEvent.click(screen.getByRole('link', { name: 'Ir a Hoy' }));
+  expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeTruthy();
+});
+it('asks before leaving with unsaved changes and can stay or leave', async () => {
+  page();
+  await loaded();
+  openMonday();
+  fireEvent.click(screen.getByRole('link', { name: 'Ir a Hoy' }));
+  const dialog = await screen.findByRole('dialog', { name: '¿Salir sin guardar?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Seguir editando' }));
+  expect(screen.queryByRole('heading', { name: 'Hoy' })).toBeNull();
+  expect(screen.getByText('Tenés cambios sin guardar')).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Ir a Hoy' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: '¿Salir sin guardar?' }))
+    .getByRole('button', { name: 'Salir sin guardar' }));
+  expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeTruthy();
 });

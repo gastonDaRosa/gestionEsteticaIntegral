@@ -13,6 +13,7 @@ import BookingRescheduleDialog from '../components/BookingRescheduleDialog.jsx';
 import TransferProofButtons from '../components/TransferProofButtons.jsx';
 import TransferProofDialog from '../components/TransferProofDialog.jsx';
 import Dialog from '../components/Dialog.jsx';
+import FilterChips from '../components/FilterChips.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import {
@@ -34,6 +35,7 @@ import '../../../styles/booking.css';
 
 const dayName = new Intl.DateTimeFormat('es-UY', { weekday: 'long', day: 'numeric' });
 const dayMonth = new Intl.DateTimeFormat('es-UY', { day: 'numeric', month: 'long' });
+const shortDay = new Intl.DateTimeFormat('es-UY', { weekday: 'short' });
 
 function weekTitle(start) {
   const end = addDays(start, 6);
@@ -99,6 +101,8 @@ function WeekView({ professionalId, isAdmin }) {
   const [cancelling, setCancelling] = useState(false);
   const [viewingProof, setViewingProof] = useState(null);
   const [result, setResult] = useState(null);
+  // Día que se ve en el celular y la tableta (en la computadora se ve la semana entera).
+  const [focusDay, setFocusDay] = useState(null);
   const loadBookings = useCallback((signal) => getStaffBookings(professionalId, signal), [professionalId]);
   const { data, error: loadError, reload, setData } = useApi(loadBookings, { keepData: true });
   const bookings = data && (Array.isArray(data) ? data : []);
@@ -108,6 +112,16 @@ function WeekView({ professionalId, isAdmin }) {
   const active = sortByStart((bookings ?? []).filter(isActive));
   const showProfessional = isAdmin && !professionalId;
   const isCurrentWeek = isSameDay(weekStart, startOfWeek(new Date()));
+  const countFor = (day) => active.filter((item) => isSameDay(item.startsAt, day)).length;
+  const shownDay = (focusDay && days.find((day) => isSameDay(day, focusDay)))
+    || days.find((day) => isSameDay(day, new Date()))
+    || days.find((day) => countFor(day) > 0)
+    || days[0];
+
+  function changeWeek(nextStart) {
+    setWeekStart(nextStart);
+    setFocusDay(null);
+  }
 
   return (
     <div className="admin-section">
@@ -115,19 +129,33 @@ function WeekView({ professionalId, isAdmin }) {
         <div className="agenda-week-nav">
           <h2 aria-live="polite">{weekTitle(weekStart)}</h2>
           <button type="button" className="icon-button" aria-label="Semana anterior"
-            onClick={() => setWeekStart((current) => addDays(current, -7))}>
+            onClick={() => changeWeek(addDays(weekStart, -7))}>
             <Icon name="chevronLeft" size={18} />
           </button>
           <button type="button" className="icon-button" aria-label="Semana siguiente"
-            onClick={() => setWeekStart((current) => addDays(current, 7))}>
+            onClick={() => changeWeek(addDays(weekStart, 7))}>
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
         {!isCurrentWeek && <button type="button" className="button button--secondary"
-          onClick={() => setWeekStart(startOfWeek(new Date()))}>Ir a esta semana</button>}
+          onClick={() => changeWeek(startOfWeek(new Date()))}>Ir a esta semana</button>}
       </div>
       {error && <p role="alert" className="admin-alert">{error}</p>}
       {bookings === null && !error && <p role="status">Cargando agenda…</p>}
+      {/* En pantallas angostas se ve un día por vez: la tira elige cuál y muestra cuántos turnos tiene cada uno. */}
+      {bookings && <div className="agenda-day-strip" role="group" aria-label="Elegir día">
+        {days.map((day) => {
+          const count = countFor(day);
+          return <button key={day.toISOString()} type="button" aria-pressed={isSameDay(day, shownDay)}
+            className={isSameDay(day, new Date()) ? 'is-today' : undefined}
+            aria-label={`${capitalize(dayName.format(day))}, ${count === 0 ? 'sin turnos' : count === 1 ? '1 turno' : `${count} turnos`}`}
+            onClick={() => setFocusDay(day)}>
+            <span>{shortDay.format(day).replace('.', '')}</span>
+            <strong>{day.getDate()}</strong>
+            <small aria-hidden="true" className={count > 0 ? undefined : 'is-empty'}>{count || 0}</small>
+          </button>;
+        })}
+      </div>}
       {bookings && <ol className="week-grid" aria-label={`Semana del ${weekTitle(weekStart)}`}>
         {days.map((day) => {
           const items = active.filter((item) => isSameDay(item.startsAt, day));
@@ -135,7 +163,8 @@ function WeekView({ professionalId, isAdmin }) {
           const special = specialDays.has(localDateKey(day));
           return (
             <li key={day.toISOString()}
-              className={`week-day${today ? ' week-day--today' : ''}${special ? ' week-day--special' : ''}`}>
+              className={`week-day${today ? ' week-day--today' : ''}${special ? ' week-day--special' : ''}${
+                isSameDay(day, shownDay) ? ' week-day--focus' : ''}`}>
               <h3>
                 {dayName.format(day)}
                 {(today || special) && <span className="week-day__tags">
@@ -194,7 +223,8 @@ function WeekView({ professionalId, isAdmin }) {
         onSaved={(updated) => {
           setData((current) => current?.map((item) =>
             item.bookingId === updated.booking.bookingId ? updated.booking : item) ?? []);
-          setWeekStart(startOfWeek(new Date(updated.booking.startsAt)));
+          changeWeek(startOfWeek(new Date(updated.booking.startsAt)));
+          setFocusDay(new Date(updated.booking.startsAt));
           setResult(updated);
           setRescheduling(false);
           setSelected(null);
@@ -225,14 +255,10 @@ export default function AdminBookingsPage() {
         <button type="button" aria-pressed={view === 'WEEK'} onClick={() => setView('WEEK')}>Semana</button>
         <button type="button" aria-pressed={view === 'HISTORY'} onClick={() => setView('HISTORY')}>Historial</button>
       </div>
-      {isAdmin && <label className="booking-professional-filter">Profesional
-        <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-          <option value="">Todos los profesionales</option>
-          {professionals?.map((professional) => <option key={professional.id} value={professional.id}>
-            {professional.name}
-          </option>)}
-        </select>
-      </label>}
+      {isAdmin && professionals?.length > 1 && <FilterChips label="Profesional" value={selectedId}
+        onChange={setSelectedId}
+        options={[{ value: '', label: 'Todas' },
+          ...professionals.map((professional) => ({ value: professional.id, label: professional.name }))]} />}
     </div>
     {error && <p role="alert" className="admin-alert">{error}</p>}
     {view === 'WEEK'

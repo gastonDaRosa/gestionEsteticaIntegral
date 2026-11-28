@@ -329,7 +329,11 @@ it('si otra persona cambió la configuración, pide recargar en vez de pisarla',
   getPaymentSettings.mockResolvedValueOnce(settings).mockResolvedValueOnce({ ...settings, version: 2 });
   savePaymentSettings.mockRejectedValue(Object.assign(new Error('La configuración cambió'), { status: 409 }));
   render(<MemoryRouter><AdminPaymentsPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Guardar configuración' }));
+  expect(await screen.findByRole('button', { name: 'Guardar configuración' })).toBeDisabled();
+  expect(screen.getByText('Todo guardado')).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Pago al asistir' }));
+  expect(screen.getByText('Tenés cambios sin guardar')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
   expect(await screen.findByText(/cambió mientras la editabas/)).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Configuración de pagos' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Recargar' }));

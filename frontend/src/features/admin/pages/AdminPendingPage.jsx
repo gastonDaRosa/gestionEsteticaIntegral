@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
@@ -134,6 +134,17 @@ export default function AdminPendingPage() {
   const [lateIncidents, setLateIncidents] = useState(null);
   const [refunds, setRefunds] = useState(null);
   const tabCounts = { APPROVE: items?.length ?? null, PAYMENTS: sum(continuations, lateIncidents), REFUNDS: refunds };
+  const seenCounts = useRef(null);
+
+  // Cuando se resuelve un pago o una devolución, el contador del menú se actualiza enseguida.
+  useEffect(() => {
+    const current = [continuations, lateIncidents, refunds];
+    const before = seenCounts.current;
+    seenCounts.current = current;
+    if (before && current.some((value, index) => before[index] !== null && value !== before[index])) {
+      refreshPending?.();
+    }
+  }, [continuations, lateIncidents, refunds, refreshPending]);
 
   function changeTab(value) {
     setSearchParams(value === 'APPROVE' ? {} : { ver: value }, { replace: true });

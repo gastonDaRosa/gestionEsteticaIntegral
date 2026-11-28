@@ -13,6 +13,11 @@ import {
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
+vi.mock('../components/StaffBookingRegistrationDialog.jsx', () => ({
+  default: ({ onSaved }) => <button type="button" onClick={() => onSaved({
+    bookingId: 'manual', startsAt: '2035-08-08T10:00:00',
+  })}>Confirmar alta manual</button>,
+}));
 vi.mock('../../../api/bookingCancellationApi.js', () => ({
   cancelStaffBooking: vi.fn(), getCancellationPreview: vi.fn(),
 }));
@@ -31,6 +36,24 @@ const first = {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
+});
+
+it('al confirmar un alta desde el historial abre la semana del turno y limpia los filtros', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  await screen.findAllByText('Sin turnos');
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  await screen.findByText('No hay reservas para este período y filtros.');
+  fireEvent.change(screen.getByLabelText('Estado de la reserva'), { target: { value: 'ATTENDED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar reserva' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar alta manual' }));
+
+  expect(screen.getByText('Reserva registrada y confirmada.')).toBeTruthy();
+  expect(screen.getByLabelText('Estado de la reserva')).toHaveValue('');
+  await screen.findAllByText('Sin turnos');
+  expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
+    from: '2035-08-06', through: '2035-08-12', history: false, status: '',
+  }), expect.any(AbortSignal));
 });
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse(businessDate() + 'T03:00:00Z'));

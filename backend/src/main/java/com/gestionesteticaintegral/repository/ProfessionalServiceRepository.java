@@ -27,6 +27,10 @@ public interface ProfessionalServiceRepository extends JpaRepository<Professiona
             + "and (:serviceId is null or t.id = :serviceId)")
     List<ProfessionalService> findAgendaOfferings(UUID professionalId, UUID serviceId);
 
+    @Query("select ps from ProfessionalService ps join fetch ps.professional p join fetch ps.treatmentService t "
+            + "where ps.enabled = true and (:userId is null or p.user.id = :userId) order by t.name, p.name, ps.id")
+    List<ProfessionalService> findForStaffRegistration(UUID userId);
+
     List<ProfessionalService> findByTreatmentServiceAndEnabledTrue(TreatmentService treatmentService);
     List<ProfessionalService> findByProfessional(Professional professional);
     Optional<ProfessionalService> findByProfessionalAndTreatmentService(

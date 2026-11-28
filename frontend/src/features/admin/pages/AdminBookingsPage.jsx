@@ -7,6 +7,7 @@ import useApi from '../../../hooks/useApi.js';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import StaffAgendaWeek from '../components/StaffAgendaWeek.jsx';
+import StaffBookingRegistrationDialog from '../components/StaffBookingRegistrationDialog.jsx';
 import StaffBookingDetail from '../components/StaffBookingDetail.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { statusLabel, statusTone } from '../bookingUtils.js';
@@ -19,8 +20,11 @@ const WEEK_STATUSES = ['CONFIRMED', 'PENDING_PAYMENT', 'PENDING_TRANSFER_VALIDAT
 const HISTORY_STATUSES = [...WEEK_STATUSES, 'EXPIRED', 'CASH_REJECTED', 'PAYMENT_REJECTED',
   'CANCELLED_BY_CLIENT', 'CANCELLED_BY_BUSINESS'];
 export default function AdminBookingsPage() {
-  const { role } = useAuth();
+  const { role, permissions } = useAuth();
   const isAdmin = role === 'ADMIN';
+  const canRegister = isAdmin || (role === 'COLLABORATOR' && permissions?.includes('MANAGE_AGENDA'));
+  const [registering, setRegistering] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const [now, setNow] = useState(businessDateTime);
   const currentWeek = monday(dayKey(now));
   const [week, setWeek] = useState(currentWeek);
@@ -61,7 +65,20 @@ export default function AdminBookingsPage() {
     return () => clearTimeout(timer);
   }, [data, error, reload, validPeriod]);
 
+  function onRegistered(booking) {
+    setWeek(monday(dayKey(booking.startsAt)));
+    setHistory(false);
+    setProfessionalId('');
+    setServiceId('');
+    setStatus('');
+    setResult(null);
+    setRegistered(true);
+    setRegistering(false);
+    reload();
+  }
+
   function onSaved(updated) {
+    setRegistered(false);
     if (!history && !updated.cancelled) setWeek(monday(dayKey(updated.booking.startsAt)));
     setResult(updated);
     setSelected(null);
@@ -84,6 +101,8 @@ export default function AdminBookingsPage() {
     <PageHeading title={isAdmin ? 'Agenda' : 'Mis turnos profesionales'}
       description="Consultá horarios, bloqueos y reservas en hora de Uruguay." />
     <div className="agenda-toolbar">
+      {canRegister && <button type="button" className="button button--primary"
+        onClick={() => setRegistering(true)}>Registrar reserva</button>}
       <div className="segmented" role="group" aria-label="Vista">
         <button type="button" aria-pressed={!history} onClick={() => changeView(false)}>Semana</button>
         <button type="button" aria-pressed={history} onClick={() => changeView(true)}>Historial</button>
@@ -180,6 +199,9 @@ export default function AdminBookingsPage() {
         : <StaffAgendaWeek snapshot={snapshot} now={now} onSelect={setSelected}
           showProfessional={isAdmin && !professionalId} showAvailability={showAvailability} />)}
     </div>
+    {registered && <p role="status" className="admin-alert">Reserva registrada y confirmada.</p>}
+    {registering && <StaffBookingRegistrationDialog onClose={() => setRegistering(false)}
+      onRefresh={reload} onSaved={onRegistered} />}
     {result && <p role={result.noticeQueued ? 'status' : 'alert'} className="admin-alert">
       {result.cancelled
         ? <>La reserva fue cancelada.{result.current.refundAmount > 0 && ' Quedó una devolución pendiente.'}

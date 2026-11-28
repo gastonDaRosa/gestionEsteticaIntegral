@@ -58,6 +58,9 @@ import com.gestionesteticaintegral.bookings.dto.BookingQueryDetails;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestResult;
 import com.gestionesteticaintegral.bookings.dto.StaffBookingPending;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingRegistration;
+import com.gestionesteticaintegral.clients.dto.BookingClient;
+import com.gestionesteticaintegral.clients.service.BookingClientService;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
 import com.gestionesteticaintegral.domain.AvailabilityMode;
 import com.gestionesteticaintegral.domain.Booking;
@@ -112,7 +115,7 @@ import jakarta.persistence.EntityManager;
 @Import(TestcontainersConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingRequestServiceIntegrationTest {
-    @Autowired AuditLogRepository auditLogs;
+    @MockitoSpyBean AuditLogRepository auditLogs;
     @Autowired BookingRequestService requests;
     @Autowired BookingRescheduleService reschedules;
     @Autowired com.gestionesteticaintegral.payments.service.PaymentSettingsService globalPayments;
@@ -142,6 +145,8 @@ class BookingRequestServiceIntegrationTest {
     @Autowired com.gestionesteticaintegral.payments.service.OnlinePaymentContinuationService continuationWorker;
     @Autowired com.gestionesteticaintegral.notifications.service.OnlinePaymentNotificationService notificationWorker;
     @Autowired StaffBookingService staffBookings;
+    @Autowired StaffBookingRegistrationService manualBookings;
+    @Autowired BookingClientService bookingClients;
     @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
     @Autowired com.gestionesteticaintegral.payments.service.PaymentConditionsService paymentConditions;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
@@ -157,6 +162,99 @@ class BookingRequestServiceIntegrationTest {
             var global = paymentSettingsRepository.lockCurrent().orElseThrow();
             global.update(true, true, true, 12, 24);
         });
+    }
+
+    @Test void staffRegistersWithoutWebAccountAndRetriesWithoutDuplicatingPaymentOrAudit() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 8, 10, 0));
+        UUID actor = registrationAdmin();
+        var localPhone = "09" + java.util.concurrent.ThreadLocalRandom.current().nextInt(1_000_000, 10_000_000);
+        var phone = "598" + localPhone.substring(1);
+        var data = new BookingClient.NewClient("Verónica", "Prueba", localPhone, null);
+        var client = bookingClients.create(data);
+        assertThat(bookingClients.search(phone)).extracting(BookingClient::id).contains(client.id());
+        var duplicate = new BookingClient.NewClient("Verónica", "Prueba", "+" + phone, null);
+        assertThatThrownBy(() -> bookingClients.create(duplicate)).isInstanceOfSatisfying(ConflictException.class,
+                error -> assertThat(error.getCode()).isEqualTo("CLIENT_ALREADY_EXISTS"));
+        var customerToken = transactions.execute(status ->
+                jwt.generateToken(entities.find(Client.class, fixture.clientId()).getUser()));
+        mvc.perform(get("/api/v1/staff/booking-clients").param("query", phone)
+                .header("Authorization", "Bearer " + customerToken)).andExpect(status().isForbidden());
+
+        var preview = manualBookings.preview(actor, client.id(), fixture.offeringId(), fixture.startsAt());
+        var request = new StaffBookingRegistration.Request(client.id(), fixture.offeringId(), fixture.startsAt(),
+                preview.conditionsVersion(), UUID.randomUUID(), true);
+        var result = manualBookings.register(actor, request);
+        assertThat(manualBookings.register(actor, request)).isEqualTo(result);
+        assertThat(result.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(result.paymentStatus()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(result.bookingId())).singleElement()
+                .satisfies(payment -> assertThat(payment.getAmount()).isEqualByComparingTo("200.00"));
+        assertThat(auditLogs.findAll()).filteredOn(log -> log.getEntityId().equals(result.bookingId()))
+                .singleElement().satisfies(log -> {
+                    assertThat(log.getEntity()).isEqualTo("Booking:REGISTER_BY_STAFF");
+                    assertThat(log.getActorUser().getId()).isEqualTo(actor);
+                    assertThat(log.getOccurredAt()).isNotNull();
+                });
+    }
+
+    @Test void webAndStaffRequestsCompetingForOneSlotProduceOnlyOneBooking() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 9, 10, 0));
+        UUID actor = registrationAdmin();
+        UUID manualClient = newClient();
+        var preview = manualBookings.preview(actor, manualClient, fixture.offeringId(), fixture.startsAt());
+        var request = new StaffBookingRegistration.Request(manualClient, fixture.offeringId(), fixture.startsAt(),
+                preview.conditionsVersion(), UUID.randomUUID(), true);
+        var webRequest = command(fixture, PaymentMethod.BANK_TRANSFER, UUID.randomUUID());
+        var gate = new CountDownLatch(1);
+        long before = bookings.count();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var manual = executor.submit(() -> registerWhenReleased(gate, () -> manualBookings.register(actor, request)));
+            var web = executor.submit(() -> registerWhenReleased(gate, () -> requests.request(webRequest)));
+            gate.countDown();
+            assertThat(List.of(manual.get(10, TimeUnit.SECONDS), web.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("CREATED", "SLOT_UNAVAILABLE");
+        }
+        assertThat(bookings.count()).isEqualTo(before + 1);
+    }
+
+    @Test void staffRegistrationRollsBackBookingAndReceiptWhenAuditFails() {
+        var fixture = fixture(LocalDateTime.of(2035, 8, 10, 10, 0));
+        UUID actor = registrationAdmin();
+        var client = bookingClients.create(new BookingClient.NewClient("Ana", null, null,
+                "client-" + UUID.randomUUID() + "@example.test"));
+        var preview = manualBookings.preview(actor, client.id(), fixture.offeringId(), fixture.startsAt());
+        var request = new StaffBookingRegistration.Request(client.id(), fixture.offeringId(), fixture.startsAt(),
+                preview.conditionsVersion(), UUID.randomUUID(), true);
+        long bookingsBefore = bookings.count();
+        long paymentsBefore = payments.count();
+        doThrow(new IllegalStateException("Falla de auditoría simulada")).when(auditLogs)
+                .save(argThat(log -> "Booking:REGISTER_BY_STAFF".equals(log.getEntity())));
+
+        assertThatThrownBy(() -> manualBookings.register(actor, request))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(bookings.count()).isEqualTo(bookingsBefore);
+        assertThat(payments.count()).isEqualTo(paymentsBefore);
+        assertThat(bookingClients.search(client.email())).extracting(BookingClient::id).contains(client.id());
+        assertThat(manualBookings.starts(actor, fixture.offeringId(), fixture.startsAt().toLocalDate()))
+                .contains(fixture.startsAt());
+    }
+
+    private UUID registrationAdmin() {
+        return transactions.execute(status -> {
+            var admin = User.createAdministrativeUser("registration-" + UUID.randomUUID() + "@example.test", null, Role.ADMIN);
+            entities.persist(admin);
+            return admin.getId();
+        });
+    }
+
+    private static String registerWhenReleased(CountDownLatch gate, Runnable registration) throws InterruptedException {
+        if (!gate.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("No se inició la prueba concurrente");
+        try {
+            registration.run();
+            return "CREATED";
+        } catch (ConflictException exception) {
+            return exception.getCode();
+        }
     }
 
     @Test void authenticatedHttpRetryCreatesOnePendingBooking() throws Exception {

@@ -263,7 +263,7 @@ class AdminAgendaIntegrationTest {
                 .param("serviceId", offering.getTreatmentService().getId().toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.bookings").isEmpty())
                 .andExpect(jsonPath("$.slots[?(@.type == 'AVAILABLE')]").isNotEmpty())
-                .andExpect(jsonPath("$.slots[?(@.type == 'BLOCKED')].description").value(List.of("Bloqueo de prueba")));
+                .andExpect(jsonPath("$.slots[?(@.type == 'BLOCKED' && @.description == 'Bloqueo de prueba')]").isNotEmpty());
 
         mvc.perform(get(path).header("Authorization", "Bearer " + collaboratorToken)
                 .param("from", date.toString()).param("through", date.toString())

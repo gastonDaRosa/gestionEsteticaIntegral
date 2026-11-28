@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import PageHeading from '../../../components/ui/PageHeading.jsx';
 import EmptyState from '../../../components/ui/EmptyState.jsx';
 import Button from '../../../components/ui/Button.jsx';
@@ -14,21 +13,26 @@ const sections = {
 };
 
 export default function AccountSectionPage({ section }) {
-  const { profile } = useAuth();
+  const { profile, endSession } = useAuth();
   if (section === 'profile') {
     const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
+    const rows = [['Nombre', fullName], ['Email', profile?.email], ['Teléfono', profile?.phone]]
+      .filter(([, value]) => value);
     return (
-      <section className="container page-section">
-        <PageHeading title="Mi perfil" description="Tu espacio personal en Estética & Salud." />
-        <div className="empty-state">
-          <h2>Datos de tu cuenta</h2>
-          {fullName && <p>Nombre: {fullName}</p>}
-          {profile?.email && <p>Email: {profile.email}</p>}
-          <p>La edición de tu perfil estará disponible próximamente.</p>
+      <section className="container page-section client-page">
+        <PageHeading title="Mi perfil" description="Los datos con los que reservás en Estética & Salud." />
+        <div className="detail-card">
+          <h2 className="detail-card__title">Tus datos</h2>
+          <dl>
+            {rows.map(([label, value]) => <div key={label} className="copy-field">
+              <dt>{label}</dt><dd>{value}</dd>
+            </div>)}
+          </dl>
         </div>
-        <Link className="back-link" to="/mi-cuenta">
-          Volver a mi cuenta
-        </Link>
+        <div className="client-profile-actions">
+          <Button variant="secondary" to="/mis-turnos">Ver mis turnos</Button>
+          <button type="button" className="text-button" onClick={endSession}>Cerrar sesión</button>
+        </div>
       </section>
     );
   }

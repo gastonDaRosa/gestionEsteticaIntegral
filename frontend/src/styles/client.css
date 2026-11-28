@@ -31,6 +31,8 @@
 .client-page { display: grid; gap: var(--client-gap); max-width: 720px; align-content: start; }
 .client-page > * { min-width: 0; }
 .client-page .page-heading { margin-bottom: 0; }
+/* Todos los títulos de página del sitio con la letra de los títulos (como Inicio y Tu turno). */
+.site-shell .page-heading h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.8rem, 7vw, 2.5rem); }
 .section-label {
   font-size: 0.75rem;
   font-weight: 700;
@@ -479,6 +481,9 @@ fieldset:disabled .payment-option { cursor: default; }
   .client-bottom-nav a.active .client-bottom-nav__icon { background: var(--color-primary-container); color: var(--color-panel); }
 }
 
+/* En el celular, la información del tratamiento y el paso de día y hora van apilados con aire. */
+.split-layout, .split-layout__aside, .split-layout__main { display: grid; gap: var(--client-gap); min-width: 0; }
+
 /* PC: las pantallas de reserva pasan a dos columnas; el resto queda en una columna legible. */
 @media (min-width: 960px) {
   .client-page--wide { max-width: 1120px; }
@@ -634,7 +639,14 @@ fieldset:disabled .payment-option { cursor: default; }
 .client-urgent { display: grid; gap: 0.6rem; }
 .client-row--urgent { border: 2px solid #f0c46a; background: #fffaf0; }
 .client-row-deadline { color: var(--color-warning-text) !important; font-weight: 700; }
+.client-row-when::first-letter { text-transform: uppercase; }
+.client-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
 .client-row-action { position: relative; z-index: 1; flex: none; min-height: 40px; padding-inline: 1rem; }
+/* En el celular, la acción de una tarjeta urgente baja a todo el ancho para no apretar el texto. */
+@media (max-width: 559px) {
+  .booking-row.client-row--urgent { flex-wrap: wrap; }
+  .client-row--urgent .client-row-action { flex: 1 1 100%; justify-content: center; }
+}
 
 /* Celular, pantallas de la cuenta: sin el pie institucional, que repite la barra inferior. */
 @media (max-width: 759px) {

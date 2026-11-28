@@ -57,8 +57,9 @@ it('muestra nombre completo y email en Mi perfil', async () => {
   getProfile.mockResolvedValue(PROFILE);
   renderAt('/mi-perfil');
 
-  expect(await screen.findByText('Nombre: Ana Pérez')).toBeTruthy();
-  expect(screen.getByText('Email: ana.perez@example.com')).toBeTruthy();
+  expect(await screen.findByText('Ana Pérez')).toBeTruthy();
+  expect(screen.getByText('ana.perez@example.com')).toBeTruthy();
+  expect(screen.queryByText(/próximamente/)).toBeNull();
 });
 
 it('sin nombre (cuenta del salón) muestra solo el email', async () => {
@@ -66,8 +67,8 @@ it('sin nombre (cuenta del salón) muestra solo el email', async () => {
   getProfile.mockResolvedValue({ ...PROFILE, firstName: null, lastName: null, role: 'ADMIN' });
   renderAt('/mi-perfil');
 
-  expect(await screen.findByText('Email: ana.perez@example.com')).toBeTruthy();
-  expect(screen.queryByText(/Nombre:/)).toBeNull();
+  expect(await screen.findByText('ana.perez@example.com')).toBeTruthy();
+  expect(screen.queryByText('Nombre')).toBeNull();
 });
 
 it('si la API rechaza el token cierra la sesión', async () => {

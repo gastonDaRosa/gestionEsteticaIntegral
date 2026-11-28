@@ -119,53 +119,25 @@
   background: var(--color-panel);
   color: #fff;
 }
-/* Celular: "Más" abre una hoja desde abajo, sobre la barra inferior, solo con los ajustes. */
-.admin-sidebar.is-open {
-  display: flex;
-  position: fixed;
-  inset: auto 0 calc(66px + env(safe-area-inset-bottom)) 0;
-  z-index: 30;
-  max-height: calc(100dvh - 140px);
-  padding: 0.6rem 1rem 1rem;
-  overflow-y: auto;
-  border-radius: 1.4rem 1.4rem 0 0;
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-overlay);
-}
-.admin-sidebar.is-open::before {
-  content: '';
-  align-self: center;
-  flex: none;
-  width: 40px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--color-border);
-}
-.admin-scrim {
-  position: fixed;
-  inset: 64px 0 calc(66px + env(safe-area-inset-bottom)) 0;
-  z-index: 25;
-  border: 0;
-  background: var(--color-backdrop);
-}
+/* Celular: "Más" abre los ajustes en una hoja inferior (el Dialog del panel), ver MoreSheet. */
 @media (max-width: 999px) {
-  .admin-sidebar .admin-nav__group--daily { display: none; }
-  .admin-sidebar.is-open .admin-nav__title { color: var(--color-muted); }
-  .admin-sidebar.is-open .admin-nav a,
-  .admin-sidebar.is-open .admin-sidebar__back {
-    min-height: 52px;
-    border-radius: 0;
-    border-bottom: 1px solid var(--color-divider);
-    color: var(--color-text);
-    font-size: 1rem;
-  }
-  .admin-sidebar.is-open .admin-nav a.active { background: var(--color-primary-light); color: var(--color-panel); border-radius: 0.6rem; }
-  .admin-sidebar.is-open .admin-sidebar__back { border: 0; color: var(--color-primary); font-weight: 700; }
-  .admin-sidebar.is-open :focus-visible { outline-color: var(--color-primary); }
   .admin-bottom-nav button.is-active { color: var(--color-panel); font-weight: 700; }
   .admin-bottom-nav button.is-active .admin-bottom-nav__icon { background: var(--color-primary-container); }
 }
+.admin-more-nav { display: flex; flex-direction: column; }
+.admin-more-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 52px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text);
+  font-size: 1rem;
+  text-decoration: none;
+}
+.admin-more-nav a.active { border-radius: 0.6rem; background: var(--color-primary-light); color: var(--color-panel); font-weight: 700; }
+.admin-more-nav a.admin-more-nav__back { border: 0; color: var(--color-primary); font-weight: 700; }
 .admin-nav { display: flex; flex-direction: column; gap: 1.25rem; }
 .admin-nav__group { display: flex; flex-direction: column; gap: 0.15rem; }
 .admin-nav__title {
@@ -266,10 +238,8 @@
 .admin-bottom-nav .nav-badge { position: absolute; top: -4px; right: 6px; margin: 0; }
 
 @media (min-width: 1000px) {
-  .admin-bottom-nav,
-  .admin-scrim { display: none; }
-  .admin-sidebar,
-  .admin-sidebar.is-open {
+  .admin-bottom-nav { display: none; }
+  .admin-sidebar {
     display: flex;
     position: sticky;
     top: 64px;
@@ -468,6 +438,26 @@
   outline-offset: 1px;
   border-color: var(--color-primary);
 }
+/*
+ * Un campo obligatorio o mal escrito se marca recién cuando la persona lo dejó o intentó guardar
+ * (:user-invalid), no al abrir el formulario. No es solo color: el borde se engrosa con un outline,
+ * que se mantiene en el modo de alto contraste. useUserInvalidAria avisa lo mismo al lector de pantalla.
+ */
+.admin-shell :is(input, select, textarea):user-invalid {
+  border-color: var(--color-error);
+  outline: 1px solid var(--color-error);
+  outline-offset: -2px;
+  background-color: var(--color-error-bg);
+}
+.admin-shell :is(input, select, textarea):user-invalid:focus-visible { outline-width: 2px; outline-offset: 1px; }
+
+/* Los cuadros de texto crecen con lo que se escribe, entre 2 y 10 líneas. Donde el navegador no
+ * soporta field-sizing, quedan del alto que indica rows, como hasta ahora. */
+.admin-shell textarea {
+  field-sizing: content;
+  min-block-size: calc(2lh + 1.2rem + 2px);
+  max-block-size: calc(10lh + 1.2rem + 2px);
+}
 .choice-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .choice-chips legend { margin-bottom: 0.5rem; font-weight: 700; font-size: 0.9rem; }
 .choice-chip {
@@ -503,7 +493,8 @@
   overscroll-behavior: contain;
 }
 .admin-dialog--lg { width: min(44rem, calc(100vw - 2rem)); }
-.admin-dialog::backdrop { background: rgba(28, 20, 48, 0.5); }
+/* El fondo es un contenedor de scroll contenido: así deslizar sobre él (o dentro del modal) no mueve la página de atrás. */
+.admin-dialog::backdrop { background: rgba(28, 20, 48, 0.5); overflow: hidden; overscroll-behavior: contain; }
 .admin-dialog__surface { display: grid; gap: 1.1rem; padding: 1.75rem; }
 .admin-dialog__handle { display: none; }
 .admin-dialog__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
@@ -1252,12 +1243,28 @@
 /* Pendientes: pestañas Aprobar / Pagos / Devoluciones con su contador. */
 .admin-page[hidden] { display: none; }
 .pending-tabs { display: flex; width: 100%; max-width: 520px; }
-.pending-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; white-space: nowrap; }
+.pending-tabs button {
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
 .pending-tabs button[aria-selected='true'] {
   background: var(--color-surface);
   color: var(--color-panel);
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(41, 38, 62, 0.12);
+}
+/* La elegida también lleva una línea, no solo color: con alto contraste el fondo y la sombra desaparecen. */
+.pending-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 25% 3px;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
 }
 .pending-tabs .filter-chip__count {
   min-width: 20px;

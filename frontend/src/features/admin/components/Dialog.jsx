@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Icon from '../../../components/ui/Icon.jsx';
+import useBackdropDismiss from '../../../hooks/useBackdropDismiss.js';
 
 /**
  * Modal accesible sobre la etiqueta nativa <dialog>: showModal() deja el resto de la
@@ -60,6 +61,8 @@ export default function Dialog({
     else onClose();
   }
 
+  const backdrop = useBackdropDismiss(dialog, () => requestClose());
+
   function keepEditing() {
     setConfirmingDiscard(false);
     dialog.current?.querySelector('[data-autofocus]')?.focus();
@@ -74,7 +77,7 @@ export default function Dialog({
   ].filter(Boolean).join(' ');
 
   return (
-    // El clic sobre el fondo (el propio <dialog>) cierra; Escape también, salvo mientras se guarda.
+    // Tocar el fondo cierra (ver useBackdropDismiss); Escape también, salvo mientras se guarda.
     <dialog
       ref={dialog}
       className={classes}
@@ -85,8 +88,10 @@ export default function Dialog({
         if (confirmingDiscard) keepEditing();
         else requestClose();
       }}
+      onPointerDown={backdrop.onPointerDown}
       onClick={(event) => {
-        if (event.target === dialog.current || event.target.closest?.('[data-dialog-dismiss]')) requestClose();
+        if (event.target.closest?.('[data-dialog-dismiss]')) requestClose();
+        else backdrop.onClick(event);
       }}
     >
       <div className="admin-dialog__surface">

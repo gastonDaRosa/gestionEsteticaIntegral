@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import usePageNavigation from '../../hooks/usePageNavigation.js';
+import useUserInvalidAria from '../../hooks/useUserInvalidAria.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { adminNavigation } from './adminNavigation.js';
 import usePendingCount from './usePendingCount.js';
@@ -9,6 +10,28 @@ import logo from '../../assets/logo.png';
 import '../../styles/admin-panel.css';
 import ErrorBoundary from '../../components/ui/ErrorBoundary.jsx';
 import InstallHint from '../../components/pwa/InstallHint.jsx';
+import Dialog from './components/Dialog.jsx';
+
+/**
+ * "Más" en el celular: los ajustes en una hoja inferior sobre el <dialog> nativo, como el resto
+ * de los modales. showModal() deja la página inerte y mantiene el foco adentro; Escape, el gesto
+ * de volver, tocar el fondo o la X la cierran, y el foco vuelve al botón "Más".
+ */
+function MoreSheet({ items, onClose }) {
+  return <Dialog title="Ajustes" onClose={onClose}>
+    <nav className="admin-more-nav" aria-label="Ajustes del panel">
+      {items.map((item) => (
+        <NavLink key={item.to} to={item.to} onClick={onClose}>
+          <Icon name={item.icon} />
+          {item.label}
+        </NavLink>
+      ))}
+      <Link className="admin-more-nav__back" to="/" onClick={onClose}>
+        <Icon name="chevronLeft" size={18} />Volver al sitio público
+      </Link>
+    </nav>
+  </Dialog>;
+}
 
 function PendingBadge({ count }) {
   if (!count) return null;
@@ -26,31 +49,33 @@ function StaffShell() {
   const navigation = adminNavigation(role, permissions);
   const [pendingCount, refreshPending] = usePendingCount(true, isAdmin);
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuButton = useRef(null);
   const account = useRef(null);
+  const shell = useRef(null);
+  useUserInvalidAria(shell);
   const firstName = profile?.firstName || (isAdmin ? 'Administración' : 'Mi cuenta');
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
-  function closeMenu(returnFocus = false) {
-    setMenuOpen(false);
-    if (returnFocus) menuButton.current?.focus();
-  }
+  // Si la pantalla se agranda hasta mostrar la barra lateral, la hoja ya no hace falta.
+  useEffect(() => {
+    if (!menuOpen || typeof window.matchMedia !== 'function') return undefined;
+    const wide = window.matchMedia('(min-width: 1000px)');
+    const close = () => { if (wide.matches) setMenuOpen(false); };
+    close();
+    wide.addEventListener?.('change', close);
+    return () => wide.removeEventListener?.('change', close);
+  }, [menuOpen]);
 
   function handleKeyDown(event) {
-    if (event.key !== 'Escape') return;
-    if (account.current?.open) {
-      account.current.open = false;
-      account.current.querySelector('summary')?.focus();
-    } else if (menuOpen) {
-      closeMenu(true);
-    }
+    if (event.key !== 'Escape' || !account.current?.open) return;
+    account.current.open = false;
+    account.current.querySelector('summary')?.focus();
   }
 
   const closeAccount = () => { if (account.current) account.current.open = false; };
 
   return (
-    <div className="admin-shell" onKeyDown={handleKeyDown}>
+    <div ref={shell} className="admin-shell" onKeyDown={handleKeyDown}>
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <header className="admin-topbar">
         <Link to="/admin" className="admin-brand" aria-label="Estética y Salud, inicio del panel">
@@ -73,15 +98,12 @@ function StaffShell() {
       </header>
 
       <div className="admin-body">
-        {/* El fondo solo cierra con el mouse; teclado y lectores usan el botón del menú o Escape. */}
-        {menuOpen && <div className="admin-scrim" aria-hidden="true" onClick={() => closeMenu(true)} />}
-        <aside id="admin-navigation" className={`admin-sidebar${menuOpen ? ' is-open' : ''}`}>
+        <aside className="admin-sidebar">
           <nav className="admin-nav" aria-label="Navegación administrativa">
-            {/* En el celular el día a día ya está en la barra inferior: "Más" muestra solo los ajustes. */}
-            <div className="admin-nav__group admin-nav__group--daily">
+            <div className="admin-nav__group">
               <h2 className="admin-nav__title">Día a día</h2>
               {navigation.daily.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} onClick={() => closeMenu()}>
+                <NavLink key={item.to} to={item.to} end={item.end}>
                   <Icon name={item.icon} />
                   {item.label}
                   {item.badge && <PendingBadge count={pendingCount} />}
@@ -91,7 +113,7 @@ function StaffShell() {
             {navigation.settings.length > 0 && <div className="admin-nav__group">
               <h2 className="admin-nav__title">Ajustes</h2>
               {navigation.settings.map((item) => (
-                <NavLink key={item.to} to={item.to} onClick={() => closeMenu()}>
+                <NavLink key={item.to} to={item.to}>
                   <Icon name={item.icon} />
                   {item.label}
                 </NavLink>
@@ -124,14 +146,15 @@ function StaffShell() {
             {item.label}
           </NavLink>
         ))}
-        <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="admin-navigation"
-          aria-label={menuOpen ? 'Cerrar ajustes' : 'Más opciones'}
+        {/* En el celular el día a día ya está en esta barra: "Más" muestra solo los ajustes. */}
+        <button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label="Más opciones"
           className={menuOpen ? 'is-active' : undefined}
-          onClick={() => setMenuOpen((open) => !open)}>
+          onClick={() => setMenuOpen(true)}>
           <span className="admin-bottom-nav__icon"><Icon name="menu" size={22} /></span>
           Más
         </button>
       </nav>
+      {menuOpen && <MoreSheet items={navigation.settings} onClose={() => setMenuOpen(false)} />}
     </div>
   );
 }

@@ -72,9 +72,11 @@ describe('Navegación pública', () => {
     // En el celular, "Más" es el único botón que abre los ajustes.
     expect(screen.queryByRole('button', { name: 'Abrir menú' })).toBeNull();
     fireEvent.click(within(quick).getByRole('button', { name: 'Más opciones' }));
-    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(true);
-    fireEvent.click(within(quick).getByRole('button', { name: 'Cerrar ajustes' }));
-    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(false);
+    const sheet = screen.getByRole('dialog', { name: 'Ajustes' });
+    expect(within(sheet).getByRole('link', { name: 'Historial de comprobantes' })).toBeTruthy();
+    expect(within(sheet).queryByRole('link', { name: 'Hoy' })).toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Cuenta de Administración'));
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver el sitio' })).toBeTruthy();

@@ -101,6 +101,27 @@ it('Pendientes muestra el seguimiento de pagos en línea a administradores', asy
   expect(await within(review).findByText(/Requiere coordinación/)).toBeInTheDocument();
 });
 
+it('Pendientes se recorre con las flechas y solo la pestaña elegida entra con Tab', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValue([]);
+  renderInPanel(<AdminPendingPage />);
+
+  const approve = screen.getByRole('tab', { name: /Aprobar/ });
+  const payments = screen.getByRole('tab', { name: /Pagos/ });
+  const refunds = screen.getByRole('tab', { name: /Devoluciones/ });
+  expect([approve, payments, refunds].map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+  approve.focus();
+  fireEvent.keyDown(approve, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(payments);
+  fireEvent.keyDown(payments, { key: 'End' });
+  expect(document.activeElement).toBe(refunds);
+  fireEvent.keyDown(refunds, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(approve);
+  // Moverse no cambia la pestaña: se elige con Enter o un clic.
+  expect(approve.getAttribute('aria-selected')).toBe('true');
+  await waitFor(() => expect(getStaffBookings).toHaveBeenCalled());
+});
+
 it('Pendientes registra devoluciones en una tarjeta separada de las confirmaciones', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   getStaffBookings.mockResolvedValue([]);

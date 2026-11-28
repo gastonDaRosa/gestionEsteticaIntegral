@@ -192,14 +192,30 @@ export default function AdminPendingPage() {
     ...(isAdmin ? [{ value: 'NO_UPFRONT', label: 'Sin anticipo', count: withoutUpfront.length }] : []),
   ];
 
+  /**
+   * Teclado del patrón de pestañas: Tab entra solo a la elegida y las flechas, Inicio y Fin mueven
+   * el foco entre ellas. Elegir una cambia la dirección (?ver=), así que se activa con Enter o
+   * Espacio y no al pasar con las flechas.
+   */
+  function moveBetweenTabs(event) {
+    const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+    const current = tabs.indexOf(document.activeElement);
+    if (current < 0) return;
+    const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    tabs[(next + tabs.length) % tabs.length].focus();
+  }
+
   return (
     <section className="admin-page" aria-busy={items === null}>
       <PageHeading title="Pendientes" description={isAdmin
         ? 'Todo lo que espera una decisión tuya. Si vence el plazo de un turno, el horario se libera solo.'
         : 'Turnos en efectivo que esperan tu aprobación.'} />
-      {isAdmin && <div className="segmented pending-tabs" role="tablist" aria-label="Qué revisar">
+      {isAdmin && <div className="segmented pending-tabs" role="tablist" aria-label="Qué revisar"
+        onKeyDown={moveBetweenTabs}>
         {TABS.map(([value, label]) => <button key={value} type="button" role="tab" id={`pending-tab-${value}`}
-          aria-selected={tab === value} aria-controls={`pending-panel-${value}`} onClick={() => changeTab(value)}>
+          aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => changeTab(value)}>
           {label}{tabCounts[value] !== null && <span className="filter-chip__count">{tabCounts[value]}</span>}
         </button>)}
       </div>}

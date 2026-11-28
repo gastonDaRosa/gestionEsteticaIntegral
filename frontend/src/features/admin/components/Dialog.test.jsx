@@ -43,3 +43,17 @@ it('Escape sobre la confirmación vuelve al formulario sin cerrar', () => {
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('tocar el fondo cierra, pero no si se apretó dentro de un campo y se soltó afuera', () => {
+  const onClose = renderDialog({ dirty: false });
+  const dialog = document.querySelector('dialog');
+
+  // Seleccionar texto en el campo y soltar sobre el fondo no debe cerrar.
+  fireEvent.pointerDown(screen.getByLabelText('Nombre'));
+  fireEvent.click(dialog);
+  expect(onClose).not.toHaveBeenCalled();
+
+  fireEvent.pointerDown(dialog);
+  fireEvent.click(dialog);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

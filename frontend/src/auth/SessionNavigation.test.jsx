@@ -37,7 +37,7 @@ it('lleva a Mi cuenta al ingresar y vuelve al acceso público al salir', async (
   fireEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }));
   expect(await screen.findByRole('heading', { name: /^Hola/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Registrarse' })).toBeNull();
-  fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
+  fireEvent.click(screen.getByLabelText('Mi cuenta'));
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
   expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
   expect(localStorage.getItem('authToken')).toBeNull();

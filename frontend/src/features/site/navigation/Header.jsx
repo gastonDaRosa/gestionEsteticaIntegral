@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import Button from '../../../components/ui/Button.jsx';
+import Icon from '../../../components/ui/Icon.jsx';
 import logo from '../../../assets/logo.png';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 
@@ -18,6 +19,11 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const accountMenu = useRef(null);
+
+  function closeAccountMenu(event) {
+    event.currentTarget.closest('details').open = false;
+    setMenuOpen(false);
+  }
 
   function handleEscape(event) {
     if (event.key === 'Escape' && accountMenu.current?.open) {
@@ -58,32 +64,17 @@ export default function Header() {
         </NavLink>}
         {isAuthenticated ? (
           <details ref={accountMenu} className="account-menu header-register">
-            <summary>
-              {profile?.firstName || 'Mi cuenta'}
+            {/* Igual que en el panel: la inicial en un círculo; el nombre completo queda para lectores de pantalla. */}
+            <summary aria-label={profile?.firstName ? `Cuenta de ${profile.firstName}` : 'Mi cuenta'}>
+              {(profile?.firstName || 'M').charAt(0).toUpperCase()}
             </summary>
             <div className="account-menu-items">
-              {isStaff && <Link to="/admin" onClick={(event) => {
-                event.currentTarget.closest('details').open = false;
-                setMenuOpen(false);
-              }}>{role === 'ADMIN' ? 'Panel de administrador' : 'Panel del colaborador'}</Link>}
-              <Link
-                to="/mi-perfil"
-                onClick={(event) => {
-                  event.currentTarget.closest('details').open = false;
-                  setMenuOpen(false);
-                }}
-              >
-                Mi perfil
-              </Link>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.currentTarget.closest('details').open = false;
-                  endSession();
-                  setMenuOpen(false);
-                }}
-              >
-                Salir
+              {isStaff && <Link to="/admin" onClick={closeAccountMenu}>
+                <Icon name="shield" size={18} />{role === 'ADMIN' ? 'Panel de administrador' : 'Panel del colaborador'}
+              </Link>}
+              <Link to="/mi-perfil" onClick={closeAccountMenu}><Icon name="person" size={18} />Mi perfil</Link>
+              <button type="button" onClick={(event) => { closeAccountMenu(event); endSession(); }}>
+                <Icon name="logout" size={18} />Salir
               </button>
             </div>
           </details>

@@ -85,7 +85,7 @@ describe('Navegación pública', () => {
 
   it('muestra el panel de Admin desde el menú de cuenta del sitio público', () => {
     renderApp('/mi-cuenta', 'ADMIN');
-    fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
+    fireEvent.click(screen.getByLabelText('Mi cuenta'));
     expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
   });
 

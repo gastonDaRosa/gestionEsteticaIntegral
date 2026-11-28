@@ -90,13 +90,17 @@ public class BookingRescheduleService {
                 || !offering.getProfessional().getUser().getId().equals(userId))) {
             throw notFound();
         }
+        if (isEligible(booking)) return;
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new ConflictException("BOOKING_NOT_RESCHEDULABLE",
                     "Solo se pueden reprogramar reservas confirmadas. Estado actual: " + booking.getStatus());
         }
-        if (!offering.getTreatmentService().isPublished()) {
-            throw new BusinessRuleException("INACTIVE_SERVICE", "El servicio de la reserva ya no está activo");
-        }
+        throw new BusinessRuleException("INACTIVE_SERVICE", "El servicio de la reserva ya no está activo");
+    }
+
+    static boolean isEligible(Booking booking) {
+        return booking.getStatus() == BookingStatus.CONFIRMED
+                && booking.getProfessionalService().getTreatmentService().isPublished();
     }
 
     private static ResourceNotFoundException notFound() {

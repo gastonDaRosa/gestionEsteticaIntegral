@@ -12,6 +12,13 @@ import com.gestionesteticaintegral.domain.Professional;
 import com.gestionesteticaintegral.domain.ProfessionalBlock;
 
 public interface ProfessionalBlockRepository extends JpaRepository<ProfessionalBlock, UUID> {
+    @Query("select b from ProfessionalBlock b join fetch b.professional p "
+            + "where (:professionalId is null or p.id = :professionalId) "
+            + "and (:serviceId is null or exists (select ps.id from ProfessionalService ps "
+            + "where ps.professional = p and ps.treatmentService.id = :serviceId)) "
+            + "and b.startsAt < :end and b.endsAt > :start")
+    List<ProfessionalBlock> findAgendaPeriod(UUID professionalId, UUID serviceId, LocalDateTime start, LocalDateTime end);
+
     @Query("select b from ProfessionalBlock b where b.professional = :professional "
             + "and b.startsAt < :end and b.endsAt > :start")
     List<ProfessionalBlock> overlapping(@Param("professional") Professional professional,

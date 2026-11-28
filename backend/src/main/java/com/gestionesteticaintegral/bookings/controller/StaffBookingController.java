@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.bookings.dto.BookingReschedule;
+import com.gestionesteticaintegral.bookings.dto.StaffAgenda;
+import com.gestionesteticaintegral.bookings.service.StaffAgendaService;
+import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.bookings.dto.StaffBookingCancellation;
 import com.gestionesteticaintegral.bookings.service.StaffBookingCancellationService;
 import com.gestionesteticaintegral.bookings.dto.CashBookingRejection;
@@ -35,8 +38,22 @@ import lombok.RequiredArgsConstructor;
 public class StaffBookingController {
     private final StaffBookingService bookings;
     private final BookingRescheduleService reschedules;
-
+    private final StaffAgendaService agenda;
     private final StaffBookingCancellationService cancellations;
+
+    @GetMapping("/agenda")
+    public StaffAgenda agenda(@AuthenticationPrincipal UUID userId, Authentication authentication,
+            @RequestParam LocalDate from, @RequestParam LocalDate through,
+            @RequestParam(required = false) UUID professionalId, @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) BookingStatus status, @RequestParam(defaultValue = "false") boolean history) {
+        return agenda.period(userId, role(authentication), professionalId, serviceId, status, from, through, history);
+    }
+
+    @GetMapping("/{bookingId}/agenda-detail")
+    public StaffAgenda.Detail agendaDetail(@AuthenticationPrincipal UUID userId, Authentication authentication,
+            @PathVariable UUID bookingId) {
+        return agenda.detail(userId, role(authentication), bookingId);
+    }
 
     @GetMapping("/{bookingId}/cancellation")
     public StaffBookingCancellation.Preview cancellationPreview(@AuthenticationPrincipal UUID userId,

@@ -67,6 +67,7 @@ function statusRow(booking) {
       'El intento no fue aprobado. Podés volver a pagar mientras siga vigente el plazo original.', ACTION, WARNING];
   if (booking?.paymentStatus === 'REJECTED') return PAYMENT_REJECTED;
   if (booking?.paymentMethod === 'MERCADO_PAGO' && booking.status === 'PENDING_PAYMENT') return ONLINE_PAYMENT_PENDING;
+  if (booking?.status === 'PAYMENT_REJECTED') return PAYMENT_REJECTED;
   return STATUSES[booking?.status ?? ''] || UNKNOWN;
 }
 

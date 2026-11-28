@@ -48,6 +48,7 @@ import com.gestionesteticaintegral.domain.AgendaDefinition.WeeklySlot;
 import com.gestionesteticaintegral.domain.AvailabilityMode;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.domain.PaymentMethod;
 import com.gestionesteticaintegral.domain.Professional;
 import com.gestionesteticaintegral.domain.ProfessionalAvailability;
 import com.gestionesteticaintegral.domain.ProfessionalBlock;
@@ -234,6 +235,68 @@ class AdminAgendaIntegrationTest {
         entities.persist(booking);
         entities.flush();
         return booking;
+    }
+
+    @Test
+    void staffAgendaShowsAvailabilityAndBlocksAfterHoldExpiresWithoutUpdatingBooking() throws Exception {
+        var cancelled = persistBooking();
+        var offering = cancelled.getProfessionalService();
+        var date = cancelled.getStartsAt().toLocalDate();
+        var start = cancelled.getStartsAt();
+        cancelled.cancelByBusiness(start.minusDays(2), "Cancelación de prueba");
+        save(-1, hours());
+        entities.persist(new ProfessionalAvailability(offering.getProfessional(), date.getDayOfWeek(),
+                LocalTime.of(9, 0), LocalTime.of(18, 0), date, date));
+        entities.persist(new ProfessionalBlock(offering.getProfessional(), start.plusHours(3),
+                start.plusHours(4), "Bloqueo de prueba"));
+        var heldUntil = LocalDateTime.now().minusDays(1);
+        var expired = Booking.requestWithPayment(cancelled.getClient(), offering, start.plusHours(1),
+                start.plusHours(2), heldUntil, cancelled.getAgreedPrice(), cancelled.getAgreedDeposit(),
+                PaymentMethod.CASH, UUID.randomUUID(), "prueba", heldUntil.minusHours(1));
+        entities.persist(expired);
+        entities.flush();
+        String path = "/api/v1/staff/bookings/agenda";
+        String collaboratorToken = jwt.generateToken(offering.getProfessional().getUser());
+
+        mvc.perform(get(path).header("Authorization", "Bearer " + collaboratorToken)
+                .param("from", date.toString()).param("through", date.toString())
+                .param("serviceId", offering.getTreatmentService().getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.bookings").isEmpty())
+                .andExpect(jsonPath("$.slots[?(@.type == 'AVAILABLE')]").isNotEmpty())
+                .andExpect(jsonPath("$.slots[?(@.type == 'BLOCKED' && @.description == 'Bloqueo de prueba')]").isNotEmpty());
+
+        mvc.perform(get(path).header("Authorization", "Bearer " + collaboratorToken)
+                .param("from", date.toString()).param("through", date.toString())
+                .param("history", "true").param("status", "EXPIRED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.bookings.length()").value(1))
+                .andExpect(jsonPath("$.bookings[0].status").value("EXPIRED"));
+        assertThat(expired.getStatus()).isEqualTo(BookingStatus.PENDING_CASH_APPROVAL);
+
+        mvc.perform(get(path).header("Authorization", "Bearer " + token)
+                .param("from", date.toString()).param("through", date.toString())
+                .param("history", "true").param("status", "CANCELLED_BY_BUSINESS"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.bookings.length()").value(1))
+                .andExpect(jsonPath("$.bookings[0].booking.bookingId").value(cancelled.getId().toString()));
+
+        String detailPath = "/api/v1/staff/bookings/" + expired.getId() + "/agenda-detail";
+        mvc.perform(get(detailPath).header("Authorization", "Bearer " + collaboratorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.entry.status").value("EXPIRED"))
+                .andExpect(jsonPath("$.canCancel").value(false)).andExpect(jsonPath("$.canResolvePending").value(false));
+        String customerToken = jwt.generateToken(cancelled.getClient().getUser());
+        mvc.perform(get(detailPath).header("Authorization", "Bearer " + customerToken)).andExpect(status().isForbidden());
+
+        var otherUser = users.saveAndFlush(User.createAdministrativeUser("other-agenda@example.test", null, Role.COLLABORATOR));
+        entities.persist(new Professional(otherUser, "Otra profesional"));
+        entities.flush();
+        String otherToken = jwt.generateToken(otherUser);
+        mvc.perform(get(detailPath).header("Authorization", "Bearer " + otherToken)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", "Bearer " + otherToken)
+                .param("from", date.toString()).param("through", date.toString())
+                .param("professionalId", offering.getProfessional().getId().toString())).andExpect(status().isNotFound());
+
+        mvc.perform(get(path).header("Authorization", "Bearer " + token)
+                .param("from", date.toString()).param("through", date.minusDays(1).toString()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("INVALID_AGENDA_PERIOD"));
     }
 
     @Test

@@ -6,21 +6,25 @@ import StaffPendingBookings from '../components/StaffPendingBookings.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listProfessionals } from '../../../api/professionalsApi.js';
 import { cancelStaffBooking, getCancellationPreview } from '../../../api/bookingCancellationApi.js';
-import { getAgenda } from '../../../api/agendaApi.js';
+import { businessDate } from '../../../utils/dates.js';
 import {
-  approveCashBooking, fetchTransferProof, getLatePaymentIncidents, getStaffBookings, proofFileName,
+  approveCashBooking, fetchTransferProof, getLatePaymentIncidents, getStaffAgenda, getStaffAgendaDetail, getStaffBookings, proofFileName,
 } from '../../../api/bookingsApi.js';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/professionalsApi.js', () => ({ listProfessionals: vi.fn() }));
+vi.mock('../components/StaffBookingRegistrationDialog.jsx', () => ({
+  default: ({ onSaved }) => <button type="button" onClick={() => onSaved({
+    bookingId: 'manual', startsAt: '2035-08-08T10:00:00',
+  })}>Confirmar alta manual</button>,
+}));
 vi.mock('../../../api/bookingCancellationApi.js', () => ({
   cancelStaffBooking: vi.fn(), getCancellationPreview: vi.fn(),
 }));
-vi.mock('../../../api/agendaApi.js', () => ({ getAgenda: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
   approveCashBooking: vi.fn(), getStaffBookings: vi.fn(),
   approveTransfer: vi.fn(), fetchTransferProof: vi.fn(), proofFileName: vi.fn(),
-  getLatePaymentIncidents: vi.fn(),
+  getLatePaymentIncidents: vi.fn(), getStaffAgenda: vi.fn(), getStaffAgendaDetail: vi.fn(),
 }));
 
 const first = {
@@ -29,10 +33,33 @@ const first = {
   startsAt: '2035-06-08T10:00:00', status: 'PENDING_CASH_APPROVAL',
 };
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+});
+
+it('al confirmar un alta desde el historial abre la semana del turno y limpia los filtros', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  await screen.findAllByText('Sin turnos');
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  await screen.findByText('No hay reservas para este período y filtros.');
+  fireEvent.change(screen.getByLabelText('Estado de la reserva'), { target: { value: 'ATTENDED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar reserva' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar alta manual' }));
+
+  expect(screen.getByText('Reserva registrada y confirmada.')).toBeTruthy();
+  expect(screen.getByLabelText('Estado de la reserva')).toHaveValue('');
+  await screen.findAllByText('Sin turnos');
+  expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
+    from: '2035-08-06', through: '2035-08-12', history: false, status: '',
+  }), expect.any(AbortSignal));
+});
 beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse(businessDate() + 'T03:00:00Z'));
   getLatePaymentIncidents.mockResolvedValue([]);
-  getAgenda.mockResolvedValue({ version: 1, definition: { specialDays: [] } });
+  listProfessionals.mockResolvedValue([]);
+  mockAgenda();
 });
 
 it('el profesional ve y aprueba solo sus pendientes en efectivo', async () => {
@@ -76,14 +103,17 @@ it('Admin filtra los turnos por profesional', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([{ id: 'a', name: 'Leniza' }, { id: 'b', name: 'Otra profesional' }]);
   getLatePaymentIncidents.mockResolvedValue([]);
-  getStaffBookings.mockResolvedValue([first]);
+  mockAgenda([{ ...first, professionalId: 'b' }], { services: [{ id: 'dep', name: 'Depilación' }] });
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  const chips = await screen.findByRole('group', { name: 'Profesional' });
-  fireEvent.click(within(chips).getByRole('button', { name: 'Otra profesional' }));
+  // Con más de una profesional, el filtro son chips.
+  fireEvent.click(await screen.findByRole('button', { name: /Otra profesional/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
-  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
-  expect(screen.getByRole('combobox', { name: 'Estado o período' }).value).toBe('UPCOMING');
-  expect(getStaffBookings).toHaveBeenCalledWith('b', expect.any(AbortSignal));
+  expect(await screen.findByRole('heading', { name: /Cliente Uno/ })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Servicio' }), { target: { value: 'dep' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Estado de la reserva' }), { target: { value: 'CONFIRMED' } });
+  await waitFor(() => expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
+    professionalId: 'b', serviceId: 'dep', status: 'CONFIRMED', history: true,
+  }), expect.any(AbortSignal)));
 });
 
 it('el historial permite ver turnos confirmados al elegir Todos', async () => {
@@ -114,25 +144,38 @@ it('filtra turnos pasados usando la hora de finalización', async () => {
 
 it('el colaborador abre sus turnos sin selector de otros profesionales', async () => {
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
-  getStaffBookings.mockResolvedValue([first]);
+  mockAgenda([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Mis turnos' })).toBeTruthy();
   expect(screen.queryByRole('group', { name: 'Profesional' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
-  expect(await screen.findByText(/Cliente Uno/)).toBeTruthy();
-  expect(getStaffBookings).toHaveBeenCalledWith(null, expect.any(AbortSignal));
+  expect(await screen.findByRole('heading', { name: /Cliente Uno/ })).toBeTruthy();
+  expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
+    professionalId: '', history: true,
+  }), expect.any(AbortSignal));
 });
 
 function thisWeek(hour) {
-  const day = new Date();
-  day.setHours(hour, 0, 0, 0);
-  return day.toISOString();
+  return `${businessDate()}T${String(hour).padStart(2, '0')}:00:00`;
+}
+
+function mockAgenda(items = [], extra = {}) {
+  const entries = items.map((booking) => ({ booking, status: booking.status, held: false }));
+  getStaffAgenda.mockImplementation(async ({ from, through, history }) => ({
+    from, through, specialDays: [], services: [], slots: [],
+    bookings: entries.filter(({ status }) => history || !status.startsWith('CANCELLED')),
+    ...extra,
+  }));
+  getStaffAgendaDetail.mockImplementation(async (id) => ({
+    entry: entries.find(({ booking }) => booking.bookingId === id),
+    paymentStatus: 'APPROVED', canCancel: true, canReschedule: true,
+  }));
 }
 
 it('la vista semanal muestra los turnos de esta semana y abre su detalle', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([]);
-  getStaffBookings.mockResolvedValue([
+  mockAgenda([
     { ...first, status: 'CONFIRMED', startsAt: thisWeek(10), endsAt: thisWeek(11) },
     { ...first, bookingId: 'cancelled', clientName: 'Cliente Cancelada', status: 'CANCELLED_BY_CLIENT',
       startsAt: thisWeek(12), endsAt: thisWeek(13) },
@@ -140,9 +183,10 @@ it('la vista semanal muestra los turnos de esta semana y abre su detalle', async
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(screen.getByRole('button', { name: 'Semana' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(await screen.findByRole('button', { name: /Cliente Uno/ }));
-  const dialog = screen.getByRole('dialog', { name: 'Cliente Uno' });
+  const dialog = await screen.findByRole('dialog', { name: 'Cliente Uno' });
   expect(dialog).toHaveTextContent('Depilación');
   expect(dialog).toHaveTextContent('Turno confirmado');
+  expect(dialog).toHaveTextContent('Estado del pagoAprobado');
   expect(screen.queryByText(/Cliente Cancelada/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -156,10 +200,11 @@ it('la vista semanal permite moverse entre semanas', async () => {
   expect(screen.queryByRole('button', { name: 'Ir a esta semana' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ir a esta semana' }));
+  await screen.findAllByText('Sin turnos');
   expect(screen.queryByRole('button', { name: 'Ir a esta semana' })).toBeNull();
 });
 
-it('al aprobar desde el historial actualiza el contador del menú', async () => {
+it('al aprobar desde Pendientes actualiza el contador del menú', async () => {
   const refreshPending = vi.fn();
   getStaffBookings.mockResolvedValueOnce([first]).mockResolvedValueOnce([]);
   approveCashBooking.mockResolvedValue();
@@ -277,7 +322,7 @@ it('informa si falta el archivo del comprobante', async () => {
 it('desde el detalle de la agenda semanal se ve el comprobante y se vuelve al turno', async () => {
   mockObjectUrls();
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
-  getStaffBookings.mockResolvedValue([
+  mockAgenda([
     { ...approvedTransfer, startsAt: thisWeek(10), endsAt: thisWeek(11) },
     { ...first, bookingId: 'sin-comprobante', clientName: 'Cliente Efectivo', status: 'CONFIRMED',
       startsAt: thisWeek(12), endsAt: thisWeek(13), proofs: [] },
@@ -286,12 +331,12 @@ it('desde el detalle de la agenda semanal se ve el comprobante y se vuelve al tu
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
 
   fireEvent.click(await screen.findByRole('button', { name: /Cliente Efectivo/ }));
-  expect(within(screen.getByRole('dialog', { name: 'Cliente Efectivo' }))
+  expect(within(await screen.findByRole('dialog', { name: 'Cliente Efectivo' }))
     .queryByRole('button', { name: /Ver comprobante/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
 
   fireEvent.click(screen.getByRole('button', { name: /Cliente Aprobada/ }));
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Cliente Aprobada' }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Cliente Aprobada' }))
     .getByRole('button', { name: 'Ver comprobante de Cliente Aprobada' }));
   const proofDialog = screen.getByRole('dialog', { name: 'Comprobante de Cliente Aprobada' });
   expect(await within(proofDialog).findByAltText('Comprobante de transferencia de Cliente Aprobada')).toBeTruthy();
@@ -303,11 +348,7 @@ it('desde el detalle de la agenda semanal se ve el comprobante y se vuelve al tu
 it('marca en la semana los días de Jornada Especial con el tag JE', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([]);
-  getStaffBookings.mockResolvedValue([]);
-  const today = new Date();
-  const key = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  getAgenda.mockResolvedValue({ version: 1, definition: { specialDays: [
-    { id: 'je-1', date: key, startTime: '09:00:00', endTime: '18:00:00' }] } });
+  mockAgenda([], { specialDays: [businessDate()] });
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   const tag = await screen.findByText('Jornada Especial', { selector: '.sr-only' });
   const day = tag.closest('li');
@@ -317,34 +358,34 @@ it('marca en la semana los días de Jornada Especial con el tag JE', async () =>
   expect(document.querySelectorAll('.week-day--special')).toHaveLength(1);
 });
 
-it('si no puede leer la agenda, muestra la semana sin marcar jornadas', async () => {
+it('si falla la agenda, informa el error y permite reintentar', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([]);
   getStaffBookings.mockResolvedValue([]);
-  getAgenda.mockRejectedValue(new Error('sin permiso'));
+  getStaffAgenda.mockRejectedValueOnce(new Error('Falla técnica'));
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect((await screen.findAllByText('Sin turnos')).length).toBe(7);
-  expect(document.querySelector('.week-day--special')).toBeNull();
+  expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar la agenda');
+  expect(screen.queryByText('Sin turnos')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findAllByText('Sin turnos')).toHaveLength(7);
 });
 
 it('revisa el nuevo pago antes de confirmar la cancelación administrativa', async () => {
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
-  const startsAt = new Date();
-  startsAt.setHours(23, 45, 0, 0);
-  const item = { ...first, startsAt: startsAt.toISOString(), endsAt: startsAt.toISOString(), status: 'CONFIRMED' };
+  const item = { ...first, startsAt: thisWeek(22), endsAt: thisWeek(23), status: 'CONFIRMED' };
   const initial = { booking: item, reviewToken: 'initial', cancellable: true, payments: [],
     refundAmount: 0, reservedSessions: 0 };
   const changed = { ...initial, reviewToken: 'changed', refundAmount: 200,
     payments: [{ id: 'payment', status: 'APPROVED', method: 'BANK_TRANSFER', amount: 200 }] };
   const cancelled = { ...changed, booking: { ...item, status: 'CANCELLED_BY_BUSINESS' }, cancellable: false };
-  getStaffBookings.mockResolvedValueOnce([item]).mockResolvedValue([cancelled.booking]);
+  mockAgenda([item]);
   getCancellationPreview.mockResolvedValue(initial);
   cancelStaffBooking.mockResolvedValueOnce({ current: changed, cancelled: false })
     .mockResolvedValueOnce({ current: cancelled, cancelled: true, noticeQueued: true });
 
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: /Cliente Uno/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar reserva' }));
   fireEvent.change(await screen.findByLabelText('Motivo de la cancelación'), { target: { value: 'Cambio de agenda' } });
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
   expect(await screen.findByText(/La reserva cambió/)).toBeTruthy();
@@ -356,18 +397,73 @@ it('revisa el nuevo pago antes de confirmar la cancelación administrativa', asy
   });
 });
 
-it('en pantallas angostas la agenda muestra un día por vez, elegido en la tira', async () => {
+it('muestra horarios y bloqueos sin reservas y permite consultar canceladas desde el historial', async () => {
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
-  getStaffBookings.mockResolvedValue([]);
+  mockAgenda([{ ...rejectedTransfer, startsAt: thisWeek(12), endsAt: thisWeek(13) }], {
+    slots: [
+      { type: 'AVAILABLE', startsAt: thisWeek(9), endsAt: thisWeek(10), description: 'Depilación' },
+      { type: 'BLOCKED', startsAt: thisWeek(10), endsAt: thisWeek(11), description: 'Bloqueo del centro' },
+    ],
+  });
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  const strip = await screen.findByRole('group', { name: 'Elegir día' });
-  const buttons = within(strip).getAllByRole('button');
-  expect(buttons).toHaveLength(7);
-  expect(buttons.filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
-  expect(buttons[0].getAttribute('aria-label')).toMatch(/sin turnos$/);
-  fireEvent.click(buttons[6]);
-  expect(buttons[6].getAttribute('aria-pressed')).toBe('true');
-  const focused = document.querySelectorAll('.week-day--focus');
-  expect(focused).toHaveLength(1);
-  expect(focused[0]).toBe(document.querySelectorAll('.week-day')[6]);
+  expect(await screen.findByText('Bloqueo del centro')).toBeTruthy();
+  expect(screen.queryByText(/Disponible · 09:00/)).toBeNull();
+  const availability = screen.getByRole('switch', { name: 'Ver horarios libres' });
+  expect(availability).not.toBeChecked();
+  fireEvent.click(availability);
+  expect(screen.getByText('Disponible · 09:00 a 10:00')).toBeVisible();
+  expect(screen.queryByText(/Cliente Rechazada/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  expect(await screen.findByRole('heading', { name: /Cliente Rechazada/ })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2000-01-01' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('Se muestra la última consulta válida');
+  expect(screen.getByRole('heading', { name: /Cliente Rechazada/ })).toBeTruthy();
+});
+
+it('actualiza el detalle si cambia la reserva antes de iniciar una acción', async () => {
+  useAuth.mockReturnValue({ role: 'COLLABORATOR' });
+  const item = { ...first, startsAt: thisWeek(10), endsAt: thisWeek(11), status: 'CONFIRMED' };
+  mockAgenda([item]);
+  getStaffAgendaDetail.mockResolvedValueOnce({
+    entry: { booking: item, status: 'CONFIRMED' }, canCancel: true,
+  }).mockResolvedValueOnce({
+    entry: { booking: { ...item, status: 'CANCELLED_BY_BUSINESS' }, status: 'CANCELLED_BY_BUSINESS' },
+    canCancel: false,
+  });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /Cliente Uno/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar reserva' }));
+  expect(await screen.findByText('La reserva cambió. Revisá el detalle actualizado.')).toBeTruthy();
+  await screen.findByRole('list', { name: 'Semana' });
+  expect(screen.queryByRole('button', { name: 'Cancelar reserva' })).toBeNull();
+  expect(getCancellationPreview).not.toHaveBeenCalled();
+});
+
+it('distingue el turno pasado y conserva el detalle sin acciones de cambio', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  vi.mocked(Date.now).mockReturnValue(Date.parse(thisWeek(12) + '-03:00'));
+  mockAgenda([{ ...first, startsAt: thisWeek(10), endsAt: thisWeek(11), status: 'CONFIRMED' }]);
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+
+  const booking = await screen.findByRole('button', { name: /Cliente Uno.*Turno pasado/ });
+  expect(booking).toHaveClass('agenda-slot--past');
+  fireEvent.click(booking);
+  const detail = await screen.findByRole('dialog', { name: 'Cliente Uno' });
+  expect(detail).toHaveTextContent('Turno confirmado');
+  expect(detail).toHaveTextContent('Turno pasado · atención por registrar');
+  expect(within(detail).queryByRole('button', { name: /Cancelar reserva|Reprogramar/ })).toBeNull();
+});
+
+it('lleva la semana seleccionada y el estado compatible al historial', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  await screen.findAllByText('Sin turnos');
+  fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }));
+  await screen.findAllByText('Sin turnos');
+  const from = screen.getByLabelText('Ir a una fecha').value;
+  fireEvent.change(screen.getByLabelText('Estado de la reserva'), { target: { value: 'CONFIRMED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  expect(screen.getByLabelText('Desde')).toHaveValue(from);
+  expect(screen.getByLabelText('Estado de la reserva')).toHaveValue('CONFIRMED');
+  await screen.findByText('No hay reservas para este período y filtros.');
 });

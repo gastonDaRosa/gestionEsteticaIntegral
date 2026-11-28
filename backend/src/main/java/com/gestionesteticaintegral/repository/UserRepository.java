@@ -19,4 +19,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByPhone(String phone);
 
     boolean existsByPhone(String phone);
+
+    @org.springframework.data.jpa.repository.Query(value = """
+            select exists(select 1 from users
+                where regexp_replace(phone, '[^0-9]', '', 'g') in (:digits, cast(:alternate as text)))
+            """, nativeQuery = true)
+    boolean existsByBookingPhoneDigits(String digits, String alternate);
 }

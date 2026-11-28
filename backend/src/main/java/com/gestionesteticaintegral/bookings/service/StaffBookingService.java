@@ -197,7 +197,7 @@ public class StaffBookingService {
         return result;
     }
 
-    private UUID scope(UUID userId, Role role, UUID requestedProfessionalId) {
+    UUID scope(UUID userId, Role role, UUID requestedProfessionalId) {
         if (role == Role.ADMIN) {
             if (requestedProfessionalId != null && !professionals.existsById(requestedProfessionalId)) {
                 throw new ResourceNotFoundException("Profesional no encontrado");

@@ -11,6 +11,9 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 ## Funcionalidades
 
+- [Consultar la agenda (CU28, issue #32)](funcionalidades/cu28-consultar-agenda.md)
+- [Registro administrativo de reservas (CU29, issue #33)](funcionalidades/cu29-registro-administrativo-reserva.md)
+
 - [Cancelación administrativa de reservas (CU30, issue #34)](funcionalidades/cu30-cancelacion-administrativa.md)
 
 - [Resolución de solicitudes de efectivo al asistir (CU24, issue #36)](funcionalidades/cu24-decision-efectivo.md)

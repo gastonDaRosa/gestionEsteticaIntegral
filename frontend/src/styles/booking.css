@@ -38,7 +38,7 @@
 .booking-list-item p { margin: 0.25rem 0; }
 .booking-pending-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
 .booking-professional-filter { display: grid; gap: 0.4rem; margin: 1.2rem 0; }
-.booking-professional-filter select { padding: 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; font: inherit; background: var(--color-surface); }
+.booking-professional-filter :is(select, input) { padding: 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; font: inherit; background: var(--color-surface); }
 @media (max-width: 560px) {
   .booking-success dl div { display: block; }
   .booking-success dd { text-align: left; margin-top: 0.2rem; overflow-wrap: anywhere; }

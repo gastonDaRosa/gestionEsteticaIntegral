@@ -7,6 +7,7 @@ import {
   cancelMyBooking, fetchTransferProof, getMyBooking, getMyBookings, getOnlinePaymentAttempts, proofFileName, uploadTransferProof,
 } from '../../../api/bookingsApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
+import { ApiError } from '../../../api/httpClient.js';
 
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
 vi.mock('../../../api/bookingsApi.js', () => ({
@@ -90,6 +91,98 @@ it('muestra pasos, importe y datos para copiar, y recibe el comprobante sin conf
   expect(screen.getByText(/Recibimos el comprobante/)).toBeTruthy();
   expect(uploadTransferProof).toHaveBeenCalledWith(bookingId, file);
   expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+});
+
+/** Elige un archivo y lo envía desde el detalle de la reserva. */
+async function sendProof() {
+  const input = await screen.findByLabelText(/Comprobante de transferencia/);
+  const file = new File(['%PDF-1.4'], 'comprobante.pdf', { type: 'application/pdf' });
+  fireEvent.change(input, { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar comprobante' }));
+  return file;
+}
+
+describe('resultado al enviar el comprobante', () => {
+  it('si el archivo es rechazado muestra el motivo y permite elegir otro, sin recargar la reserva', async () => {
+    getMyBooking.mockResolvedValue(booking);
+    uploadTransferProof.mockRejectedValue(new ApiError(
+      'No pudimos leer el comprobante: el archivo está dañado o incompleto.', 422, 'PROOF_UNREADABLE'));
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+    expect(await screen.findByRole('alert')).toHaveTextContent('el archivo está dañado o incompleto');
+    expect(screen.getByRole('button', { name: 'Enviar comprobante' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Actualizar estado' })).toBeNull();
+    expect(getMyBooking).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la reserva ya no lo admite muestra el motivo y su estado actual', async () => {
+    getMyBooking.mockResolvedValueOnce(booking).mockResolvedValueOnce({ ...booking, status: 'EXPIRED' });
+    uploadTransferProof.mockRejectedValue(new ApiError(
+      'El plazo para presentar el comprobante venció', 422, 'TRANSFER_HOLD_EXPIRED'));
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+    expect(await screen.findByRole('alert')).toHaveTextContent('El plazo para presentar el comprobante venció');
+    await vi.waitFor(() => expect(getMyBooking).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+  });
+
+  it('si el servidor no pudo guardarlo lo explica y permite reintentar', async () => {
+    getMyBooking.mockResolvedValue(booking);
+    uploadTransferProof.mockRejectedValueOnce(new ApiError('Ocurrió un error inesperado', 500))
+      .mockResolvedValueOnce({ proofId: 'proof-1', bookingStatus: 'PENDING_TRANSFER_VALIDATION' });
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('No pudimos guardar el comprobante. Intentá nuevamente en unos minutos.');
+    getMyBooking.mockResolvedValue({ ...booking, status: 'PENDING_TRANSFER_VALIDATION' });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar comprobante' }));
+    expect(await screen.findByText('Transferencia en revisión')).toBeTruthy();
+    expect(uploadTransferProof).toHaveBeenCalledTimes(2);
+  });
+
+  it('si se corta la conexión pide actualizar el estado antes de reenviar', async () => {
+    getMyBooking.mockResolvedValueOnce(booking)
+      .mockResolvedValueOnce({ ...booking, status: 'PENDING_TRANSFER_VALIDATION' });
+    uploadTransferProof.mockRejectedValue(new ApiError('Sin conexión', 0, 'NETWORK_ERROR'));
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('No pudimos confirmar si tu comprobante llegó. Actualizá el estado antes de volver a enviarlo.');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+    expect(await screen.findByText('Transferencia en revisión')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+    expect(uploadTransferProof).toHaveBeenCalledTimes(1);
+  });
+
+  it('si llegó pero no se pudo actualizar la reserva, avisa que se recibió y no pide enviarlo otra vez', async () => {
+    getMyBooking.mockResolvedValueOnce(booking).mockRejectedValueOnce(new ApiError('Sin conexión', 0, 'NETWORK_ERROR'))
+      .mockResolvedValueOnce({ ...booking, status: 'PENDING_TRANSFER_VALIDATION', transferProofs: [] });
+    uploadTransferProof.mockResolvedValue({ proofId: 'proof-1', bookingStatus: 'PENDING_TRANSFER_VALIDATION' });
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+
+    const notice = await screen.findByText(/Recibimos tu comprobante\. No pudimos actualizar el resto de la reserva/);
+    expect(notice).toHaveTextContent('No hace falta enviarlo otra vez.');
+    expect(screen.getByText('Transferencia en revisión')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+    await vi.waitFor(() => expect(screen.queryByText(/No pudimos actualizar el resto de la reserva/)).toBeNull());
+    expect(screen.getByText('Transferencia en revisión')).toBeTruthy();
+    expect(uploadTransferProof).toHaveBeenCalledTimes(1);
+  });
+
+  it('si actualizar vuelve a fallar lo informa y mantiene el comprobante como recibido', async () => {
+    getMyBooking.mockResolvedValueOnce(booking).mockRejectedValue(new ApiError('Sin conexión', 0, 'NETWORK_ERROR'));
+    uploadTransferProof.mockResolvedValue({ proofId: 'proof-1', bookingStatus: 'PENDING_TRANSFER_VALIDATION' });
+    open('/mis-turnos/' + bookingId);
+    await sendProof();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actualizar estado' }));
+    expect(await screen.findByText(/seguimos sin poder hacerlo/)).toBeTruthy();
+    expect(screen.getByText('Transferencia en revisión')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enviar comprobante' })).toBeNull();
+  });
 });
 
 it('rechaza un comprobante de más de 10 MB antes de enviarlo', async () => {

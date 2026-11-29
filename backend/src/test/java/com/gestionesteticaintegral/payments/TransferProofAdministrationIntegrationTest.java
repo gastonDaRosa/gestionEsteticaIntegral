@@ -490,7 +490,7 @@ class TransferProofAdministrationIntegrationTest {
         var booking = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
                 fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null));
         var proof = transferProofs.upload(ownerOf(fixture), booking.bookingId(), new MockMultipartFile("file",
-                "comprobante.png", "image/png", new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10}));
+                "comprobante.png", "image/png", com.gestionesteticaintegral.support.fixtures.TransferProofSamples.png()));
         return new TransferBooking(fixture, booking.bookingId(), proof.proofId());
     }
 

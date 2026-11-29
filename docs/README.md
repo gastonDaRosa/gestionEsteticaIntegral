@@ -43,6 +43,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Guía de pruebas](pruebas/testing.md)
 - [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)
 - [Comprobantes en Azure: persistencia y descarga (issue #24)](pruebas/issue-24-comprobantes-azure.md)
+- [Carga de comprobantes de transferencia (issue #25)](pruebas/issue-25-carga-comprobantes.md)
 - [Revisión y trazabilidad de transferencias (issue #26)](pruebas/issue-26-revision-transferencias.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 

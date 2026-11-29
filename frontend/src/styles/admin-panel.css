@@ -108,8 +108,6 @@
 }
 .icon-button:hover { background: var(--color-primary-light); color: var(--color-panel); }
 .icon-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.admin-menu-toggle { color: #fff; }
-.admin-menu-toggle:hover { background: #ffffff1f; color: #fff; }
 
 .admin-body { display: flex; align-items: stretch; }
 
@@ -121,22 +119,25 @@
   background: var(--color-panel);
   color: #fff;
 }
-.admin-sidebar.is-open {
+/* Celular: "Más" abre los ajustes en una hoja inferior (el Dialog del panel), ver MoreSheet. */
+@media (max-width: 999px) {
+  .admin-bottom-nav button.is-active { color: var(--color-panel); font-weight: 700; }
+  .admin-bottom-nav button.is-active .admin-bottom-nav__icon { background: var(--color-primary-container); }
+}
+.admin-more-nav { display: flex; flex-direction: column; }
+.admin-more-nav a {
   display: flex;
-  position: fixed;
-  inset: 64px 0 0 auto;
-  z-index: 30;
-  width: min(300px, 86vw);
-  overflow-y: auto;
-  box-shadow: var(--shadow-overlay);
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 52px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text);
+  font-size: 1rem;
+  text-decoration: none;
 }
-.admin-scrim {
-  position: fixed;
-  inset: 64px 0 0 0;
-  z-index: 25;
-  border: 0;
-  background: var(--color-backdrop);
-}
+.admin-more-nav a.active { border-radius: 0.6rem; background: var(--color-primary-light); color: var(--color-panel); font-weight: 700; }
+.admin-more-nav a.admin-more-nav__back { border: 0; color: var(--color-primary); font-weight: 700; }
 .admin-nav { display: flex; flex-direction: column; gap: 1.25rem; }
 .admin-nav__group { display: flex; flex-direction: column; gap: 0.15rem; }
 .admin-nav__title {
@@ -237,11 +238,8 @@
 .admin-bottom-nav .nav-badge { position: absolute; top: -4px; right: 6px; margin: 0; }
 
 @media (min-width: 1000px) {
-  .admin-menu-toggle,
-  .admin-bottom-nav,
-  .admin-scrim { display: none; }
-  .admin-sidebar,
-  .admin-sidebar.is-open {
+  .admin-bottom-nav { display: none; }
+  .admin-sidebar {
     display: flex;
     position: sticky;
     top: 64px;
@@ -440,6 +438,26 @@
   outline-offset: 1px;
   border-color: var(--color-primary);
 }
+/*
+ * Un campo obligatorio o mal escrito se marca recién cuando la persona lo dejó o intentó guardar
+ * (:user-invalid), no al abrir el formulario. No es solo color: el borde se engrosa con un outline,
+ * que se mantiene en el modo de alto contraste. useUserInvalidAria avisa lo mismo al lector de pantalla.
+ */
+.admin-shell :is(input, select, textarea):user-invalid {
+  border-color: var(--color-error);
+  outline: 1px solid var(--color-error);
+  outline-offset: -2px;
+  background-color: var(--color-error-bg);
+}
+.admin-shell :is(input, select, textarea):user-invalid:focus-visible { outline-width: 2px; outline-offset: 1px; }
+
+/* Los cuadros de texto crecen con lo que se escribe, entre 2 y 10 líneas. Donde el navegador no
+ * soporta field-sizing, quedan del alto que indica rows, como hasta ahora. */
+.admin-shell textarea {
+  field-sizing: content;
+  min-block-size: calc(2lh + 1.2rem + 2px);
+  max-block-size: calc(10lh + 1.2rem + 2px);
+}
 .choice-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .choice-chips legend { margin-bottom: 0.5rem; font-weight: 700; font-size: 0.9rem; }
 .choice-chip {
@@ -475,7 +493,8 @@
   overscroll-behavior: contain;
 }
 .admin-dialog--lg { width: min(44rem, calc(100vw - 2rem)); }
-.admin-dialog::backdrop { background: rgba(28, 20, 48, 0.5); }
+/* El fondo es un contenedor de scroll contenido: así deslizar sobre él (o dentro del modal) no mueve la página de atrás. */
+.admin-dialog::backdrop { background: rgba(28, 20, 48, 0.5); overflow: hidden; overscroll-behavior: contain; }
 .admin-dialog__surface { display: grid; gap: 1.1rem; padding: 1.75rem; }
 .admin-dialog__handle { display: none; }
 .admin-dialog__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
@@ -574,7 +593,8 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .admin-dialog--fullscreen .admin-dialog__surface { min-height: 100%; align-content: start; padding: 0; gap: 0; }
+  /* Encabezado arriba, cuerpo que crece y botones siempre al pie, aunque el paso sea corto. */
+  .admin-dialog--fullscreen .admin-dialog__surface { min-height: 100%; grid-template-rows: auto 1fr auto; padding: 0; gap: 0; }
   .admin-dialog--fullscreen .admin-dialog__handle { display: none; }
   .admin-dialog--fullscreen .admin-dialog__header {
     position: sticky;
@@ -591,11 +611,11 @@
   .admin-dialog--fullscreen .admin-dialog__header h2 { font-size: 1.375rem; }
   .admin-dialog--fullscreen .admin-dialog__description { display: none; }
   .admin-dialog--fullscreen .admin-dialog__close.icon-button { width: 44px; height: 44px; background: transparent; color: var(--color-text); }
-  .admin-dialog--fullscreen .admin-dialog__body { padding: 1.1rem 1.25rem 0; }
+  .admin-dialog--fullscreen .admin-dialog__body { padding: 1.1rem 1.25rem 1.25rem; align-content: start; }
   .admin-dialog--fullscreen .admin-dialog__footer {
     position: sticky;
     bottom: 0;
-    margin: 0 -1.25rem;
+    margin: 0;
     padding: 0.75rem 1.25rem calc(1.75rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-divider);
     background: var(--color-surface);
@@ -757,7 +777,7 @@
 
 /* ---------- Agenda ---------- */
 .agenda-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.staff-booking-form { display: grid; gap: 0.75rem; }
+.staff-booking-form { display: grid; align-content: start; gap: 0.75rem; }
 .staff-booking-form ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .staff-booking-form label:not(.staff-booking-receipt) { display: grid; gap: 0.35rem; font-weight: 700; }
 .staff-booking-form :is(input:not([type='checkbox']), select) {
@@ -773,6 +793,25 @@
 }
 .staff-booking-form .staff-booking-receipt { display: flex; align-items: center; gap: 0.5rem; }
 .staff-booking-receipt input { flex: 0 0 auto; width: auto; }
+.staff-booking-fields { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.staff-booking-client { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin: 0; }
+.staff-booking-client span { color: var(--color-muted); font-size: 0.875rem; }
+.staff-client-result {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.staff-client-result:hover { border-color: var(--color-primary); background: var(--color-primary-light); }
+.staff-client-result span { color: var(--color-muted); font-size: 0.875rem; }
 .agenda-week-nav { display: flex; align-items: center; gap: 0.35rem; }
 .agenda-week-nav h2 { margin: 0 0.5rem 0 0; font-size: 1.15rem; }
 .agenda-week-nav .icon-button { width: 40px; height: 40px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-primary); }
@@ -818,11 +857,81 @@
 .agenda-slot--available { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
 .agenda-slot--available, .agenda-slot--blocked { cursor: default; }
 button.agenda-slot:hover { filter: brightness(0.97); }
-.agenda-availability-toggle { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.agenda-availability-toggle { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; font-weight: 600; }
+/* Barra de la semana: navegación a la izquierda; volver a hoy, ir a una fecha y horarios libres a la derecha. */
+.agenda-week-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.agenda-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.agenda-jump input { min-height: 40px; border: 0; background: transparent; color: var(--color-text); font: inherit; }
+.agenda-period { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)); gap: 0.75rem; }
+/* Filtros poco usados, plegados. */
+.agenda-filters { border: 1px solid var(--color-border); border-radius: 0.75rem; background: var(--color-surface); }
+.agenda-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.agenda-filters[open] > summary { border-bottom: 1px solid var(--color-divider); }
+.agenda-filters__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  padding: 1rem;
+}
 .agenda-slot--past { background: var(--color-neutral-bg); color: var(--color-text); border-style: solid; border-color: var(--color-border); }
 .agenda-slot__timing { color: var(--color-muted); font-size: 0.8rem; }
 .week-day__empty { margin: 0; color: var(--color-muted); font-size: 0.8rem; }
+/* Celular y tableta: un día por vez, elegido en la tira. */
+.agenda-day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+.agenda-day-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-height: 60px;
+  padding: 0.35rem 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.agenda-day-strip span { font-size: 0.7rem; color: var(--color-muted); text-transform: capitalize; }
+.agenda-day-strip strong { font-size: 1.05rem; line-height: 1.1; }
+.agenda-day-strip small {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9px;
+  background: var(--color-primary-container);
+  color: var(--color-panel);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+.agenda-day-strip small.is-empty { visibility: hidden; }
+.agenda-day-strip button.is-today strong { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.agenda-day-strip button[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary); }
+.agenda-day-strip button[aria-pressed='true'] :is(span, strong) { color: #fff; }
+.agenda-day-strip button[aria-pressed='true'] small { background: #fff; }
+@media (max-width: 1099px) {
+  .week-grid .week-day:not(.week-day--focus) { display: none; }
+}
 @media (min-width: 1100px) {
+  .agenda-day-strip { display: none; }
   .week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
   .week-day { min-height: 14rem; padding: 0.6rem; }
 }
@@ -836,7 +945,8 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 .admin-shell .booking-professional-filter { margin: 0; max-width: 22rem; font-weight: 700; font-size: 0.9rem; }
 
 .admin-shell .service-card,
-.admin-shell .professional-panel,
+.admin-shell .professional-offering,
+.admin-shell .professional-slot,
 .admin-shell .agenda-page fieldset {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -959,6 +1069,9 @@ button.agenda-slot:hover { filter: brightness(0.97); }
   .save-bar .button { flex: 1 1 0; white-space: nowrap; }
 }
 @media (min-width: 1000px) { .save-bar--floating { bottom: 1rem; } }
+/* Con la barra flotando, un campo enfocado con Tab o el teclado del celular no queda tapado. */
+html:has(.save-bar--floating) { scroll-padding-bottom: 11rem; }
+@media (min-width: 1000px) { html:has(.save-bar--floating) { scroll-padding-bottom: 6rem; } }
 
 .sr-only {
   position: absolute;
@@ -1163,7 +1276,7 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 .admin-switch:first-child { border-top: 0; padding-top: 0.25rem; }
 .admin-switch__text { display: grid; gap: 0.15rem; }
 .admin-switch__text small { color: var(--color-muted); font-size: 0.8125rem; line-height: 1.4; }
-.admin-switch input[type='checkbox'] {
+.admin-switch input[type='checkbox'], .agenda-availability-toggle input[type='checkbox'] {
   appearance: none;
   position: relative;
   flex-shrink: 0;
@@ -1175,7 +1288,7 @@ button.agenda-slot:hover { filter: brightness(0.97); }
   cursor: pointer;
   transition: background 150ms;
 }
-.admin-switch input[type='checkbox']::after {
+.admin-switch input[type='checkbox']::after, .agenda-availability-toggle input[type='checkbox']::after {
   content: '';
   position: absolute;
   top: 4px;
@@ -1187,10 +1300,10 @@ button.agenda-slot:hover { filter: brightness(0.97); }
   box-shadow: 0 1px 3px rgba(28, 20, 48, 0.25);
   transition: transform 150ms;
 }
-.admin-switch input:checked { background: var(--color-primary); }
-.admin-switch input:checked::after { transform: translateX(20px); }
-.admin-switch input:disabled { opacity: 0.45; cursor: not-allowed; }
-.admin-switch input:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.admin-switch input:checked, .agenda-availability-toggle input:checked { background: var(--color-primary); }
+.admin-switch input:checked::after, .agenda-availability-toggle input:checked::after { transform: translateX(20px); }
+.admin-switch input:disabled, .agenda-availability-toggle input:disabled { opacity: 0.45; cursor: not-allowed; }
+.admin-switch input:focus-visible, .agenda-availability-toggle input:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
 .admin-payments__hours { display: grid; gap: 0.85rem; }
 .admin-input-unit { display: flex; align-items: center; gap: 0.5rem; }
 .admin-input-unit input { max-width: 7rem; }
@@ -1209,8 +1322,6 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 .admin-account-card legend { float: left; width: 100%; padding: 0 2.5rem 0 0; line-height: 36px; font-weight: 700; }
 .admin-account-card__remove.icon-button { position: absolute; top: 0.6rem; right: 0.6rem; width: 36px; height: 36px; }
 .admin-account-card__fields { clear: both; display: grid; gap: 0.75rem; padding-top: 0.5rem; }
-.admin-payments__save { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 1; }
-.admin-payments__save .button { box-shadow: var(--shadow-card); }
 @media (min-width: 640px) {
   .admin-payments__hours { grid-template-columns: 1fr 1fr; }
   .admin-account-card__fields { grid-template-columns: 1fr 1fr; }
@@ -1218,7 +1329,6 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 }
 @media (min-width: 1024px) {
   .admin-payments { max-width: 52rem; }
-  .admin-payments__save { bottom: 1rem; }
 }
 .proof-states { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; }
 .proof-states div { display: flex; align-items: center; gap: 0.4rem; }
@@ -1226,3 +1336,102 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 .proof-states dd { margin: 0; }
 .admin-check { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
 .admin-check input { width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; flex: none; }
+
+/* Cancelación administrativa: devolución destacada y motivos frecuentes. */
+.admin-callout--warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.admin-callout--warning .admin-callout__icon { color: var(--color-warning-text); }
+.admin-callout--warning strong { color: var(--color-text); }
+.quick-reasons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.quick-reasons .choice-chip { font: inherit; font-size: 0.85rem; cursor: pointer; background: var(--color-surface); color: var(--color-text); }
+.quick-reasons .choice-chip.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-weight: 700;
+}
+
+/* Pendientes: pestañas Aprobar / Pagos / Devoluciones con su contador. */
+.admin-page[hidden] { display: none; }
+.admin-tabs { display: flex; width: 100%; max-width: 520px; }
+.admin-tabs button {
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.admin-tabs button[aria-selected='true'] {
+  background: var(--color-surface);
+  color: var(--color-panel);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(41, 38, 62, 0.12);
+}
+/* La elegida también lleva una línea, no solo color: con alto contraste el fondo y la sombra desaparecen. */
+.admin-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 25% 3px;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
+}
+.admin-tabs .filter-chip__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--color-primary-container);
+  font-size: 0.72rem;
+  line-height: 20px;
+}
+
+/* Ficha del turno: cancelar queda separado de las acciones frecuentes. */
+.button--danger-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-error);
+}
+.button--danger-quiet:hover { background: var(--color-error-bg); color: var(--color-error-text); }
+.admin-dialog__footer > .booking-detail__cancel { margin-right: auto; min-width: 0; }
+
+/* Hoy: otros pendientes (pagos y devoluciones) debajo del aviso de aprobaciones. */
+.today-other { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.today-other a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 48px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.85rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.today-other a:hover { background: var(--color-primary-light); }
+.today-other a .icon { margin-left: auto; color: var(--color-muted); }
+.today-other__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+/* Reprogramar desde el panel: antes y después en una línea. */
+.reschedule-picker { display: grid; gap: 1rem; }
+.reschedule-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-divider);
+}
+.reschedule-change__old { color: var(--color-muted); text-decoration: line-through; }
+.reschedule-change strong { color: var(--color-primary-hover); }

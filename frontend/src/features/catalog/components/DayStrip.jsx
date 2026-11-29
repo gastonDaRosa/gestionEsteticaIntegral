@@ -1,4 +1,5 @@
 import { dateParts } from '../../../utils/dates.js';
+import '../../../styles/schedule-picker.css';
 import Icon from '../../../components/ui/Icon.jsx';
 
 function dayDescription(date, day, count) {

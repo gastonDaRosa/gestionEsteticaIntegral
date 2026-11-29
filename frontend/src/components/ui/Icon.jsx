@@ -25,6 +25,8 @@ const PATHS = {
   calendarPlus: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5',
   bookings: 'M5 4h14v17H5zM9 9h6M9 13h6M9 17h3',
   alert: 'M12 3l10 18H2zM12 10v4M12 17.5v.5',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5a1.5 1.5 0 1 0 0-.01',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 };
 
 export default function Icon({ name, size = 20 }) {

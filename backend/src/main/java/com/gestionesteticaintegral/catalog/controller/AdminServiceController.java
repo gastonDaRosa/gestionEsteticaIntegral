@@ -6,8 +6,14 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import com.gestionesteticaintegral.catalog.dto.ServiceImageOrderRequest;
+import com.gestionesteticaintegral.catalog.dto.ServiceImageResponse;
 import com.gestionesteticaintegral.catalog.dto.ServiceRequest;
 import com.gestionesteticaintegral.catalog.dto.ServiceResponse;
+import com.gestionesteticaintegral.catalog.service.ServiceImageService;
 import com.gestionesteticaintegral.catalog.service.ServiceManagementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AdminServiceController {
     private final ServiceManagementService service;
+    private final ServiceImageService images;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('MANAGE_SERVICES') or hasAuthority('MANAGE_AGENDA')")
@@ -42,4 +49,23 @@ public class AdminServiceController {
 
     @PostMapping("/{id}/deactivate")
     public ServiceResponse deactivate(@PathVariable UUID id) { return service.deactivate(id); }
+
+    // Fotos del servicio: hasta 5, la primera es la portada.
+    @PostMapping(path = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ServiceImageResponse uploadImage(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
+        return images.upload(id, file);
+    }
+
+    @PutMapping("/{id}/images/order")
+    public List<ServiceImageResponse> reorderImages(@PathVariable UUID id,
+            @Valid @RequestBody ServiceImageOrderRequest request) {
+        return images.reorder(id, request.imageIds());
+    }
+
+    @DeleteMapping("/{id}/images/{imageId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteImage(@PathVariable UUID id, @PathVariable UUID imageId) {
+        images.delete(id, imageId);
+    }
 }

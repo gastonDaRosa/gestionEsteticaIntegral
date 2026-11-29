@@ -61,17 +61,22 @@ describe('Navegación pública', () => {
     expect((await screen.findByRole('banner')).classList.contains('admin-topbar')).toBe(true);
     expect(screen.queryByLabelText('Tipo de perfil')).toBeNull();
     const navigation = screen.getByRole('navigation', { name: 'Navegación administrativa' });
-    ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios del centro', 'Configuración de pagos',
+    ['Hoy', 'Agenda', 'Pendientes', 'Servicios', 'Profesionales', 'Horarios', 'Pagos',
       'Usuarios y roles'].forEach((name) => expect(within(navigation).getByRole('link', { name })).toBeTruthy());
     expect(within(navigation).getByRole('link', { name: 'Hoy' }).getAttribute('aria-current')).toBe('page');
     const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' });
     expect(within(quick).getByRole('link', { name: 'Pendientes' }).getAttribute('href')).toBe('/admin/pendientes');
     expect(within(quick).queryByRole('link', { name: 'Comprobantes' })).toBeNull();
-    expect(within(navigation).getByRole('link', { name: 'Comprobantes' }).getAttribute('href')).toBe('/admin/comprobantes');
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
-    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));
-    expect(document.getElementById('admin-navigation').classList.contains('is-open')).toBe(false);
+    expect(within(navigation).getByRole('link', { name: 'Historial de comprobantes' }).getAttribute('href'))
+      .toBe('/admin/comprobantes');
+    // En el celular, "Más" es el único botón que abre los ajustes.
+    expect(screen.queryByRole('button', { name: 'Abrir menú' })).toBeNull();
+    fireEvent.click(within(quick).getByRole('button', { name: 'Más opciones' }));
+    const sheet = screen.getByRole('dialog', { name: 'Ajustes' });
+    expect(within(sheet).getByRole('link', { name: 'Historial de comprobantes' })).toBeTruthy();
+    expect(within(sheet).queryByRole('link', { name: 'Hoy' })).toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Cuenta de Administración'));
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver el sitio' })).toBeTruthy();
@@ -80,7 +85,7 @@ describe('Navegación pública', () => {
 
   it('muestra el panel de Admin desde el menú de cuenta del sitio público', () => {
     renderApp('/mi-cuenta', 'ADMIN');
-    fireEvent.click(screen.getByText('Mi cuenta', { selector: 'summary' }));
+    fireEvent.click(screen.getByLabelText('Mi cuenta'));
     expect(screen.getByRole('link', { name: 'Panel de administrador' })).toBeTruthy();
   });
 

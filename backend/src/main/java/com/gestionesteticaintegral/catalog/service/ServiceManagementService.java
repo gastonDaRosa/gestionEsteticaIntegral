@@ -22,14 +22,17 @@ public class ServiceManagementService {
     private final com.gestionesteticaintegral.payments.service.PaymentConditionsAuditService paymentAudit;
     private final com.gestionesteticaintegral.repository.AgendaBookingRepository agendaBookings;
     private final java.time.Clock agendaClock;
+    private final ServiceImageService images;
 
     public List<ServiceResponse> list() {
-        return repository.findAll(Sort.by("name").ascending().and(Sort.by("id")))
-                .stream().map(ServiceResponse::from).toList();
+        var all = repository.findAll(Sort.by("name").ascending().and(Sort.by("id")));
+        var photos = images.forServices(all.stream().map(TreatmentService::getId).toList());
+        return all.stream().map(service -> ServiceResponse.from(service,
+                photos.getOrDefault(service.getId(), List.of()))).toList();
     }
 
     public ServiceResponse get(UUID id) {
-        return ServiceResponse.from(find(id));
+        return response(find(id));
     }
 
     @Transactional
@@ -40,7 +43,7 @@ public class ServiceManagementService {
         service.setSpecialDay(Boolean.TRUE.equals(request.specialDay()));
         repository.saveAndFlush(service);
         paymentAudit.record(service);
-        return ServiceResponse.from(service);
+        return response(service);
     }
 
     @Transactional
@@ -57,7 +60,7 @@ public class ServiceManagementService {
         changeSpecialDay(service, request.specialDay());
         repository.flush();
         paymentAudit.record(service);
-        return ServiceResponse.from(service);
+        return response(service);
     }
 
     /** Cambiar si un servicio es de Jornada Especial cambia cuándo puede reservarse: no se permite con reservas vigentes. */
@@ -81,7 +84,7 @@ public class ServiceManagementService {
             throw new BusinessRuleException("SERVICE_NOT_READY", "Completá y corregí los datos del servicio antes de publicarlo");
         }
         repository.flush();
-        return ServiceResponse.from(service);
+        return response(service);
     }
 
     @Transactional
@@ -93,11 +96,15 @@ public class ServiceManagementService {
             throw new ConflictException("SERVICE_ALREADY_INACTIVE", exception.getMessage());
         }
         repository.flush();
-        return ServiceResponse.from(service);
+        return response(service);
     }
 
     private TreatmentService find(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("El servicio no existe"));
+    }
+
+    private ServiceResponse response(TreatmentService service) {
+        return ServiceResponse.from(service, images.list(service.getId()));
     }
 }

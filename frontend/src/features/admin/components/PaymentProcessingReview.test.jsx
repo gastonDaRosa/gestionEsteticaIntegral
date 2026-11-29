@@ -21,7 +21,8 @@ it('reintenta solamente la confirmacion pendiente, sin iniciar otro checkout', a
 it('muestra el turno que requiere coordinación sin detalles técnicos ni acción de confirmación', async () => {
   getPaymentContinuations.mockResolvedValue([{ ...task, status: 'REVIEW' }]);
   render(<PaymentProcessingReview />);
-  expect(await screen.findByText('Reserva 12345678: Requiere coordinación')).toBeTruthy();
+  const card = (await screen.findByRole('heading', { name: 'Reserva 12345678' })).closest('li');
+  expect(card).toHaveTextContent('Requiere coordinación');
   expect(screen.queryByText(/ORDER-1|Fallo temporal/)).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Verificaciones que requieren revisión' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Reintentar confirmaci/ })).toBeNull();

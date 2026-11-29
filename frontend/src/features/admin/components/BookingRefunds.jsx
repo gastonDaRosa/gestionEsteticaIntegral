@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { getBookingRefunds, recordBookingRefund } from '../../../api/bookingCancellationApi.js';
 import useApi from '../../../hooks/useApi.js';
 import Button from '../../../components/ui/Button.jsx';
@@ -29,8 +29,9 @@ function CancellationDetails({ payment, onClose }) {
   </Dialog>;
 }
 
-export default function BookingRefunds() {
+export default function BookingRefunds({ onCount }) {
   const { data, error: loadError, loading, reload } = useApi(getBookingRefunds, { keepData: true });
+  useEffect(() => { if (data) onCount?.(data.length); }, [data, onCount]);
   const [details, setDetails] = useState(null);
   const [selected, setSelected] = useState(null);
   const [reference, setReference] = useState('');
@@ -54,7 +55,7 @@ export default function BookingRefunds() {
     }
   }
 
-  return <section className="admin-card admin-section" aria-labelledby="booking-refunds-title">
+  return <section className="admin-section" aria-labelledby="booking-refunds-title">
     <h2 id="booking-refunds-title">Devoluciones pendientes</h2>
     {loadError && <div className="admin-alert">
       <p role="alert">No pudimos consultar las devoluciones pendientes.</p>
@@ -63,7 +64,7 @@ export default function BookingRefunds() {
     {loading && data === null && <p role="status">Cargando devoluciones…</p>}
     {!loading && !loadError && data?.length === 0 && <p className="admin-muted">No hay devoluciones pendientes.</p>}
     {data?.length > 0 && <ul className="pending-list">
-      {data.map((payment) => <li key={payment.paymentId} className="pending-card">
+      {data.map((payment) => <li key={payment.paymentId} className="admin-card pending-card">
         <div className="pending-card__header">
           <div>
             <h3>{payment.clientName}</h3>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { getPaymentSettings, savePaymentSettings } from '../../../api/bookingsApi.js';
@@ -7,6 +7,7 @@ import PageHeading from '../../../components/ui/PageHeading.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import Toast from '../components/Toast.jsx';
+import LeaveGuardDialog from '../components/LeaveGuardDialog.jsx';
 
 const FIELDS = [
   ['bankName', 'Banco', 120],
@@ -46,6 +47,10 @@ function PaymentsContent() {
   const [conflict, setConflict] = useState(false);
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Última versión guardada, para saber si hay cambios y mostrar la barra de guardado solo entonces.
+  const [saved, setSaved] = useState(null);
+  useEffect(() => { if (details && !saved) setSaved(details); }, [details, saved]);
+  const dirty = Boolean(details && saved) && JSON.stringify(details) !== JSON.stringify(saved);
   const loadError = conflict ? 'La configuración cambió mientras la editabas. Recargala y revisá los valores antes de guardar.'
     : loadFailure ? 'No pudimos cargar la configuración de pagos.' : '';
 
@@ -54,7 +59,9 @@ function PaymentsContent() {
     setSaving(true);
     setMessage(null);
     try {
-      setDetails(await savePaymentSettings(details));
+      const next = await savePaymentSettings(details);
+      setDetails(next);
+      setSaved(next);
       setMessage({ ok: true, text: 'Configuración de pagos guardada.' });
     } catch (error) {
       if (error.status === 409) setConflict(true);
@@ -66,6 +73,7 @@ function PaymentsContent() {
 
   function retry() {
     setConflict(false);
+    setSaved(null);
     reload();
   }
 
@@ -155,14 +163,17 @@ function PaymentsContent() {
             <strong>Agregá una cuenta</strong> o apagá la transferencia para poder guardar.</p>}
         </fieldset>
 
-        <div className="admin-actions admin-actions--end admin-payments__save">
-          <Button type="submit" disabled={saving || missingAccount}>
+        <div className={`save-bar${dirty ? ' save-bar--floating' : ''}`}>
+          <span className="save-bar__status" aria-live="polite">{dirty ? 'Tenés cambios sin guardar' : 'Todo guardado'}</span>
+          <Button variant="secondary" disabled={!dirty || saving} onClick={() => setDetails(saved)}>Descartar</Button>
+          <Button type="submit" disabled={saving || missingAccount || !dirty}>
             {saving ? 'Guardando…' : 'Guardar configuración'}
           </Button>
         </div>
       </form>}
       {message && !message.ok && <p role="alert" className="admin-alert">{message.text}</p>}
       <Toast message={message?.ok ? message.text : ''} onDismiss={() => setMessage(null)} />
+      <LeaveGuardDialog dirty={dirty && !saving} />
       <p className="admin-muted">
         La seña de cada servicio se ajusta en <Link to="/admin/servicios">Servicios</Link>. Los comprobantes
         se revisan en <Link to="/admin/pendientes">Pendientes</Link>.

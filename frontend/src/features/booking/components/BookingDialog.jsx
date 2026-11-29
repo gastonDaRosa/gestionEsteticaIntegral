@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import useBackdropDismiss from '../../../hooks/useBackdropDismiss.js';
 
 /**
  * Confirmación modal del sitio de clientas (cancelar o reprogramar un turno). Usa el <dialog> nativo
@@ -27,10 +28,12 @@ export default function BookingDialog({ title, subject, busy, onClose, children 
     if (!busy) onClose();
   }
 
+  const backdrop = useBackdropDismiss(dialog, requestClose);
+
   return (
     <dialog ref={dialog} className="client-dialog" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); requestClose(); }}
-      onClick={(event) => { if (event.target === dialog.current) requestClose(); }}>
+      {...backdrop}>
       <div className="client-dialog__surface">
         <h2 id={titleId}>{title}</h2>
         {subject && <p className="client-dialog__subject">{subject}</p>}

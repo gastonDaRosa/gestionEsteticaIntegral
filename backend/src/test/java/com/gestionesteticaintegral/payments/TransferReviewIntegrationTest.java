@@ -54,9 +54,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import com.gestionesteticaintegral.TestcontainersConfiguration;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
+import com.gestionesteticaintegral.bookings.dto.StaffBookingCancellation;
 import com.gestionesteticaintegral.bookings.service.AgendaService;
 import com.gestionesteticaintegral.bookings.service.BookingCancellationService;
 import com.gestionesteticaintegral.bookings.service.BookingHoldExpirationService;
+import com.gestionesteticaintegral.bookings.service.StaffBookingCancellationService;
 import com.gestionesteticaintegral.bookings.service.BookingRequestService;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
 import com.gestionesteticaintegral.domain.AuditLog;
@@ -80,7 +82,10 @@ import com.gestionesteticaintegral.domain.TreatmentService;
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.payments.dto.BankTransferSettingsDetails;
+import com.gestionesteticaintegral.payments.dto.LateTransferApproval;
 import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
+import com.gestionesteticaintegral.payments.service.BookingRefundService;
+import com.gestionesteticaintegral.payments.service.LateTransferReviewService;
 import com.gestionesteticaintegral.payments.service.TransferProofService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
@@ -122,6 +127,9 @@ class TransferReviewIntegrationTest {
     @Autowired BookingRepository bookings;
     @Autowired BookingHoldExpirationService expirations;
     @Autowired BookingCancellationService cancellations;
+    @Autowired StaffBookingCancellationService staffCancellations;
+    @Autowired LateTransferReviewService lateReviews;
+    @Autowired BookingRefundService refunds;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
     @MockitoSpyBean AuditLogRepository auditLogs;
 
@@ -397,6 +405,42 @@ class TransferReviewIntegrationTest {
         assertNotPending(results.subList(1, 2));
         assertCancelledByClientWithPendingProof(rejected);
         assertThat(audits(rejected, REJECTION)).isEmpty();
+    }
+
+    @Test void anAdministrativeCancellationKeepsTheTransferForItsEconomicResolution() throws Exception {
+        var adminId = newAdmin();
+        var transfer = transferBooking(LocalDateTime.of(2037, 3, 9, 10, 0));
+        var reviewToken = staffCancellations.preview(adminId, Role.ADMIN, transfer.bookingId()).reviewToken();
+
+        // La estética cancela mientras otra persona aprueba: la aprobación no reconfirma la reserva.
+        var results = whileHolding(transfer, "Booking:CANCEL_BY_BUSINESS",
+                () -> staffCancellations.cancel(adminId, Role.ADMIN, transfer.bookingId(),
+                        new StaffBookingCancellation.Request(reviewToken, "La profesional no puede atender", null))
+                        .cancelled(),
+                () -> { transferReviews.approve(adminId, transfer.proofId()); return "aprobada"; });
+        assertThat(results.getFirst()).isEqualTo(true);
+        assertNotPending(results.subList(1, 2));
+        var cancelled = state(transfer);
+        assertThat(cancelled.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(cancelled.reviewStatus()).isEqualTo(PaymentProofStatus.PENDING);
+        assertThat(cancelled.paymentStatus()).isEqualTo(PaymentStatus.PENDING_VALIDATION);
+        assertThat(audits(transfer, "Booking:CONFIRM")).isEmpty();
+
+        // Si la transferencia se acreditó, la revisión tardía la registra para devolución sin reconfirmar el turno.
+        assertThat(lateReviews.approve(adminId, transfer.proofId()).outcome())
+                .isEqualTo(LateTransferApproval.Outcome.REFUND_PENDING);
+        assertThat(lateReviews.approve(adminId, transfer.proofId()).outcome())
+                .isEqualTo(LateTransferApproval.Outcome.REFUND_PENDING);
+        var resolved = state(transfer);
+        assertThat(resolved.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(resolved.reviewStatus()).isEqualTo(PaymentProofStatus.ACCEPTED);
+        assertThat(resolved.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+        assertThat(auditLogs.findByEntityId(resolved.paymentId())).singleElement().satisfies(log -> {
+            assertThat(log.getEntity()).isEqualTo("Payment:APPROVE_CANCELLED_BOOKING");
+            assertThat(actorOf(log)).isEqualTo(adminId);
+        });
+        assertThat(confirmedEvents.count(transfer.bookingId())).isZero();
+        assertThat(refunds.pending()).anyMatch(item -> item.paymentId().equals(resolved.paymentId()));
     }
 
     // ---------------------------------------------------------------- utilidades

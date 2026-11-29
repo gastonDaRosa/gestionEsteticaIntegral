@@ -67,8 +67,9 @@ public class TransferReviewController {
     }
 
     @PostMapping("/{proofId}/reject")
-    public ResponseEntity<Void> reject(@PathVariable UUID proofId, @RequestBody TransferReviewRejection request) {
-        reviews.reject(proofId, request.reason());
+    public ResponseEntity<Void> reject(@AuthenticationPrincipal UUID userId, @PathVariable UUID proofId,
+            @RequestBody TransferReviewRejection request) {
+        reviews.reject(userId, proofId, request.reason());
         return ResponseEntity.noContent().build();
     }
 }

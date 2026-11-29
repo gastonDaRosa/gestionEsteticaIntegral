@@ -132,7 +132,7 @@ class TransferProofAdministrationIntegrationTest {
         var several = transferBooking(LocalDateTime.of(2036, 3, 2, 14, 0));
         var admin = newAdmin();
         transferReviews.approve(admin, confirmed.proofId());
-        transferReviews.reject(rejected.proofId(), "El monto no coincide");
+        transferReviews.reject(admin, rejected.proofId(), "El monto no coincide");
         expireHold(expired.bookingId());
         transactions.executeWithoutResult(status -> {
             var booking = bookings.lockById(expired.bookingId()).orElseThrow();
@@ -290,7 +290,7 @@ class TransferProofAdministrationIntegrationTest {
         var cancelled = transferBooking(LocalDateTime.of(2036, 4, 8, 12, 0));
         var inTime = transferBooking(LocalDateTime.of(2036, 4, 8, 14, 0));
         var expired = transferBooking(LocalDateTime.of(2036, 4, 8, 16, 0));
-        transferReviews.reject(rejected.proofId(), "El monto no coincide");
+        transferReviews.reject(newAdmin(), rejected.proofId(), "El monto no coincide");
         transactions.executeWithoutResult(status -> bookings.lockById(cancelled.bookingId()).orElseThrow()
                 .cancelByClient(LocalDateTime.now(agendaClock), "No puedo asistir"));
         persistExpired(expired.bookingId());

@@ -1,8 +1,8 @@
 # Comprobantes de transferencia: consulta, historial y revisión tardía
 
 Cómo se consultan los comprobantes después de subirlos y cómo ADMIN resuelve una
-transferencia cuya reserva venció. La subida y la revisión ordinaria (Pendientes)
-no cambian. La verificación en Azure de la issue #24 está en
+transferencia, en plazo (Pendientes) o con la reserva vencida. La subida no cambia.
+La verificación en Azure de la issue #24 está en
 [pruebas/issue-24-comprobantes-azure.md](../pruebas/issue-24-comprobantes-azure.md).
 
 ## Quién ve qué
@@ -40,6 +40,22 @@ no cambian. La verificación en Azure de la issue #24 está en
 El historial de Agenda no usa esta paginación: sigue trayendo todos los
 comprobantes de cada reserva que muestra.
 
+## Revisión ordinaria (Pendientes)
+
+Validación completa en
+[pruebas/issue-26-revision-transferencias.md](../pruebas/issue-26-revision-transferencias.md).
+
+- Aprobar confirma la reserva (si la retención sigue en plazo), aprueba el pago y
+  acepta el comprobante. Se audita `Booking:CONFIRM` con el responsable.
+- Rechazar exige un motivo de hasta 500 caracteres. Rechaza el comprobante y el
+  pago, cancela la reserva (`CANCELLED_BY_BUSINESS`) y libera el horario.
+- El rechazo audita `Booking:REJECT_TRANSFER` con el ADMIN autenticado, el
+  motivo y los estados anterior y nuevo de reserva, comprobante y pago. Todo
+  queda en una transacción: si algo falla, se revierte.
+- Si la transferencia ya no está pendiente (otra resolución, vencimiento o
+  cancelación), responde 422 `TRANSFER_NOT_PENDING` sin cambios, y Pendientes
+  recarga la bandeja.
+
 ## Revisión tardía (reservas vencidas)
 
 Regla confirmada por el usuario el 24/11/2026. Se inicia desde Comprobantes con
@@ -74,6 +90,7 @@ antes de confirmar.
   se revierte todo.
 - Orden de bloqueos: configuración de agenda, comprobante y reserva. Las
   reservas nuevas, las reprogramaciones y la continuación de pagos en línea
-  también bloquean primero la agenda; la aprobación y el rechazo ordinarios
-  bloquean el comprobante antes que la reserva; el vencimiento automático solo
-  bloquea la reserva.
+  también bloquean primero la agenda. La aprobación y el rechazo ordinarios
+  bloquean el comprobante y después la reserva, y validan el estado de la
+  reserva con ese bloqueo. El vencimiento automático y las cancelaciones bloquean
+  la reserva y no el comprobante.

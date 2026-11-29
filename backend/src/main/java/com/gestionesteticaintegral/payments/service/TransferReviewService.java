@@ -18,6 +18,7 @@ import com.gestionesteticaintegral.domain.PaymentProof;
 import com.gestionesteticaintegral.domain.PaymentProofStatus;
 import com.gestionesteticaintegral.payments.dto.TransferReviewPending;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
+import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentProofRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
@@ -27,6 +28,11 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Revisión ordinaria (Pendientes) de una transferencia todavía en plazo.
+ *
+ * <p>Orden de bloqueos: comprobante y después reserva, como en la revisión tardía. El estado de la reserva se
+ * lee recién con su bloqueo, así que un vencimiento o una cancelación que terminaron mientras se esperaba no
+ * quedan pisados por una decisión tomada con datos viejos. Dos resoluciones del mismo comprobante quedan en
+ * fila por el bloqueo del comprobante: la segunda encuentra la transferencia resuelta y no cambia nada.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,6 +40,7 @@ public class TransferReviewService {
     static final String REJECTION_AUDIT = "Booking:REJECT_TRANSFER";
 
     private final PaymentProofRepository proofs;
+    private final BookingRepository bookings;
     private final Clock agendaClock;
     private final BookingConfirmationService confirmations;
     private final UserRepository users;
@@ -48,7 +55,7 @@ public class TransferReviewService {
     @Transactional
     public void approve(UUID userId, UUID proofId) {
         var proof = lock(proofId);
-        var booking = pendingBooking(proof);
+        var booking = lockPendingBooking(proof);
 
         var actor = users.findById(userId).orElse(null);
         confirmations.confirm(booking.getId(), ConfirmationSource.VALIDATED_TRANSFER, actor);
@@ -66,7 +73,7 @@ public class TransferReviewService {
     public void reject(UUID userId, UUID proofId, String reason) {
         var actor = users.findById(userId).orElseThrow(() -> new AccessDeniedException("Usuario no autorizado"));
         var proof = lock(proofId);
-        var booking = pendingBooking(proof);
+        var booking = lockPendingBooking(proof);
         if (reason == null || reason.isBlank() || reason.trim().length() > 500)
             throw new BusinessRuleException("REJECTION_REASON_REQUIRED", "Indicá el motivo del rechazo");
 
@@ -88,9 +95,10 @@ public class TransferReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Comprobante no encontrado"));
     }
 
-    /** Exige que el comprobante y su reserva sigan esperando la revisión. */
-    private Booking pendingBooking(PaymentProof proof) {
-        var booking = proof.getPayment().getBooking();
+    /** Bloquea la reserva del comprobante ya bloqueado y exige que los dos sigan esperando la revisión. */
+    private Booking lockPendingBooking(PaymentProof proof) {
+        var booking = bookings.lockById(proof.getPayment().getBooking().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reserva no encontrada"));
         if (proof.getReviewStatus() != PaymentProofStatus.PENDING
                 || booking.getStatus() != BookingStatus.PENDING_TRANSFER_VALIDATION)
             throw new BusinessRuleException("TRANSFER_NOT_PENDING", "La transferencia ya no está pendiente");

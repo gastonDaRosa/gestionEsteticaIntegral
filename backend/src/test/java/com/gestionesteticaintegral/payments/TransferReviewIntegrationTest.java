@@ -3,7 +3,9 @@ package com.gestionesteticaintegral.payments;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,9 +19,15 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 
@@ -47,6 +55,8 @@ import tools.jackson.databind.ObjectMapper;
 import com.gestionesteticaintegral.TestcontainersConfiguration;
 import com.gestionesteticaintegral.bookings.dto.BookingRequestCommand;
 import com.gestionesteticaintegral.bookings.service.AgendaService;
+import com.gestionesteticaintegral.bookings.service.BookingCancellationService;
+import com.gestionesteticaintegral.bookings.service.BookingHoldExpirationService;
 import com.gestionesteticaintegral.bookings.service.BookingRequestService;
 import com.gestionesteticaintegral.domain.AgendaDefinition;
 import com.gestionesteticaintegral.domain.AuditLog;
@@ -74,13 +84,17 @@ import com.gestionesteticaintegral.payments.service.BankTransferSettingsService;
 import com.gestionesteticaintegral.payments.service.TransferProofService;
 import com.gestionesteticaintegral.payments.service.TransferReviewService;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
+import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentSettingsRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 
 import jakarta.persistence.EntityManager;
 
 /**
  * Revisión ordinaria de transferencias (issue #26): permisos, efectos de aprobar y rechazar, trazabilidad del
- * rechazo, repeticiones y reversión ante fallos. PostgreSQL de Testcontainers compartido con otras clases: las
+ * rechazo, repeticiones, reversión ante fallos y un único resultado frente a otra resolución, el vencimiento o
+ * la cancelación. Las carreras se ordenan con latches y la espera de bloqueos de PostgreSQL, sin pausas fijas.
+ * PostgreSQL de Testcontainers compartido con otras clases: las
  * aserciones se limitan a los registros creados en cada prueba. Misma configuración de contexto que
  * {@link TransferProofAdministrationIntegrationTest} para reutilizarlo.
  */
@@ -105,6 +119,9 @@ class TransferReviewIntegrationTest {
     @Autowired BankTransferSettingsService transferSettings;
     @Autowired PaymentSettingsRepository paymentSettings;
     @Autowired TransferProofAdministrationIntegrationTest.ConfirmedEvents confirmedEvents;
+    @Autowired BookingRepository bookings;
+    @Autowired BookingHoldExpirationService expirations;
+    @Autowired BookingCancellationService cancellations;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
     @MockitoSpyBean AuditLogRepository auditLogs;
 
@@ -286,7 +303,196 @@ class TransferReviewIntegrationTest {
         assertThat(audits(transfer, REJECTION)).hasSize(1);
     }
 
+    @Test void approvalAndRejectionAtOnceLeaveASingleResult() throws Exception {
+        var admin = newAdmin();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            var transfer = transferBooking(LocalDateTime.of(2037, 3, 2, 9 + 2 * attempt, 0));
+            var results = race(() -> { transferReviews.approve(admin, transfer.proofId()); return "aprobada"; },
+                    () -> { transferReviews.reject(admin, transfer.proofId(), "El monto no coincide"); return "rechazada"; });
+            assertThat(results).filteredOn(String.class::isInstance).hasSize(1);
+            assertNotPending(results);
+            var after = state(transfer);
+            if (results.contains("aprobada")) {
+                assertThat(after.bookingStatus()).isEqualTo(BookingStatus.CONFIRMED);
+                assertThat(after.reviewStatus()).isEqualTo(PaymentProofStatus.ACCEPTED);
+                assertThat(after.paymentStatus()).isEqualTo(PaymentStatus.APPROVED);
+                assertThat(audits(transfer, "Booking:CONFIRM")).hasSize(1);
+                assertThat(audits(transfer, REJECTION)).isEmpty();
+                assertThat(confirmedEvents.count(transfer.bookingId())).isEqualTo(1);
+            } else {
+                assertThat(after.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+                assertThat(after.reviewStatus()).isEqualTo(PaymentProofStatus.REJECTED);
+                assertThat(after.paymentStatus()).isEqualTo(PaymentStatus.REJECTED);
+                assertThat(audits(transfer, REJECTION)).hasSize(1);
+                assertThat(audits(transfer, "Booking:CONFIRM")).isEmpty();
+                assertThat(confirmedEvents.count(transfer.bookingId())).isZero();
+            }
+        }
+    }
+
+    @Test void twoRejectionsAtOnceRecordASingleDecision() throws Exception {
+        var first = newAdmin();
+        var second = newAdmin();
+        var transfer = transferBooking(LocalDateTime.of(2037, 3, 3, 10, 0));
+        var results = race(() -> { transferReviews.reject(first, transfer.proofId(), "El monto no coincide"); return first; },
+                () -> { transferReviews.reject(second, transfer.proofId(), "No llegó la transferencia"); return second; });
+        assertThat(results).filteredOn(UUID.class::isInstance).hasSize(1);
+        assertNotPending(results);
+        var winner = (UUID) results.stream().filter(UUID.class::isInstance).findFirst().orElseThrow();
+        assertThat(audits(transfer, REJECTION)).singleElement()
+                .satisfies(log -> assertThat(actorOf(log)).isEqualTo(winner));
+        var after = state(transfer);
+        assertThat(after.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(after.paymentReason()).isEqualTo(after.cancellationReason());
+    }
+
+    @Test void aRejectionWaitingForAnExpirationDoesNotOverwriteIt() throws Exception {
+        var admin = newAdmin();
+        var transfer = transferBooking(LocalDateTime.of(2037, 3, 4, 10, 0));
+        expireHold(transfer);
+
+        var results = whileHolding(transfer, "Booking:EXPIRE", () -> expirations.expireDueHolds(),
+                () -> { transferReviews.reject(admin, transfer.proofId(), "El monto no coincide"); return "rechazada"; });
+        assertNotPending(results.subList(1, 2));
+        var after = state(transfer);
+        assertThat(after.bookingStatus()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(after.reviewStatus()).isEqualTo(PaymentProofStatus.PENDING);
+        assertThat(after.paymentStatus()).isEqualTo(PaymentStatus.PENDING_VALIDATION);
+        assertThat(audits(transfer, "Booking:EXPIRE")).hasSize(1);
+        assertThat(audits(transfer, REJECTION)).isEmpty();
+    }
+
+    @Test void anExpirationWaitingForARejectionFindsItResolved() throws Exception {
+        var admin = newAdmin();
+        var transfer = transferBooking(LocalDateTime.of(2037, 3, 5, 10, 0));
+        expireHold(transfer);
+
+        var results = whileHolding(transfer, REJECTION,
+                () -> { transferReviews.reject(admin, transfer.proofId(), "El monto no coincide"); return "rechazada"; },
+                () -> expirations.expireDueHolds());
+        assertThat(results.getFirst()).isEqualTo("rechazada");
+        assertThat(results.get(1)).isInstanceOf(Integer.class);
+        var after = state(transfer);
+        assertThat(after.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_BUSINESS);
+        assertThat(after.reviewStatus()).isEqualTo(PaymentProofStatus.REJECTED);
+        assertThat(audits(transfer, REJECTION)).hasSize(1);
+        assertThat(audits(transfer, "Booking:EXPIRE")).isEmpty();
+    }
+
+    @Test void resolutionsWaitingForACancellationDoNotReviveTheBooking() throws Exception {
+        var admin = newAdmin();
+        var approved = transferBooking(LocalDateTime.of(2037, 3, 6, 10, 0));
+        var results = whileHolding(approved, "Booking:CANCEL",
+                () -> cancellations.cancelOwn(ownerOf(approved.fixture()), approved.bookingId()),
+                () -> { transferReviews.approve(admin, approved.proofId()); return "aprobada"; });
+        assertNotPending(results.subList(1, 2));
+        assertCancelledByClientWithPendingProof(approved);
+        assertThat(audits(approved, "Booking:CONFIRM")).isEmpty();
+        assertThat(confirmedEvents.count(approved.bookingId())).isZero();
+
+        var rejected = transferBooking(LocalDateTime.of(2037, 3, 6, 12, 0));
+        results = whileHolding(rejected, "Booking:CANCEL",
+                () -> cancellations.cancelOwn(ownerOf(rejected.fixture()), rejected.bookingId()),
+                () -> { transferReviews.reject(admin, rejected.proofId(), "El monto no coincide"); return "rechazada"; });
+        assertNotPending(results.subList(1, 2));
+        assertCancelledByClientWithPendingProof(rejected);
+        assertThat(audits(rejected, REJECTION)).isEmpty();
+    }
+
     // ---------------------------------------------------------------- utilidades
+
+    void assertCancelledByClientWithPendingProof(TransferBooking transfer) {
+        var after = state(transfer);
+        assertThat(after.bookingStatus()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(after.reviewStatus()).isEqualTo(PaymentProofStatus.PENDING);
+        assertThat(after.paymentStatus()).isEqualTo(PaymentStatus.PENDING_VALIDATION);
+        assertThat(audits(transfer, "Booking:CANCEL")).hasSize(1);
+    }
+
+    /** Hay al menos un fallo y cada fallo es el esperado para una transferencia ya resuelta. */
+    static void assertNotPending(List<Object> results) {
+        assertThat(results).filteredOn(Throwable.class::isInstance).isNotEmpty().allSatisfy(error -> {
+            assertThat(error).isInstanceOf(BusinessRuleException.class);
+            assertThat(((BusinessRuleException) error).getCode()).isEqualTo("TRANSFER_NOT_PENDING");
+        });
+    }
+
+    void expireHold(TransferBooking transfer) {
+        transactions.executeWithoutResult(status -> ReflectionTestUtils.setField(
+                bookings.lockById(transfer.bookingId()).orElseThrow(), "heldUntil",
+                LocalDateTime.now(agendaClock).minusMinutes(1)));
+    }
+
+    /**
+     * Orden forzado sin pausas fijas: {@code holder} se detiene al auditar su cambio sobre la reserva (con la
+     * reserva bloqueada y sin confirmar); recién entonces arranca {@code contender}, y {@code holder} sigue
+     * cuando PostgreSQL muestra a {@code contender} esperando un bloqueo. Devuelve los dos resultados.
+     */
+    List<Object> whileHolding(TransferBooking transfer, String auditEntity, Callable<?> holder, Callable<?> contender)
+            throws Exception {
+        var paused = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        // El repositorio es una interfaz: se delega en la respuesta del espía, que llama al repositorio real.
+        var repository = mockingDetails(auditLogs).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            paused.countDown();
+            if (!resume.await(60, TimeUnit.SECONDS)) throw new IllegalStateException("La prueba no reanudó");
+            return repository.answer(invocation);
+        }).when(auditLogs).save(argThat((AuditLog log) -> log != null && auditEntity.equals(log.getEntity())
+                && transfer.bookingId().equals(log.getEntityId())));
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> outcome(holder));
+            assertThat(paused.await(60, TimeUnit.SECONDS)).as("la primera operación llegó a la auditoría").isTrue();
+            var waitingBefore = lockWaits();
+            var second = executor.submit(() -> outcome(contender));
+            awaitLockWait(waitingBefore, second);
+            resume.countDown();
+            return List.of(first.get(60, TimeUnit.SECONDS), second.get(60, TimeUnit.SECONDS));
+        } finally {
+            resume.countDown();
+            reset(auditLogs);
+            executor.shutdownNow();
+        }
+    }
+
+    static Object outcome(Callable<?> task) {
+        try { return task.call(); } catch (Exception error) { return error; }
+    }
+
+    int lockWaits() {
+        return jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class);
+    }
+
+    /** Espera a que la segunda operación quede bloqueada en PostgreSQL; falla si termina antes o no se bloquea. */
+    void awaitLockWait(int waitingBefore, Future<?> contender) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (lockWaits() <= waitingBefore) {
+            if (contender.isDone()) throw new AssertionError("La segunda operación terminó sin esperar el bloqueo");
+            if (System.nanoTime() > deadline) throw new AssertionError("La segunda operación no llegó a bloquearse");
+            Thread.onSpinWait();
+        }
+    }
+
+    /** Corre las tareas a la vez y devuelve el resultado o la excepción de cada una, en orden. */
+    @SafeVarargs
+    final List<Object> race(Callable<?>... tasks) throws Exception {
+        var executor = Executors.newFixedThreadPool(tasks.length);
+        try {
+            var start = new CountDownLatch(1);
+            var futures = new ArrayList<Future<Object>>();
+            for (var task : tasks) futures.add(executor.submit(() -> {
+                start.await();
+                return outcome(task);
+            }));
+            start.countDown();
+            var results = new ArrayList<Object>();
+            for (var future : futures) results.add(future.get(60, TimeUnit.SECONDS));
+            return results;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 
     record Fixture(UUID clientId, UUID professionalId, UUID offeringId, LocalDateTime startsAt) { }
 

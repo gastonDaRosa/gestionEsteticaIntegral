@@ -184,7 +184,8 @@ export default function AdminPendingPage() {
       refreshPending?.();
     } catch (cause) {
       setActionError(cause.message || 'No pudimos completar la operación.');
-      if (cause.status === 409 || cause.code === 'BOOKING_HOLD_EXPIRED') {
+      // Otra persona o el vencimiento ya la resolvieron: se recarga para mostrar el estado vigente.
+      if (cause.status === 409 || cause.code === 'BOOKING_HOLD_EXPIRED' || cause.code === 'TRANSFER_NOT_PENDING') {
         await load();
         refreshPending?.();
       }

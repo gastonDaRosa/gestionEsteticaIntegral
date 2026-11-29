@@ -7,8 +7,9 @@ reserva.
 **Estado: implementado y probado en local. La aceptación depende de la prueba
 manual.** Las pruebas automatizadas de esta página se ejecutaron el 29/11/2026 en
 la rama `feature/trazabilidadTransferenciaRechazada`, creada desde `dev`
-(`c0b2fae`). Son pruebas locales con PostgreSQL de Testcontainers y no
-constituyen evidencia del entorno desplegado. La prueba manual de la sección 6
+(`c0b2fae`) y actualizada después con `dev` (`07544bb`, que incluye la #25).
+Son pruebas locales con PostgreSQL de Testcontainers y no constituyen evidencia
+del entorno desplegado. La prueba manual de la sección 6
 todavía no se ejecutó: no cerrar la issue hasta registrarla en la sección 7.
 
 Marcas: **[V]** verificado con pruebas automatizadas, **[P]** pendiente.
@@ -179,6 +180,17 @@ coincidir en el mismo instante.
 | `frontend: npx vite build` | Correcto |
 | `git diff --check dev...HEAD` | Sin errores |
 
+### Después de integrar `dev` con la #25: 29/11/2026, merge `80ea8bc`
+
+| Comando | Resultado |
+| --- | --- |
+| `backend: ./mvnw -o test` (PostgreSQL 16 en Testcontainers) | 421 pruebas, 0 fallos, 0 errores (`TransferReviewIntegrationTest`: 12 de 12) |
+| `frontend: npx vitest run` | 416 pruebas en 51 archivos, todas aprobadas |
+| `frontend: npx eslint src` | 0 errores (1 aviso previo en `AuthContext.jsx`) |
+| `frontend: tsc -p jsconfig.json` (TypeScript 5.6.3 del lockfile) | Sin diagnósticos |
+| `frontend: npx vite build` | Correcto |
+| `git diff --check dev...HEAD` | Sin errores |
+
 ### Prueba manual (sección 6)
 
 | Paso | Fecha | Responsable | Resultado observado |
@@ -207,10 +219,7 @@ coincidir en el mismo instante.
 - **Referencias de la aprobación:** `Booking:CONFIRM` no incluye los
   identificadores del comprobante y del pago. Se pueden obtener por la reserva,
   que tiene un solo pago por transferencia.
-- **Integración con la #25:** esta rama sale de `dev` y no incluye la validación
-  de contenido de la #25. Las pruebas nuevas suben un PNG completo generado en la
-  prueba, así que también son válidas con esa validación.
-  `TransferProofAdministrationIntegrationTest` y
-  `BookingRequestServiceIntegrationTest` cambiaron una línea cada una (la nueva
-  firma de `reject`), y la #25 también modifica esas clases: al integrar puede
-  haber conflictos simples en esas líneas.
+- **Integración con la #25:** la rama ya incorpora `dev` con la #25 (merge
+  `80ea8bc`). El único conflicto fue el índice `docs/README.md`, que conserva
+  los dos enlaces. Las pruebas nuevas suben un PNG completo y pasan con la
+  validación de contenido de la #25 (sección 7).

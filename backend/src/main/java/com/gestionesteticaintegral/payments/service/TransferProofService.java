@@ -34,10 +34,10 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class TransferProofService {
-    private static final int MAX_BYTES = 10 * 1024 * 1024;
     private final BookingRepository bookings;
     private final PaymentRepository payments;
     private final PaymentProofRepository proofs;
+    private final TransferProofValidator validator;
     private final Clock agendaClock;
 
     @Value("${app.integrations.receipts-storage-path:./uploads/receipts}")
@@ -55,27 +55,20 @@ public class TransferProofService {
             throw new BusinessRuleException("TRANSFER_PROOF_NOT_ALLOWED",
                     "La reserva no admite un nuevo comprobante de transferencia");
         if (booking.getHeldUntil() == null || !LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()))
-            throw new BusinessRuleException("TRANSFER_HOLD_EXPIRED", "El plazo para presentar el comprobante venciÃ³");
+            throw new BusinessRuleException("TRANSFER_HOLD_EXPIRED", "El plazo para presentar el comprobante venció");
         if (payments.existsByBookingId(bookingId))
             throw new ConflictException("TRANSFER_PROOF_EXISTS", "La reserva ya tiene un comprobante registrado");
 
-        byte[] content;
-        try {
-            if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES)
-                throw new BusinessRuleException("INVALID_PROOF", "ElegÃ­ un archivo PDF o imagen de hasta 10 MB");
-            content = file.getBytes();
-        } catch (IOException exception) {
-            throw new IllegalStateException("No se pudo leer el comprobante", exception);
-        }
-        String extension = extension(content);
-        if (extension == null)
-            throw new BusinessRuleException("INVALID_PROOF", "El archivo debe ser PDF, JPG, PNG o WebP");
+        // Se valida antes de escribir el archivo y de crear Payment o PaymentProof: un rechazo
+        // no deja rastros y la clienta puede reintentar con otro archivo.
+        byte[] content = read(file);
+        String extension = validator.validate(content).extension();
 
         var amount = booking.getRequestedPaymentAmount();
         if (amount.signum() <= 0)
             throw new BusinessRuleException("TRANSFER_NOT_REQUIRED", "La reserva no requiere un pago");
         if (validationHoldHours <= 0)
-            throw new IllegalStateException("El plazo de validaciÃ³n de transferencias no estÃ¡ configurado");
+            throw new IllegalStateException("El plazo de validación de transferencias no está configurado");
         Path target = Path.of(storageDirectory).toAbsolutePath().normalize()
                 .resolve(UUID.randomUUID() + extension);
         try {
@@ -105,15 +98,14 @@ public class TransferProofService {
         }
     }
 
-    private static String extension(byte[] bytes) {
-        if (bytes.length >= 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F') return ".pdf";
-        if (bytes.length >= 8 && (bytes[0] & 0xff) == 0x89 && bytes[1] == 'P'
-                && bytes[2] == 'N' && bytes[3] == 'G') return ".png";
-        if (bytes.length >= 3 && (bytes[0] & 0xff) == 0xff
-                && (bytes[1] & 0xff) == 0xd8 && (bytes[2] & 0xff) == 0xff) return ".jpg";
-        if (bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I'
-                && bytes[2] == 'F' && bytes[3] == 'F' && bytes[8] == 'W'
-                && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') return ".webp";
-        return null;
+    /** El tamaño se controla antes de leer el archivo a memoria. */
+    private static byte[] read(MultipartFile file) {
+        if (file == null || file.isEmpty()) return new byte[0];
+        if (file.getSize() > TransferProofValidator.MAX_BYTES) throw TransferProofValidator.tooLarge();
+        try {
+            return file.getBytes();
+        } catch (IOException exception) {
+            throw new IllegalStateException("No se pudo leer el comprobante", exception);
+        }
     }
 }

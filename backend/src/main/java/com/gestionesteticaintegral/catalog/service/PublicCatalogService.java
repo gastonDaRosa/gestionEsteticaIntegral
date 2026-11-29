@@ -32,17 +32,23 @@ public class PublicCatalogService {
     private final ProfessionalServiceRepository offerings;
     private final AgendaService agenda;
     private final Clock agendaClock;
+    private final ServiceImageService images;
 
     public record Slot(UUID professionalServiceId, String professionalName,
             LocalDateTime startsAt, LocalDateTime endsAt) { }
     public record ProfessionalOption(UUID professionalServiceId, String name) { }
 
     public List<ServiceResponse> list() {
-        return services.findByStatusOrderByNameAscIdAsc(ServiceStatus.PUBLISHED)
-                .stream().map(ServiceResponse::from).toList();
+        var published = services.findByStatusOrderByNameAscIdAsc(ServiceStatus.PUBLISHED);
+        var photos = images.forServices(published.stream().map(TreatmentService::getId).toList());
+        return published.stream().map(service -> ServiceResponse.from(service,
+                photos.getOrDefault(service.getId(), List.of()))).toList();
     }
 
-    public ServiceResponse detail(UUID id) { return ServiceResponse.from(published(id)); }
+    public ServiceResponse detail(UUID id) {
+        var service = published(id);
+        return ServiceResponse.from(service, images.list(service.getId()));
+    }
 
     public List<ProfessionalOption> professionals(UUID serviceId) {
         var treatment = published(serviceId);

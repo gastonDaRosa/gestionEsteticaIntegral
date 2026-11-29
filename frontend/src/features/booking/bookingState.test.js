@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableActions, bookingReference, bookingSteps, bookingTone, cancellationConsequences, countByTone, filterByTone,
-  needsClientAction, rescheduleConsequences, splitBookings,
+  changeDeadlineLabel, needsClientAction, paymentSummary, rescheduleConsequences, splitBookings,
 } from './bookingState.js';
 
 const now = new Date('2026-11-15T12:00:00').getTime();
@@ -167,5 +167,38 @@ describe('consecuencias de cancelar', () => {
   it('con el comprobante en revisión avisa que la estética se comunica si ya transfirió', () => {
     const review = booking({ status: 'PENDING_TRANSFER_VALIDATION', paymentStatus: 'PENDING' });
     expect(cancellationConsequences(review).at(-1)).toMatch(/Si ya transferiste/);
+  });
+});
+
+describe('resumen del turno', () => {
+  const money = (value) => '$ ' + value;
+  const priced = (overrides) => booking({ agreedPrice: 1800, agreedDeposit: 500, requestedPaymentAmount: 500, ...overrides });
+
+  it('muestra el plazo para cambiar el turno como fecha y hora, 24 horas antes', () => {
+    expect(changeDeadlineLabel('2026-12-01T10:00:00')).toBe('lunes 30 de noviembre a las 10:00');
+    expect(changeDeadlineLabel('2027-01-01T09:30:00')).toBe('jueves 31 de diciembre a las 09:30');
+  });
+
+  it('resume lo pagado y lo que queda para el local', () => {
+    expect(paymentSummary(priced({ status: 'CONFIRMED', paymentStatus: 'APPROVED' }), money))
+      .toEqual(['Pagaste $ 500 de seña por transferencia.', 'Te quedan $ 1300 para pagar en el local.']);
+    expect(paymentSummary(priced({ status: 'CONFIRMED', paymentStatus: 'APPROVED', requestedPaymentAmount: 1800 }), money))
+      .toEqual(['Pagaste el total, $ 1800, por transferencia.']);
+  });
+
+  it('antes de pagar dice cuánto falta para confirmar', () => {
+    expect(paymentSummary(priced({ paymentMethod: 'MERCADO_PAGO' }), money))
+      .toEqual(['Para confirmar, pagás $ 500 de seña con Mercado Pago.', 'El resto ($ 1300) lo pagás en el local.']);
+  });
+
+  it('en efectivo, sin anticipo o cancelado no habla de saldo pendiente', () => {
+    expect(paymentSummary(priced({ paymentMethod: 'CASH', status: 'CONFIRMED' }), money))
+      .toEqual(['Pagás $ 1800 en efectivo en el local.']);
+    expect(paymentSummary(priced({ paymentMethod: 'NO_UPFRONT', status: 'CONFIRMED' }), money))
+      .toEqual(['Pagás $ 1800 en el local, el día del turno.']);
+    expect(paymentSummary(priced({ status: 'CANCELLED_BY_CLIENT', paymentStatus: 'APPROVED' }), money))
+      .toEqual(['Pagaste $ 500 de seña por transferencia.']);
+    expect(paymentSummary(priced({ status: 'CANCELLED_BY_BUSINESS', paymentStatus: 'REFUNDED' }), money))
+      .toEqual(['Precio del turno: $ 1800.', 'Pago: devuelto.']);
   });
 });

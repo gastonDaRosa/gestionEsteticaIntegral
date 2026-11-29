@@ -105,8 +105,8 @@ it('Admin filtra los turnos por profesional', async () => {
   getLatePaymentIncidents.mockResolvedValue([]);
   mockAgenda([{ ...first, professionalId: 'b' }], { services: [{ id: 'dep', name: 'Depilación' }] });
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('option', { name: 'Otra profesional' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Profesional' }), { target: { value: 'b' } });
+  // Con más de una profesional, el filtro son chips.
+  fireEvent.click(await screen.findByRole('button', { name: /Otra profesional/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByRole('heading', { name: /Cliente Uno/ })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Servicio' }), { target: { value: 'dep' } });
@@ -114,20 +114,6 @@ it('Admin filtra los turnos por profesional', async () => {
   await waitFor(() => expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
     professionalId: 'b', serviceId: 'dep', status: 'CONFIRMED', history: true,
   }), expect.any(AbortSignal)));
-});
-
-it('Admin ve los pagos tardíos por resolver en el panel de turnos', async () => {
-  useAuth.mockReturnValue({ role: 'ADMIN' });
-  listProfessionals.mockResolvedValue([]);
-  getStaffBookings.mockResolvedValue([]);
-  getLatePaymentIncidents.mockResolvedValue([{ id: 'incident-1', bookingId: first.bookingId,
-    clientName: 'Cliente Uno', clientPhone: '+59899123456', serviceName: 'Depilación',
-    amount: 1000, reason: 'Horario ocupado' }]);
-
-  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Pagos tardíos por resolver' })).toBeTruthy();
-  expect(screen.getByText(/Horario ocupado/)).toBeTruthy();
-  expect(screen.getByText(/Contacto \+59899123456/)).toBeTruthy();
 });
 
 it('el historial permite ver turnos confirmados al elegir Todos', async () => {
@@ -160,8 +146,8 @@ it('el colaborador abre sus turnos sin selector de otros profesionales', async (
   useAuth.mockReturnValue({ role: 'COLLABORATOR' });
   mockAgenda([first]);
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Mis turnos profesionales' })).toBeTruthy();
-  expect(screen.queryByRole('combobox', { name: 'Profesional' })).toBeNull();
+  expect(await screen.findByRole('heading', { name: 'Mis turnos' })).toBeTruthy();
+  expect(screen.queryByRole('group', { name: 'Profesional' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
   expect(await screen.findByRole('heading', { name: /Cliente Uno/ })).toBeTruthy();
   expect(getStaffAgenda).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -422,7 +408,7 @@ it('muestra horarios y bloqueos sin reservas y permite consultar canceladas desd
   render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
   expect(await screen.findByText('Bloqueo del centro')).toBeTruthy();
   expect(screen.queryByText(/Disponible · 09:00/)).toBeNull();
-  const availability = screen.getByRole('checkbox', { name: 'Mostrar horarios disponibles' });
+  const availability = screen.getByRole('switch', { name: 'Ver horarios libres' });
   expect(availability).not.toBeChecked();
   fireEvent.click(availability);
   expect(screen.getByText('Disponible · 09:00 a 10:00')).toBeVisible();

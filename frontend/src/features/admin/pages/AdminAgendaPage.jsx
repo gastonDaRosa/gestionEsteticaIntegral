@@ -9,6 +9,8 @@ import Dialog from '../components/Dialog.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
 import '../../../styles/admin-agenda.css';
 import Toast from '../components/Toast.jsx';
+import LeaveGuardDialog from '../components/LeaveGuardDialog.jsx';
+import { dayRangeLabel } from '../../../utils/dates.js';
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const emptyRestriction = () => ({ id: crypto.randomUUID(), startDate: '', endDate: '',
@@ -324,7 +326,7 @@ function AgendaContent() {
             <ul className="agenda-list admin-list">
               {draft.restrictions.map((restriction) => <li key={restriction.id} className="admin-card">
                 <strong>{restriction.type === 'BLOCK' ? 'Agenda bloqueada' : 'Solo servicios seleccionados'}</strong>
-                <p>{restriction.startDate} al {restriction.endDate} · {restriction.startTime
+                <p>{dayRangeLabel(restriction.startDate, restriction.endDate)} · {restriction.startTime
                   ? `${restriction.startTime.slice(0, 5)} a ${restriction.endTime.slice(0, 5)} cada día` : 'Días completos'}</p>
                 {restriction.type === 'ALLOW_SERVICES' && <p>{restriction.serviceIds.map((id) =>
                   services.find((service) => service.id === id)?.name || 'Servicio no disponible').join(', ')}</p>}
@@ -351,7 +353,7 @@ function AgendaContent() {
             <ul className="agenda-list agenda-list--special admin-list" aria-label="Jornadas especiales">
               {specialDays.map((day) => <li key={day.id} className="admin-card">
                 <strong>Jornada especial</strong>
-                <p>{day.date} · {day.startTime.slice(0, 5)} a {day.endTime.slice(0, 5)}</p>
+                <p>{dayRangeLabel(day.date)} · {day.startTime.slice(0, 5)} a {day.endTime.slice(0, 5)}</p>
                 <div className="admin-actions">
                   <Button variant="secondary" onClick={() => { setEditingSpecial(day); setError(''); }}>Modificar jornada</Button>
                   <Button variant="ghost" onClick={() => {
@@ -398,6 +400,7 @@ function AgendaContent() {
           <p className="admin-warning">Los cambios incompatibles con reservas vigentes se rechazarán.</p>
         </Dialog>}
       </>}
+      <LeaveGuardDialog dirty={Boolean(dirty) && !saving} />
     </section>
   );
 }

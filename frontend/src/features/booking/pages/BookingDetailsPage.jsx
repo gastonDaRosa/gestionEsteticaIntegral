@@ -5,15 +5,17 @@ import {
 } from '../../../api/bookingsApi.js';
 import OnlinePaymentPanel from '../components/OnlinePaymentPanel.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
-import { availableActions, bookingReference, bookingSteps, isHoldExpired } from '../bookingState.js';
+import {
+  availableActions, bookingReference, bookingSteps, changeDeadlineLabel, isHoldExpired, paymentSummary,
+} from '../bookingState.js';
 import { whatsappLink } from '../../../config/contact.js';
 import useApi from '../../../hooks/useApi.js';
 import useNow from '../../../hooks/useNow.js';
 import { dateParts, longAppointment } from '../../../utils/dates.js';
 import { downloadBookingCalendar, googleCalendarUrl, opensCalendarFiles } from '../../../utils/calendar.js';
-import { formatMoney, formatMoneyShort } from '../../../utils/money.js';
+import { formatMoneyShort } from '../../../utils/money.js';
 import { remainingTime } from '../../../utils/remainingTime.js';
-import { bookingStatusInfo, paymentStatusLabel } from '../bookingStatus.js';
+import { bookingStatusInfo } from '../bookingStatus.js';
 import BookingProgress from '../components/BookingProgress.jsx';
 import CancelBookingDialog from '../components/CancelBookingDialog.jsx';
 import CopyField from '../components/CopyField.jsx';
@@ -22,10 +24,6 @@ import StatusChip from '../components/StatusChip.jsx';
 import TransferProofsPanel from '../components/TransferProofsPanel.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
-
-const METHOD_LABELS = {
-  NO_UPFRONT: 'Sin anticipo', BANK_TRANSFER: 'Transferencia', CASH: 'Efectivo', MERCADO_PAGO: 'Mercado Pago',
-};
 
 function deadlineLabel(heldUntil) {
   const { weekdayLong, day, month } = dateParts(heldUntil);
@@ -119,29 +117,32 @@ function ManageBooking({ booking, now, onCancelled, onRejected }) {
     </p>;
   }
   if (!cancel && !reschedule) return null;
-  const hint = reschedule
-    ? '¿Cambió tu agenda? Hasta 24 horas antes podés reprogramar el turno una vez o cancelarlo.'
-    : rescheduleUsed
-      ? 'Ya reprogramaste este turno una vez. Para otro cambio, comunicate con la estética. '
-        + 'Podés cancelarlo hasta 24 horas antes.'
-      : '¿No vas a poder venir? Podés cancelar hasta 24 horas antes del turno.';
-  return <div className="client-manage">
-    <p className="fine-print">{hint}</p>
+  // El plazo se muestra como fecha y hora concretas, no como una regla ("24 horas antes").
+  const allowed = reschedule ? 'Podés reprogramarlo una vez o cancelarlo' : 'Podés cancelarlo';
+  return <section className="client-manage" aria-labelledby="manage-title">
+    <h2 id="manage-title" className="client-manage__title">¿Necesitás cambiar algo?</h2>
+    <p className="client-deadline">
+      <Icon name="clock" size={18} />
+      <span>{allowed} hasta el <strong>{changeDeadlineLabel(booking.startsAt)}</strong>.
+        {rescheduleUsed && ' Ya reprogramaste este turno una vez. Para otro cambio, comunicate con la estética.'}</span>
+    </p>
+    {/* Reprogramar se sugiere primero; cancelar queda como enlace para no competir con el cambio. */}
     <div className="client-manage__actions">
       {reschedule && <Button variant="secondary" to={`/mis-turnos/${booking.bookingId}/reprogramar`}>
         Reprogramar turno</Button>}
-      {cancel && <Button variant="secondary" onClick={() => { setError(''); setConfirming(true); }}>
-        Cancelar turno</Button>}
+      {cancel && <button type="button" className="text-button text-button--danger"
+        onClick={() => { setError(''); setConfirming(true); }}>Cancelar turno</button>}
     </div>
     {confirming && <CancelBookingDialog booking={booking} busy={busy} error={error}
-      onConfirm={confirm} onClose={() => setConfirming(false)} />}
-  </div>;
+      onConfirm={confirm} onClose={() => setConfirming(false)}
+      rescheduleTo={reschedule ? `/mis-turnos/${booking.bookingId}/reprogramar` : null} />}
+  </section>;
 }
 
 /** Aviso al volver de reprogramar: el resultado, o por qué el servidor no lo permitió. */
 function rescheduleNotice(state) {
   if (state?.rescheduled) {
-    return { ok: true, text: state.rescheduled.noticeQueued
+    return { ok: true, next: 'calendar', text: state.rescheduled.noticeQueued
       ? 'Listo, cambiamos tu turno. Ya le avisamos a la estética.' : 'Listo, cambiamos tu turno.' };
   }
   if (state?.rescheduleError) return { ok: false, text: state.rescheduleError };
@@ -173,7 +174,7 @@ export default function BookingDetailsPage() {
 
   function cancelled(result) {
     setBooking(result.booking);
-    setCancelNotice({ ok: true, text: result.noticeQueued
+    setCancelNotice({ ok: true, next: 'rebook', text: result.noticeQueued
       ? 'Cancelaste el turno. Ya le avisamos a la estética.' : 'Cancelaste el turno.' });
   }
 
@@ -188,6 +189,7 @@ export default function BookingDetailsPage() {
   const [, statusDescription] = booking ? bookingStatusInfo(booking) : [];
 
   const canAddToCalendar = booking && booking.status !== 'EXPIRED' && booking.status !== 'CASH_REJECTED' && !booking.status.startsWith('CANCELLED');
+  const confirmed = booking?.status === 'CONFIRMED';
   const hasPaymentStep = pending
     && (booking.paymentMethod === 'MERCADO_PAGO' || booking.paymentMethod === 'BANK_TRANSFER');
 
@@ -196,8 +198,19 @@ export default function BookingDetailsPage() {
     {error && <div className="notice notice--error" role="alert">{error}</div>}
     {!error && !booking && <p role="status">Cargando reserva…</p>}
     {booking && <>
-      {cancelNotice && <p className={`notice ${cancelNotice.ok ? 'notice--success' : 'notice--error'}`}
-        role={cancelNotice.ok ? 'status' : 'alert'}>{cancelNotice.text}</p>}
+      {cancelNotice && <div className={`notice ${cancelNotice.ok ? 'notice--success' : 'notice--error'}`}
+        role={cancelNotice.ok ? 'status' : 'alert'}>
+        <p>{cancelNotice.text}</p>
+        {/* Cada aviso ofrece el paso siguiente: volver a reservar, o actualizar el calendario con la nueva hora. */}
+        {cancelNotice.next === 'rebook' && booking.serviceId && <div className="notice__actions">
+          <Button to={`/tratamientos/${booking.serviceId}`}>Reservar otro horario</Button>
+          <Button variant="ghost" to="/mis-turnos">Ir a mis turnos</Button>
+        </div>}
+        {cancelNotice.next === 'calendar' && <div className="notice__actions">
+          <Button variant="secondary" onClick={() => downloadBookingCalendar(booking)}>
+            <Icon name="calendarPlus" size={18} />Actualizar en mi calendario</Button>
+        </div>}
+      </div>}
       {state?.justBooked && !cancelNotice && <p className="notice notice--success" role="status">
         Listo, te guardamos el horario. {pending ? 'Falta un paso para confirmarlo.' : 'Te avisamos cuando quede confirmado.'}
       </p>}
@@ -209,7 +222,8 @@ export default function BookingDetailsPage() {
           <p className="detail-header__meta">con {booking.professionalName}</p>
         </header>
 
-        <BookingProgress steps={bookingSteps(booking)} />
+        {/* Con el turno ya confirmado, la barra de pasos no aporta: alcanza con el estado. */}
+        {!confirmed && <BookingProgress steps={bookingSteps(booking)} />}
         <div className="status-panel" role="status">
           <StatusChip booking={booking} />
           <p>{statusDescription}</p>
@@ -220,18 +234,32 @@ export default function BookingDetailsPage() {
         {pending && booking.paymentMethod === 'BANK_TRANSFER'
           && <TransferStep booking={booking} settings={settings} onUploaded={reload} now={now} />}
 
-        <dl className="detail-facts">
-          <div><dt>Forma de pago</dt><dd>{METHOD_LABELS[booking.paymentMethod] || 'Cuponera'}</dd></div>
-          <div><dt>Pago</dt><dd>{paymentStatusLabel(booking)}</dd></div>
-          <div><dt>Precio</dt><dd>{formatMoney(booking.agreedPrice)}</dd></div>
-          {Number(booking.agreedDeposit) > 0 && <div><dt>Seña</dt><dd>{formatMoney(booking.agreedDeposit)}</dd></div>}
-          <div><dt>Reserva</dt><dd className="mono">{bookingReference(booking.bookingId)}</dd></div>
-        </dl>
+        <section className="client-payment-summary" aria-label="Resumen del pago">
+          {/* Si el recuadro de pago ya dice cuánto pagar, el resumen solo agrega el resto. */}
+          {paymentSummary(booking, formatMoneyShort).slice(hasPaymentStep ? 1 : 0)
+            .map((line) => <p key={line}>{line}</p>)}
+          <p className="fine-print">Reserva <span className="mono">{bookingReference(booking.bookingId)}</span></p>
+        </section>
+
+        {/* Turno confirmado: la acción principal es agendarlo. Si falta pagar, la principal es el pago. */}
+        {confirmed && canAddToCalendar && <div className="client-primary-actions">
+          {opensCalendarFiles()
+            ? <Button onClick={() => downloadBookingCalendar(booking)}>
+              <Icon name="calendarPlus" size={18} />Agregar al calendario</Button>
+            : <>
+              <Button href={googleCalendarUrl(booking)} target="_blank" rel="noreferrer">
+                <Icon name="calendarPlus" size={18} />Agregar a Google Calendar</Button>
+              <button type="button" className="text-button text-button--quiet"
+                onClick={() => downloadBookingCalendar(booking)}>Otro calendario (.ics)</button>
+            </>}
+          {whatsapp && <Button variant="secondary" href={whatsapp} target="_blank" rel="noreferrer">
+            <Icon name="chat" size={18} />Escribir por WhatsApp</Button>}
+        </div>}
 
         <ManageBooking booking={booking} now={now}
           onCancelled={cancelled} onRejected={cancelRejected} />
 
-        <div className="detail-links">
+        {!confirmed && <div className="detail-links">
           {canAddToCalendar && (opensCalendarFiles() ? <button type="button" className="text-button"
             onClick={() => downloadBookingCalendar(booking)}>
             <Icon name="calendarPlus" size={18} />Agregar al calendario</button> : <>
@@ -242,7 +270,7 @@ export default function BookingDetailsPage() {
           </>)}
           {whatsapp && <a className="text-button" href={whatsapp} target="_blank" rel="noreferrer">
             <Icon name="chat" size={18} />Escribir por WhatsApp</a>}
-        </div>
+        </div>}
 
         {/* Debajo de los calendarios: los comprobantes enviados, solo para ver o descargar. */}
         {booking.transferProofs?.length > 0 && <TransferProofsPanel proofs={booking.transferProofs} />}

@@ -1,15 +1,71 @@
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import {
   createBookingClient, listBookingOfferings, listBookingStarts, previewStaffBooking,
   registerStaffBooking, searchBookingClients,
 } from '../../../api/staffBookingRegistrationApi.js';
 import useApi from '../../../hooks/useApi.js';
-import { businessDate, longAppointment } from '../../../utils/dates.js';
+import { slotKey } from '../../booking/availability.js';
+import useDaysAvailability from '../../booking/hooks/useDaysAvailability.js';
+import DayStrip from '../../catalog/components/DayStrip.jsx';
+import SlotPicker from '../../catalog/components/SlotPicker.jsx';
+import { addDays, businessDate, longAppointment } from '../../../utils/dates.js';
 import { formatMoney } from '../../../utils/money.js';
 import Dialog from './Dialog.jsx';
 
 const blankClient = { firstName: '', lastName: '', phone: '', email: '' };
+const STEPS = { SEARCH: 1, CREATE: 1, SLOT: 2, REVIEW: 3 };
+const STEP_NAMES = { SEARCH: 'Cliente', CREATE: 'Cliente nuevo', SLOT: 'Día y hora', REVIEW: 'Confirmar' };
+// Misma tira de días que la reserva de la clienta y la reprogramación: una semana por página, desde hoy.
+const DAYS_PER_PAGE = 7;
+const MAX_DAYS_AHEAD = 365;
 
+/**
+ * Día y hora libres de un servicio con su profesional. Se monta de nuevo (key) al cambiar de servicio
+ * o cuando el horario elegido se ocupó, para no mostrar horarios viejos.
+ */
+function SlotChooser({ offering, selected, onSelect, disabled }) {
+  const [offset, setOffset] = useState(0);
+  const [chosenDate, setChosenDate] = useState(null);
+  const dates = useMemo(() => Array.from({ length: DAYS_PER_PAGE },
+    (_, index) => addDays(businessDate(), offset + index)), [offset]);
+  // La API devuelve inicios; se les da la forma de los horarios del catálogo para reusar SlotPicker.
+  const fetchDay = useCallback((date, signal) => listBookingStarts(offering.id, date, signal)
+    .then((starts) => starts.map((startsAt) => ({
+      professionalServiceId: offering.id, professionalName: offering.professionalName, startsAt,
+    }))), [offering.id, offering.professionalName]);
+  const { days, retry } = useDaysAvailability(offering.id, dates, { fetchDay });
+  const countFor = (date) => days[date]?.slots.length || 0;
+  const activeDate = dates.includes(chosenDate) ? chosenDate
+    : dates.find((date) => days[date]?.status === 'ready' && countFor(date) > 0) || dates[0];
+  const activeDay = days[activeDate];
+
+  function changePage(step) {
+    setOffset((value) => Math.min(Math.max(value + step * DAYS_PER_PAGE, 0), MAX_DAYS_AHEAD));
+    setChosenDate(null);
+    onSelect(null);
+  }
+
+  return <div className="reschedule-picker">
+    <DayStrip dates={dates} days={days} selected={activeDate} countFor={countFor}
+      onSelect={(date) => { setChosenDate(date); onSelect(null); }}
+      onPrevious={() => changePage(-1)} onNext={() => changePage(1)}
+      canGoBack={offset > 0} canGoForward={offset + DAYS_PER_PAGE <= MAX_DAYS_AHEAD} />
+    {(!activeDay || activeDay.status === 'loading') && <p role="status" className="admin-muted">Consultando horarios…</p>}
+    {activeDay?.status === 'error' && <div className="admin-alert">
+      <p role="alert">No pudimos consultar la disponibilidad.</p>
+      <button type="button" className="button button--secondary" onClick={retry}>Reintentar</button>
+    </div>}
+    {activeDay?.status === 'ready' && (activeDay.slots.length
+      ? <SlotPicker slots={activeDay.slots} selectedKey={selected ? slotKey(selected) : null}
+        onSelect={onSelect} disabled={disabled} />
+      : <p className="admin-muted">No hay horarios disponibles ese día.</p>)}
+  </div>;
+}
+
+/**
+ * Registrar una reserva en nombre de un cliente (CU29), por ejemplo cuando llama o pasa por el local.
+ * Tres pasos: elegir o crear el cliente, elegir servicio, día y hora, y revisar el resumen.
+ */
 export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRefresh }) {
   const formId = useId();
   const [step, setStep] = useState('SEARCH');
@@ -19,8 +75,9 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
   const [client, setClient] = useState(null);
   const [newClient, setNewClient] = useState(false);
   const [offeringId, setOfferingId] = useState('');
-  const [date, setDate] = useState(() => businessDate());
-  const [startsAt, setStartsAt] = useState('');
+  const [slot, setSlot] = useState(null);
+  // Cambia cuando un horario se ocupó, para volver a pedir los horarios del servicio elegido.
+  const [slotsVersion, setSlotsVersion] = useState(0);
   const [preview, setPreview] = useState(null);
   const [requestKey, setRequestKey] = useState(null);
   const [cashReceived, setCashReceived] = useState(false);
@@ -28,9 +85,10 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
   const [error, setError] = useState('');
 
   const offerings = useApi(listBookingOfferings, { enabled: step === 'SLOT' });
-  const loadStarts = useCallback((signal) => listBookingStarts(offeringId, date, signal), [offeringId, date]);
-  const starts = useApi(loadStarts, { enabled: step === 'SLOT' && Boolean(offeringId && date) });
+  const offering = offerings.data?.find((item) => item.id === offeringId);
+  const startsAt = slot?.startsAt ?? '';
   const requiresCash = Number(preview?.requiredPayment) > 0;
+  const dirty = Boolean(client || query.trim() || Object.values(form).some((value) => value.trim()));
 
   function go(next) {
     setError('');
@@ -41,12 +99,6 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
     setClient(value);
     setNewClient(created);
     go('SLOT');
-  }
-
-  function changeSlot(setValue, value) {
-    setValue(value);
-    setStartsAt('');
-    setError('');
   }
 
   async function submit(event) {
@@ -80,9 +132,9 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
         setStep('SEARCH');
       }
       if (['SLOT_UNAVAILABLE', 'SLOT_RESTRICTED', 'AGENDA_NOT_CONFIGURED', 'PAYMENT_CONDITIONS_CHANGED'].includes(cause.code)) {
-        setStartsAt('');
+        setSlot(null);
+        setSlotsVersion((value) => value + 1);
         setStep('SLOT');
-        starts.reload();
         onRefresh?.();
       }
       const uncertain = !cause.status || cause.status >= 500;
@@ -98,77 +150,72 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
 
   const canSubmit = step === 'SEARCH' ? query.trim().length >= 2
     : step === 'CREATE' ? Boolean(form.firstName.trim() && (form.phone.trim() || form.email.trim()))
-    : step === 'SLOT' ? !starts.loading && starts.data?.includes(startsAt)
+    : step === 'SLOT' ? Boolean(offeringId && startsAt)
     : !requiresCash || cashReceived;
   const labels = { SEARCH: 'Buscar', CREATE: 'Guardar cliente', SLOT: 'Revisar reserva', REVIEW: 'Confirmar reserva' };
 
-  return <Dialog title="Registrar reserva" onClose={onClose} busy={busy}
+  return <Dialog title="Registrar reserva" onClose={onClose} busy={busy} dirty={dirty} variant="fullscreen"
+    footerLayout="split" description={`Paso ${STEPS[step]} de 3 · ${STEP_NAMES[step]}`}
     footer={<>
       {step !== 'SEARCH' && <button type="button" className="button button--secondary" disabled={busy}
         onClick={() => go(step === 'REVIEW' ? 'SLOT' : 'SEARCH')}>Volver</button>}
       <button type="submit" form={formId} className="button button--primary" disabled={!canSubmit || busy}>
-        {busy ? 'Procesando…' : labels[step]}
+        {busy ? (step === 'SEARCH' ? 'Buscando…' : 'Guardando…') : labels[step]}
       </button>
     </>}>
     {error && <p role="alert" className="admin-alert">{error}</p>}
     {newClient && (step === 'SLOT' || step === 'REVIEW') &&
-      <p role="status">El cliente ya está guardado. La reserva se registra al confirmar.</p>}
+      <p role="status" className="admin-muted">El cliente ya está guardado. La reserva se registra al confirmar.</p>}
     <form id={formId} onSubmit={submit} className="staff-booking-form">
       {step === 'SEARCH' && <>
-        <label>Buscar cliente por nombre, teléfono o correo
-          <input data-autofocus value={query} maxLength={254} disabled={busy}
+        <label className="admin-field">Buscar cliente por nombre, teléfono o correo
+          <input type="search" data-autofocus value={query} maxLength={254} disabled={busy} autoComplete="off"
             onChange={(event) => { setQuery(event.target.value); setMatches(null); setError(''); }} />
         </label>
         {matches && <>
-          {matches.length === 0 && <p>No encontramos clientes coincidentes.</p>}
-          {matches.length > 0 && <ul aria-label="Clientes encontrados">{matches.map((match) =>
-            <li key={match.id}><button type="button" className="button button--secondary" disabled={busy}
+          {matches.length === 0 && <p className="admin-muted">No encontramos a nadie con esos datos.</p>}
+          {matches.length > 0 && <ul className="staff-client-results" aria-label="Clientes encontrados">{matches.map((match) =>
+            <li key={match.id}><button type="button" className="staff-client-result" disabled={busy}
+              aria-label={[match.name, match.phone, match.email].filter(Boolean).join(' · ')}
               onClick={() => selectClient(match, false)}>
-              {[match.name, match.phone, match.email].filter(Boolean).join(' · ')}
+              <strong>{match.name}</strong>
+              <span>{[match.phone, match.email].filter(Boolean).join(' · ')}</span>
             </button></li>)}</ul>}
           <button type="button" className="button button--secondary" disabled={busy}
             onClick={() => go('CREATE')}>Registrar un cliente nuevo</button>
         </>}
       </>}
       {step === 'CREATE' && <>
-        <p>Ingresá un teléfono o correo. Podés agendar al cliente aunque no tenga cuenta web.</p>
-        {[
-          ['firstName', 'Nombre', 'text', 100], ['lastName', 'Apellido', 'text', 100],
-          ['phone', 'Teléfono', 'tel', 32], ['email', 'Correo', 'email', 254],
-        ].map(([key, label, type, length]) => <label key={key}>{label}
-          <input type={type} maxLength={length} value={form[key]} disabled={busy} required={key === 'firstName'}
-            onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
-        </label>)}
+        <p className="admin-muted">Con un teléfono o un correo alcanza. Se puede agendar aunque no tenga cuenta en la web.</p>
+        <div className="staff-booking-fields">
+          {[
+            ['firstName', 'Nombre', 'text', 100, 'given-name'], ['lastName', 'Apellido', 'text', 100, 'family-name'],
+            ['phone', 'Teléfono', 'tel', 32, 'tel'], ['email', 'Correo', 'email', 254, 'email'],
+          ].map(([key, label, type, length, autoComplete]) => <label key={key} className="admin-field">{label}
+            <input type={type} maxLength={length} value={form[key]} disabled={busy} required={key === 'firstName'}
+              autoComplete={autoComplete} data-autofocus={key === 'firstName' || undefined}
+              onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
+          </label>)}
+        </div>
       </>}
       {step === 'SLOT' && <>
-        <p><strong>Cliente</strong> {client.name}</p>
-        <label>Servicio y profesional
+        <p className="staff-booking-client"><span>Cliente</span><strong>{client.name}</strong></p>
+        <label className="admin-field">Servicio y profesional
           <select value={offeringId} disabled={busy || offerings.loading}
-            onChange={(event) => changeSlot(setOfferingId, event.target.value)}>
-            <option value="">Seleccioná un servicio</option>
+            onChange={(event) => { setOfferingId(event.target.value); setSlot(null); setError(''); }}>
+            <option value="">Elegí un servicio</option>
             {offerings.data?.map((item) => <option key={item.id} value={item.id}>
               {item.serviceName} · {item.professionalName}
             </option>)}
           </select>
         </label>
-        {offerings.data?.length === 0 && <p>No hay servicios habilitados para reservar.</p>}
-        <label>Fecha
-          <input type="date" min={businessDate()} value={date} disabled={busy}
-            onChange={(event) => changeSlot(setDate, event.target.value)} />
-        </label>
-        <label>Horario disponible
-          <select value={startsAt} disabled={busy || starts.loading || !starts.data?.length}
-            onChange={(event) => setStartsAt(event.target.value)}>
-            <option value="">{starts.loading ? 'Cargando horarios…' : 'Seleccioná un horario'}</option>
-            {starts.data?.map((start) => <option key={start} value={start}>{start.slice(11, 16)}</option>)}
-          </select>
-        </label>
-        {offeringId && date && !starts.loading && starts.data?.length === 0 && <p>No hay horarios disponibles en esa fecha.</p>}
-        {(offerings.error || starts.error) && <p role="alert">
-          No pudimos consultar la disponibilidad.{' '}
-          <button type="button" className="button button--secondary"
-            onClick={offerings.error ? offerings.reload : starts.reload}>Reintentar</button>
-        </p>}
+        {offerings.data?.length === 0 && <p className="admin-muted">No hay servicios habilitados para reservar.</p>}
+        {offerings.error && <div className="admin-alert">
+          <p role="alert">No pudimos cargar los servicios.</p>
+          <button type="button" className="button button--secondary" onClick={offerings.reload}>Reintentar</button>
+        </div>}
+        {offering && <SlotChooser key={offering.id + ':' + slotsVersion} offering={offering}
+          selected={slot} onSelect={setSlot} disabled={busy} />}
       </>}
       {step === 'REVIEW' && <>
         <dl className="admin-summary">
@@ -185,7 +232,7 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
           <input type="checkbox" checked={cashReceived} disabled={busy}
             onChange={(event) => setCashReceived(event.target.checked)} />
           Confirmo que recibí {formatMoney(preview.requiredPayment)} en efectivo.
-        </label> : <p>La reserva quedará confirmada sin cobro registrado.</p>}
+        </label> : <p className="admin-muted">La reserva queda confirmada sin cobro registrado.</p>}
       </>}
     </form>
   </Dialog>;

@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminServicesPage from './AdminServicesPage.jsx';
 import { useAuth } from '../../../auth/AuthContext.jsx';
@@ -11,7 +11,13 @@ import {
   deactivateService,
 } from '../../../api/servicesApi.js';
 
+import { assignProfessionalService, listProfessionals } from '../../../api/professionalsApi.js';
+
 vi.mock('../../../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../../../api/professionalsApi.js', () => ({
+  listProfessionals: vi.fn(),
+  assignProfessionalService: vi.fn(),
+}));
 vi.mock('../../../api/servicesApi.js', () => ({
   listServices: vi.fn(),
   createService: vi.fn(),
@@ -33,6 +39,16 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
+
+beforeEach(() => {
+  listProfessionals.mockResolvedValue([]);
+});
+
+const ana = {
+  id: 'professional-1', name: 'Ana', services: [],
+  weeklySlots: [{ id: 'slot-1', weekday: 1, startTime: '09:00', endTime: '13:00', enabled: true }],
+};
+const sofia = { id: 'professional-2', name: 'Sofía', services: [], weeklySlots: [] };
 
 function renderPage(session = { isAuthenticated: true, role: 'ADMIN' }) {
   useAuth.mockReturnValue(session);
@@ -230,4 +246,70 @@ it('marca un servicio nuevo como de Jornada Especial', async () => {
   fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
   await screen.findByText('Servicio creado correctamente.');
   expect(createService).toHaveBeenCalledWith(expect.objectContaining({ name: 'Depilación', specialDay: true }));
+});
+
+it('calcula la seña con los atajos y avisa en vivo si supera el precio', async () => {
+  listServices.mockResolvedValue([]);
+  renderPage();
+  await screen.findByText(/Todavía no hay servicios/);
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo servicio' }));
+  fireEvent.change(screen.getByLabelText('Duración (minutos)'), { target: { value: '60' } });
+  fireEvent.change(screen.getByLabelText('Espera posterior (minutos)'), { target: { value: '10' } });
+  expect(screen.getByText(/Ocupa/).textContent).toBe('Ocupa 70 min en la agenda.');
+  fireEvent.change(screen.getByLabelText('Precio ($ UYU)'), { target: { value: '1000' } });
+  fireEvent.click(screen.getByRole('button', { name: '50 %' }));
+  expect(screen.getByLabelText('Seña ($ UYU)').value).toBe('500');
+  expect(screen.getByRole('button', { name: '50 %' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByText(/Resta/).textContent).toMatch(/Resta\s+\$\s*500,00 en el local/);
+  fireEvent.change(screen.getByLabelText('Seña ($ UYU)'), { target: { value: '1500' } });
+  expect(screen.getByText('La seña no puede superar el precio')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Guardar servicio' }).disabled).toBe(true);
+});
+
+it('después de crear un servicio ofrece publicarlo y asignarlo a quien lo hace', async () => {
+  listServices.mockResolvedValue([]);
+  listProfessionals.mockResolvedValue([ana, sofia]);
+  createService.mockResolvedValue(service);
+  publishService.mockResolvedValue({ ...service, status: 'PUBLISHED' });
+  assignProfessionalService.mockResolvedValue({ id: 'offering-1' });
+  renderPage();
+  await screen.findByText(/Todavía no hay servicios/);
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo servicio' }));
+  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Facial' } });
+  fireEvent.change(screen.getByLabelText('Duración (minutos)'), { target: { value: '60' } });
+  fireEvent.change(screen.getByLabelText('Precio ($ UYU)'), { target: { value: '1000' } });
+  fireEvent.change(screen.getByLabelText('Seña ($ UYU)'), { target: { value: '200' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'Nuevo servicio' }));
+
+  const dialog = await screen.findByRole('dialog', { name: '¿Quién lo hace?' });
+  expect(within(dialog).getByRole('button', { name: 'Publicar y asignar' }).disabled).toBe(true);
+  expect(within(dialog).getByText('En su horario de siempre')).toBeTruthy();
+  expect(within(dialog).getByText('Cuando abre el centro')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ana/ }));
+  listProfessionals.mockResolvedValue([{ ...ana, services: [{ id: 'offering-1', serviceId: 'service-1', enabled: true }] }, sofia]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Publicar y asignar' }));
+
+  expect(await screen.findByText('Facial ya se puede reservar con una profesional.')).toBeTruthy();
+  expect(publishService).toHaveBeenCalledWith('service-1');
+  expect(assignProfessionalService).toHaveBeenCalledWith('professional-1', 'service-1', 'GENERAL');
+  expect(screen.queryByRole('dialog', { name: '¿Quién lo hace?' })).toBeNull();
+  expect(screen.getByText('Lo hace: Ana')).toBeTruthy();
+  expect(screen.getByText('Publicado')).toBeTruthy();
+});
+
+it('la tarjeta avisa cuando nadie hace el servicio y no lo muestra a colaboradores', async () => {
+  listServices.mockResolvedValue([{ ...service, status: 'PUBLISHED' }]);
+  listProfessionals.mockResolvedValue([ana]);
+  renderPage();
+  expect(await screen.findByText('Nadie lo hace todavía.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir quién hace Facial' }));
+  expect(screen.getByRole('button', { name: 'Asignar' })).toBeTruthy();
+  cleanup();
+  listProfessionals.mockClear();
+
+  listServices.mockResolvedValue([{ ...service, status: 'PUBLISHED' }]);
+  renderPage({ isAuthenticated: true, role: 'COLLABORATOR', permissions: ['MANAGE_SERVICES'] });
+  await screen.findByRole('heading', { name: 'Facial' });
+  expect(listProfessionals).not.toHaveBeenCalled();
+  expect(screen.queryByText('Nadie lo hace todavía.')).toBeNull();
 });

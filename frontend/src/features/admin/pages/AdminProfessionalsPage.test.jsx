@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminProfessionalsPage from './AdminProfessionalsPage.jsx';
+import { centerSummary } from '../professionalAvailability.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import { listServices } from '../../../api/servicesApi.js';
 import { getAgenda } from '../../../api/agendaApi.js';
@@ -155,7 +156,7 @@ it('muestra cada servicio con sus propios horarios y cambia la lista al elegir p
   expect(within(corte).queryByText(/2035-06-25/)).toBeNull();
   expect(within(screen.getByRole('article', { name: 'Servicio Depilación' }))
     .getByText(/2035-06-25/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Profesional'), { target: { value: 'professional-2' } });
+  fireEvent.click(within(screen.getByRole('group', { name: 'Profesional' })).getByRole('button', { name: 'Pablo' }));
   expect(screen.queryByRole('article', { name: 'Servicio Depilación' })).toBeNull();
   expect(screen.getByRole('article', { name: 'Servicio Corte' })).toBeTruthy();
 });
@@ -266,14 +267,17 @@ it('borra una franja y permite agregar una fecha puntual desde la edición mensu
 it('guarda el horario habitual únicamente en el perfil profesional seleccionado', async () => {
   profiles.push(profile('professional-2', 'Pablo'));
   page();
-  await screen.findByRole('heading', { name: 'Horario habitual de Leniza' });
-  fireEvent.change(screen.getByLabelText('Profesional'), { target: { value: 'professional-2' } });
+  await screen.findByRole('heading', { level: 2, name: 'Leniza' });
+  fireEvent.click(within(screen.getByRole('group', { name: 'Profesional' })).getByRole('button', { name: 'Pablo' }));
+  fireEvent.click(screen.getByRole('tab', { name: /Horario habitual/ }));
   expect(screen.getByRole('heading', { name: 'Horario habitual de Pablo' })).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Vigente desde'), { target: { value: '2035-01-01' } });
-  fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
-  fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '12:00' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar horario habitual' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja' }));
+  const dialog = screen.getByRole('dialog', { name: 'Agregar franja habitual' });
+  fireEvent.change(within(dialog).getByLabelText('Día'), { target: { value: '2' } });
+  fireEvent.change(within(dialog).getByLabelText('Vigente desde'), { target: { value: '2035-01-01' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de fin'), { target: { value: '12:00' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar horario habitual' }));
   await screen.findByText('Horario habitual agregado.');
   expect(addProfessionalWeeklySlot).toHaveBeenCalledWith('professional-2', {
     weekday: 2, startTime: '09:00', endTime: '12:00',
@@ -285,7 +289,8 @@ it('borra una franja habitual confirmada y presenta las acciones sin viñetas', 
   profiles[0].weeklySlots = [{ id: 'slot-1', weekday: 1, startTime: '09:00:00',
     endTime: '13:00:00', effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
   page();
-  const list = await screen.findByRole('list', { name: 'Horario habitual' });
+  fireEvent.click(await screen.findByRole('tab', { name: /Horario habitual/ }));
+  const list = screen.getByRole('list', { name: 'Horario habitual' });
   expect(list.classList.contains('professional-slot-list')).toBe(true);
   fireEvent.click(within(list).getByRole('button', { name: 'Borrar' }));
   const dialog = screen.getByRole('dialog', { name: 'Borrar horario habitual' });
@@ -305,6 +310,11 @@ it('el colaborador solo ve y configura sus horarios sin opciones de agenda centr
     offering('offering-self', 'service-2', 'Depilación'),
   ])];
   page();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Mis horarios' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tu horario habitual' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: /Mi horario/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('heading', { level: 2, name: 'Pablo' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: /Mis servicios/ }));
   const card = await screen.findByRole('article', { name: 'Servicio Depilación' });
   expect(screen.queryByRole('button', { name: 'Asignar servicio' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Configurar agenda del centro' })).toBeNull();
@@ -319,4 +329,49 @@ it('el colaborador solo ve y configura sus horarios sin opciones de agenda centr
   expect(addServiceDatedWindow).toHaveBeenCalledWith('professional-self', 'offering-self', {
     startsAt: '2035-06-25T10:00', endsAt: '2035-06-25T13:00',
   });
+});
+
+it('crea la ficha en un modal y asigna con el horario de siempre si la profesional lo tiene', async () => {
+  eligible = [{ userId: 'user-9', email: 'sofia@correo.uy', role: 'COLLABORATOR' }];
+  profiles[0].weeklySlots = [{ id: 'slot-9', weekday: 1, startTime: '09:00:00', endTime: '13:00:00',
+    effectiveFrom: '2035-01-01', effectiveUntil: null, enabled: true }];
+  page();
+  await screen.findByRole('heading', { level: 2, name: 'Leniza' });
+  expect(screen.getByText(/en su horario de siempre/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Servicio publicado'), { target: { value: 'service-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar servicio' }));
+  await screen.findByText(/Servicio asignado/);
+  expect(assignProfessionalService).toHaveBeenCalledWith('professional-1', 'service-1', 'GENERAL');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva ficha' }));
+  const dialog = screen.getByRole('dialog', { name: 'Nueva ficha profesional' });
+  fireEvent.change(within(dialog).getByLabelText('Cuenta'), { target: { value: 'user-9' } });
+  fireEvent.change(within(dialog).getByLabelText('Nombre visible del profesional'), { target: { value: 'Sofía' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Crear ficha' }));
+  await screen.findByRole('heading', { level: 2, name: 'Sofía' });
+  expect(screen.queryByRole('dialog', { name: 'Nueva ficha profesional' })).toBeNull();
+  // Sin horario habitual, se asigna con el del centro.
+  expect(screen.getByText(/Se reserva «cuando abre el centro»/)).toBeTruthy();
+});
+
+it('muestra el error de una franja dentro del modal, sin cerrarlo', async () => {
+  addProfessionalWeeklySlot.mockRejectedValue(new Error('La franja se superpone con otra'));
+  page();
+  fireEvent.click(await screen.findByRole('tab', { name: /Horario habitual/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar franja' }));
+  const dialog = screen.getByRole('dialog', { name: 'Agregar franja habitual' });
+  fireEvent.change(within(dialog).getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
+  fireEvent.change(within(dialog).getByLabelText('Hora de fin'), { target: { value: '12:00' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar horario habitual' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('La franja se superpone con otra');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+it('resume el horario del centro juntando los días seguidos con el mismo horario', () => {
+  const slot = (weekday, startTime, endTime) => ({ weekday, startTime: startTime + ':00', endTime: endTime + ':00' });
+  expect(centerSummary([1, 2, 3, 4, 5].map((day) => slot(day, '09:00', '19:00')).concat(slot(6, '09:00', '13:00'))))
+    .toBe('Lunes a viernes 09:00–19:00; sábado 09:00–13:00');
+  expect(centerSummary([slot(1, '14:00', '18:00'), slot(1, '09:00', '12:00'), slot(2, '09:00', '12:00'),
+    slot(2, '14:00', '18:00'), slot(4, '10:00', '16:00')]))
+    .toBe('Lunes y martes 09:00–12:00 y 14:00–18:00; jueves 10:00–16:00');
 });

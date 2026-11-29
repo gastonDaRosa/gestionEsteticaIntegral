@@ -1,6 +1,17 @@
 // @ts-check
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
+/**
+ * URL absoluta de un archivo que sirve la API (por ejemplo, la foto de un servicio).
+ * La API devuelve rutas que empiezan con /api/v1; se resuelven contra el mismo servidor de la API.
+ * @param {string} path
+ */
+export function apiAssetUrl(path) {
+  if (!path) return '';
+  const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+  return new URL(path, new URL(API_BASE_URL, origin)).toString();
+}
+
 // Tiempo máximo de espera por pedido. Pasado este plazo se informa al usuario
 // en lugar de dejar la pantalla cargando indefinidamente.
 export const REQUEST_TIMEOUT_MS = 20000;

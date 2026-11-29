@@ -39,6 +39,24 @@ export function dateParts(isoDate) {
   };
 }
 
+/**
+ * Día o rango de días para leer de un vistazo: "jue 24 dic", "24 al 26 dic",
+ * "28 dic al 2 ene". El año se agrega solo si no es el actual o si el rango lo cruza.
+ */
+export function dayRangeLabel(startDate, endDate = startDate, today = businessDate()) {
+  const start = dateParts(startDate);
+  const end = dateParts(endDate || startDate);
+  const startYear = startDate.slice(0, 4);
+  const endYear = (endDate || startDate).slice(0, 4);
+  const thisYear = today.slice(0, 4);
+  const withYear = startYear !== endYear || startYear !== thisYear;
+  const year = (value) => (withYear ? ` ${value}` : '');
+  if (!endDate || endDate === startDate) return `${start.weekday} ${start.day} ${start.month}${year(startYear)}`;
+  if (startYear === endYear && start.month === end.month) return `${start.day} al ${end.day} ${end.month}${year(endYear)}`;
+  if (startYear === endYear) return `${start.day} ${start.month} al ${end.day} ${end.month}${year(endYear)}`;
+  return `${start.day} ${start.month}${year(startYear)} al ${end.day} ${end.month}${year(endYear)}`;
+}
+
 /** "lun 16 nov · 10:00" a partir de una fecha y hora local del negocio (sin zona). */
 export function shortAppointment(localDateTime) {
   const { weekday, day, month } = dateParts(localDateTime);

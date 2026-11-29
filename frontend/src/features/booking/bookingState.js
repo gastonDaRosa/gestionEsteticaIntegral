@@ -1,7 +1,8 @@
 // @ts-check
 // Cómo se presenta una reserva a la clienta: pasos, qué falta hacer y referencia corta.
 // Los textos y colores de cada estado están en bookingStatus.js (compartido con el panel).
-import { bookingTone, TONES } from './bookingStatus.js';
+import { bookingTone, paymentStatusLabel, TONES } from './bookingStatus.js';
+import { addDays, dateParts } from '../../utils/dates.js';
 
 export { bookingTone, TONES };
 
@@ -149,4 +150,51 @@ export function rescheduleConsequences(booking) {
     notes.push('Lo que ya pagaste sigue asociado a este turno.');
   }
   return notes;
+}
+
+/**
+ * Hasta cuándo la clienta puede cambiar el turno sola: 24 horas antes del inicio, como fecha y hora.
+ * Ejemplo: "lunes 30 de noviembre a las 10:00". En Uruguay no hay cambio de hora, así que alcanza con
+ * restar un día a la fecha local del turno.
+ * @param {string} startsAt fecha y hora local del negocio (sin zona)
+ */
+export function changeDeadlineLabel(startsAt) {
+  const { weekdayLong, day, monthLong } = dateParts(addDays(startsAt.slice(0, 10), -1));
+  return `${weekdayLong} ${day} de ${monthLong} a las ${startsAt.slice(11, 16)}`;
+}
+
+const METHOD_PHRASES = {
+  BANK_TRANSFER: 'por transferencia', MERCADO_PAGO: 'con Mercado Pago',
+};
+
+/**
+ * Resumen del pago en frases cortas, en lugar de cuatro filas sueltas (forma de pago, pago, precio, seña):
+ * qué pagó, cuánto le queda y dónde. Devuelve una o dos frases.
+ * @param {MyBooking} booking
+ * @param {(value: number) => string} money formato del importe
+ * @returns {string[]}
+ */
+export function paymentSummary(booking, money) {
+  const price = Number(booking.agreedPrice) || 0;
+  const upfront = Number(booking.requestedPaymentAmount ?? booking.agreedDeposit) || 0;
+  const closed = bookingTone(booking) === TONES.CLOSED;
+  const paid = booking.paymentStatus === 'APPROVED' || booking.paymentStatus === 'APPROVED_BUT_BLOCKED';
+  const phrase = METHOD_PHRASES[booking.paymentMethod];
+
+  if (booking.paymentMethod === 'CASH') return [`Pagás ${money(price)} en efectivo en el local.`];
+  if (booking.paymentMethod === 'NO_UPFRONT') return [`Pagás ${money(price)} en el local, el día del turno.`];
+  if (!phrase) return ['Turno con tu cuponera.'];
+  const full = upfront >= price;
+  if (paid) {
+    if (full) return [`Pagaste el total, ${money(upfront)}, ${phrase}.`];
+    const paidLine = `Pagaste ${money(upfront)} de seña ${phrase}.`;
+    return closed ? [paidLine] : [paidLine, `Te quedan ${money(price - upfront)} para pagar en el local.`];
+  }
+  if (booking.paymentStatus && booking.paymentStatus !== 'PENDING' && booking.paymentStatus !== 'PENDING_VALIDATION') {
+    return [`Precio del turno: ${money(price)}.`, `Pago: ${paymentStatusLabel(booking).toLowerCase()}.`];
+  }
+  if (closed) return [`Precio del turno: ${money(price)}.`];
+  if (full) return [`Para confirmar, pagás el total (${money(upfront)}) ${phrase}.`];
+  return [`Para confirmar, pagás ${money(upfront)} de seña ${phrase}.`,
+    `El resto (${money(price - upfront)}) lo pagás en el local.`];
 }

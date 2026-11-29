@@ -17,3 +17,14 @@ export const publishService = (id) =>
   apiRequest(`/admin/services/${id}/publish`, { method: 'POST' });
 export const deactivateService = (id) =>
   apiRequest(`/admin/services/${id}/deactivate`, { method: 'POST' });
+
+// Fotos del servicio (hasta 5; la primera es la portada). Los cambios se guardan al instante.
+export function uploadServiceImage(id, file) {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest(`/admin/services/${id}/images`, { method: 'POST', body });
+}
+export const reorderServiceImages = (id, imageIds) =>
+  apiRequest(`/admin/services/${id}/images/order`, { method: 'PUT', body: JSON.stringify({ imageIds }) });
+export const deleteServiceImage = (id, imageId) =>
+  apiRequest(`/admin/services/${id}/images/${imageId}`, { method: 'DELETE' });

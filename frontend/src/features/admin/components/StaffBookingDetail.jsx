@@ -74,8 +74,9 @@ export default function StaffBookingDetail({ entry, now, onClose, onChanged, onS
 
   return <Dialog title={item?.clientName ?? 'Detalle de la reserva'} onClose={onClose} busy={checking}
     footer={item && <>
-      {!hasStarted && data.canCancel && <button className="button button--danger" type="button" disabled={checking}
-        onClick={() => openAction('canCancel')}>Cancelar reserva</button>}
+      {/* Lo frecuente a la derecha y lo destructivo aparte, a la izquierda y sin relleno. */}
+      {!hasStarted && data.canCancel && <button className="button button--danger-quiet booking-detail__cancel" type="button"
+        disabled={checking} onClick={() => openAction('canCancel')}>Cancelar reserva</button>}
       <TransferProofButtons item={item} onView={(selected, index, total) => setProof({ proof: selected, index, total })} />
       {!hasStarted && data.canReschedule && <button className="button button--primary" type="button" disabled={checking}
         onClick={() => openAction('canReschedule')}>Reprogramar</button>}
@@ -83,9 +84,9 @@ export default function StaffBookingDetail({ entry, now, onClose, onChanged, onS
         onClick={() => openAction('canResolvePending')}>Resolver en Pendientes</button>}
     </>}>
     {loading && <p role="status">Cargando detalle…</p>}
-    {message && <p role="alert">{message}</p>}
+    {message && <p role="alert" className="admin-alert">{message}</p>}
     {changed && !message && <p role="status">La reserva cambió desde la consulta de la agenda.</p>}
-    {(error || (!item && message)) && <div>
+    {(error || (!item && message)) && <div className="admin-alert">
       {error && <p role="alert">No pudimos cargar el detalle de la reserva.</p>}
       <button className="button button--secondary" type="button" onClick={() => { setMessage(''); reload(); }}>Reintentar</button>
     </div>}

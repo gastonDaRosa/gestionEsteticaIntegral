@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext.jsx';
 import {
   createService,
@@ -17,6 +17,11 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import InfoTip from '../../../components/ui/InfoTip.jsx';
 import '../../../styles/admin-services.css';
 import Toast from '../components/Toast.jsx';
+import ServiceStaffDialog from '../components/ServiceStaffDialog.jsx';
+import ServicePhotosDialog from '../components/ServicePhotosDialog.jsx';
+import { apiAssetUrl } from '../../../api/httpClient.js';
+import { listProfessionals } from '../../../api/professionalsApi.js';
+import { professionalsFor } from '../professionalAvailability.js';
 
 const money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU' });
 const statusLabels = { DRAFT: 'Borrador', PUBLISHED: 'Publicado', INACTIVE: 'Inactivo' };
@@ -30,11 +35,47 @@ const STATUS_FILTERS = [
 
 const statusTones = { DRAFT: 'warning', PUBLISHED: 'success', INACTIVE: 'neutral' };
 
+const DEPOSIT_SHORTCUTS = [[0, 'Sin seña'], [0.25, '25 %'], [0.5, '50 %']];
+
+/** Seña sugerida: porcentaje del precio, redondeado a pesos enteros. */
+const depositFor = (price, share) => String(Math.round(Number(price) * share));
+
+function NumberField({ name, label, value, onChange, error, hint, children, ...attributes }) {
+  const hintId = hint ? `hint-${name}` : undefined;
+  return <div className="service-field">
+    <label htmlFor={`service-${name}`}>{label}</label>
+    <input id={`service-${name}`} name={name} type="number" required inputMode="decimal" {...attributes}
+      value={value} onChange={(event) => onChange(event.target.value)}
+      aria-invalid={Boolean(error)}
+      aria-describedby={[error ? `error-${name}` : null, hintId].filter(Boolean).join(' ') || undefined} />
+    {children}
+    {hint && <small id={hintId} className="service-hint">{hint}</small>}
+    {error && <span id={`error-${name}`} className="service-error">{error}</span>}
+  </div>;
+}
+
+/**
+ * Formulario en tres bloques (qué es, tiempo y precio) y lo que se usa poco plegado en
+ * "Más opciones". Precio, seña y tiempos son controlados para mostrar el cálculo en vivo.
+ */
 function ServiceForm({ service, defaults, onSave, onCancel, saving, error, fieldErrors }) {
   const values = service ?? defaults;
   const title = service ? 'Editar servicio' : 'Nuevo servicio';
-  // Los campos no son controlados: basta con saber si el usuario tocó alguno.
+  // Basta con saber si el usuario tocó algún campo para pedir confirmación al cerrar.
   const [dirty, setDirty] = useState(false);
+  const [duration, setDuration] = useState(String(values?.durationMinutes ?? ''));
+  const [waiting, setWaiting] = useState(String(values?.waitingMinutes ?? 0));
+  const [price, setPrice] = useState(String(values?.currentPrice ?? ''));
+  const [deposit, setDeposit] = useState(String(values?.currentDeposit ?? ''));
+
+  const priceNumber = Number(price);
+  const depositNumber = Number(deposit);
+  const hasPrice = price !== '' && Number.isFinite(priceNumber);
+  const hasDeposit = deposit !== '' && Number.isFinite(depositNumber);
+  const depositTooHigh = hasPrice && hasDeposit && depositNumber > priceNumber;
+  const depositError = fieldErrors.currentDeposit || (depositTooHigh ? 'La seña no puede superar el precio' : '');
+  const occupied = Number(duration) > 0 ? Number(duration) + (Number(waiting) || 0) : 0;
+  const moreOpen = Boolean(values?.conditions || values?.specialDay);
 
   function submit(event) {
     event.preventDefault();
@@ -42,14 +83,19 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
     // Los decimales viajan como texto para conservar su precisión hasta BigDecimal.
     onSave({
       name: data.get('name').trim(),
-      durationMinutes: Number(data.get('durationMinutes')),
-      currentPrice: data.get('currentPrice'),
-      currentDeposit: data.get('currentDeposit'),
+      durationMinutes: Number(duration),
+      currentPrice: price,
+      currentDeposit: deposit,
       description: data.get('description'),
       conditions: data.get('conditions'),
-      waitingMinutes: Number(data.get('waitingMinutes')),
+      waitingMinutes: Number(waiting),
       specialDay: data.get('specialDay') === 'on',
     });
+  }
+
+  function chooseShare(share) {
+    setDeposit(share === 0 ? '0' : depositFor(price, share));
+    setDirty(true);
   }
 
   return (
@@ -57,51 +103,85 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
       description="Los cambios se aplican al catálogo y no modifican las reservas existentes.">
       <form className="service-form" onSubmit={submit} aria-label={title} onChange={() => setDirty(true)}>
         <fieldset disabled={saving}>
-          <legend className="sr-only">Datos del servicio</legend>
-          {[
-            ['name', 'Nombre', 'text', { maxLength: 150 }],
-            ['durationMinutes', 'Duración (minutos)', 'number', { min: 1, max: 2147483647, step: 1 }],
-            ['waitingMinutes', 'Espera posterior (minutos)', 'number', { min: 0, max: 1440, step: 1 }],
-            ['currentPrice', 'Precio ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
-            ['currentDeposit', 'Seña ($ UYU)', 'number', { min: 0, max: '9999999999.99', step: '0.01' }],
-          ].map(([name, label, type, attributes]) => (
-            <div className="service-field" key={name}>
-              <label htmlFor={`service-${name}`}>{label}</label>
-              <input
-                id={`service-${name}`}
-                name={name}
-                type={type}
-                required
-                {...attributes}
-                data-autofocus={name === 'name' ? true : undefined}
-                defaultValue={values?.[name] ?? (name === 'waitingMinutes' ? 0 : '')}
-                aria-invalid={Boolean(fieldErrors[name])}
-                aria-describedby={fieldErrors[name] ? `error-${name}` : undefined}
-              />
-              {fieldErrors[name] && (
-                <span id={`error-${name}`} className="service-error">
-                  {fieldErrors[name]}
-                </span>
-              )}
-            </div>
-          ))}
-          {['description', 'conditions'].map((name) => <div className="service-field" key={name}>
-            <label htmlFor={'service-' + name}>{name === 'description' ? 'Descripción' : 'Condiciones vigentes'}</label>
-            <textarea id={'service-' + name} name={name} maxLength={4000} rows={3}
-              defaultValue={values?.[name] || ''} aria-invalid={Boolean(fieldErrors[name])} />
-            {fieldErrors[name] && <span className="service-error">{fieldErrors[name]}</span>}
-          </div>)}
-          <div className="service-flag">
-            <label htmlFor="service-specialDay">
-              <input id="service-specialDay" name="specialDay" type="checkbox" defaultChecked={Boolean(values?.specialDay)} />
-              Servicio de Jornada Especial
-            </label>
-            <InfoTip label="Qué es un servicio de Jornada Especial">
-              Solo se reserva dentro de una jornada especial de Horarios del centro, en bloques de su duración más la espera.
-            </InfoTip>
+          <legend>Qué es</legend>
+          <div className="service-field service-field--wide">
+            <label htmlFor="service-name">Nombre</label>
+            <input id="service-name" name="name" type="text" required maxLength={150} data-autofocus
+              defaultValue={values?.name ?? ''} aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? 'error-name' : undefined} />
+            {fieldErrors.name && <span id="error-name" className="service-error">{fieldErrors.name}</span>}
+          </div>
+          <div className="service-field service-field--wide">
+            <label htmlFor="service-description">Descripción</label>
+            <textarea id="service-description" name="description" maxLength={4000} rows={3}
+              defaultValue={values?.description || ''} aria-invalid={Boolean(fieldErrors.description)} />
+            {fieldErrors.description && <span className="service-error">{fieldErrors.description}</span>}
           </div>
         </fieldset>
-        <p>Los medios de pago se administran en la configuración de pagos.</p>
+
+        <fieldset disabled={saving}>
+          <legend>Tiempo</legend>
+          <NumberField name="durationMinutes" label="Duración (minutos)" min={1} max={2147483647} step={1}
+            inputMode="numeric" value={duration} onChange={setDuration} error={fieldErrors.durationMinutes} />
+          <NumberField name="waitingMinutes" label="Espera posterior (minutos)" min={0} max={1440} step={1}
+            inputMode="numeric" value={waiting} onChange={setWaiting} error={fieldErrors.waitingMinutes}
+            hint="Para limpiar o preparar la sala antes del próximo turno." />
+          {occupied > 0 && <p className="service-summary service-field--wide">
+            Ocupa <strong>{occupied} min</strong> en la agenda.
+          </p>}
+        </fieldset>
+
+        <fieldset disabled={saving}>
+          <legend>Precio</legend>
+          <NumberField name="currentPrice" label="Precio ($ UYU)" min={0} max="9999999999.99" step="0.01"
+            value={price} onChange={setPrice} error={fieldErrors.currentPrice} />
+          <NumberField name="currentDeposit" label="Seña ($ UYU)" min={0} max="9999999999.99" step="0.01"
+            value={deposit} onChange={setDeposit} error={depositError}>
+            <div className="deposit-shortcuts" role="group" aria-label="Seña rápida">
+              {DEPOSIT_SHORTCUTS.map(([share, label]) => {
+                const target = share === 0 ? '0' : depositFor(price, share);
+                return <button key={label} type="button" className="deposit-shortcut"
+                  aria-pressed={hasDeposit && hasPrice && depositNumber === Number(target)}
+                  disabled={share > 0 && !(priceNumber > 0)} onClick={() => chooseShare(share)}>
+                  {label}
+                </button>;
+              })}
+            </div>
+          </NumberField>
+          {hasPrice && hasDeposit && !depositTooHigh && <p className="service-summary service-field--wide"
+            aria-live="polite">
+            {depositNumber === 0
+              ? <>Sin seña: se paga <strong>{money.format(priceNumber)}</strong> en el local.</>
+              : <>Seña de <strong>{money.format(depositNumber)}</strong> para reservar. Resta{' '}
+                <strong>{money.format(priceNumber - depositNumber)}</strong> en el local.</>}
+          </p>}
+        </fieldset>
+
+        <details className="service-more" open={moreOpen}>
+          <summary>Más opciones</summary>
+          <fieldset disabled={saving}>
+            <legend className="sr-only">Más opciones</legend>
+            <div className="service-field service-field--wide">
+              <label htmlFor="service-conditions">Condiciones vigentes</label>
+              <textarea id="service-conditions" name="conditions" maxLength={4000} rows={3}
+                defaultValue={values?.conditions || ''} aria-invalid={Boolean(fieldErrors.conditions)} />
+              {fieldErrors.conditions && <span className="service-error">{fieldErrors.conditions}</span>}
+            </div>
+            <div className="service-flag">
+              <label htmlFor="service-specialDay">
+                <input id="service-specialDay" name="specialDay" type="checkbox" defaultChecked={Boolean(values?.specialDay)} />
+                Servicio de Jornada Especial
+              </label>
+              <InfoTip label="Qué es un servicio de Jornada Especial">
+                Solo se reserva dentro de una jornada especial de Horarios del centro, en bloques de su duración más la espera.
+              </InfoTip>
+            </div>
+          </fieldset>
+        </details>
+        <p className="service-payments-note">
+          Los medios de pago (efectivo, transferencia, Mercado Pago) se eligen en{' '}
+          <Link to="/admin/pagos">Pagos</Link>.
+        </p>
         {error && (
           <p className="service-error admin-alert" role="alert">
             {error}
@@ -111,7 +191,7 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
           <Button variant="secondary" data-dialog-dismiss disabled={saving}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || depositTooHigh}>
             {saving ? 'Guardando…' : 'Guardar servicio'}
           </Button>
         </div>
@@ -154,7 +234,26 @@ function StatusChangeDialog({ confirmation, saving, error, onConfirm, onClose })
   );
 }
 
-function ServicesContent() {
+/** En la tarjeta: quién hace el servicio, o qué falta para que se pueda reservar. */
+function ServiceStaffLine({ service, professionals, disabled, onAssign }) {
+  if (!professionals || service.status === 'INACTIVE') return null;
+  const staff = professionalsFor(professionals, service.id);
+  if (staff.length > 0) {
+    return <p className="service-staff">
+      <Icon name="person" size={16} />
+      <span>Lo {staff.length === 1 ? 'hace' : 'hacen'}: {staff.map((item) => item.name).join(', ')}</span>
+      <button type="button" className="service-staff__more" disabled={disabled} onClick={onAssign}
+        aria-label={`Sumar profesionales a ${service.name}`}>Sumar</button>
+    </p>;
+  }
+  return <div className="service-staff service-staff--missing">
+    <span><strong>Nadie lo hace todavía.</strong> Las clientas no lo pueden reservar.</span>
+    <Button variant="secondary" disabled={disabled} onClick={onAssign}
+      aria-label={`Elegir quién hace ${service.name}`}>Elegir quién lo hace</Button>
+  </div>;
+}
+
+function ServicesContent({ isAdmin }) {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -169,6 +268,10 @@ function ServicesContent() {
   const [confirmation, setConfirmation] = useState(null);
   const [actionError, setActionError] = useState('');
   const [filter, setFilter] = useState('ALL');
+  // Quién hace cada servicio. null: no se sabe (colaborador o no se pudo cargar) y no se muestra.
+  const [professionals, setProfessionals] = useState(null);
+  const [staffing, setStaffing] = useState(null);
+  const [photosFor, setPhotosFor] = useState(null);
 
   function requestStatusChange(service, action) {
     setNotice('');
@@ -192,6 +295,9 @@ function ServicesContent() {
           : 'Servicio desactivado correctamente.'
       );
       setConfirmation(null);
+      // Publicado pero sin nadie que lo haga, todavía no se puede reservar: se ofrece elegir quién.
+      if (confirmation.action === 'publish' && professionals
+        && professionalsFor(professionals, result.id).length === 0) setStaffing({ service: result });
     } catch (error) {
       if ([401, 403].includes(error.status)) {
         setLoadError(error);
@@ -204,10 +310,16 @@ function ServicesContent() {
     }
   }
 
+  // Solo administración asigna profesionales; si la lista falla, la pantalla sigue sin esa información.
+  const loadProfessionals = useCallback((signal) => (isAdmin
+    ? listProfessionals(signal).then((data) => { if (!signal?.aborted) setProfessionals(data); }, () => {})
+    : Promise.resolve()), [isAdmin]);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
+    loadProfessionals(controller.signal);
     listServices(controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setServices(data);
@@ -219,7 +331,7 @@ function ServicesContent() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, loadProfessionals]);
 
   function openForm(service, copyFrom = null) {
     setEditing(service);
@@ -231,9 +343,9 @@ function ServicesContent() {
 
   async function save(data) {
     if (saving) return;
+    // El formulario ya lo avisa en vivo; esto cubre un envío con Enter antes de que se vea.
     if (Number(data.currentDeposit) > Number(data.currentPrice)) {
-      if (editing) setSaveError('La seña no puede superar el precio');
-      else setFieldErrors({ currentDeposit: 'La seña no puede superar el precio' });
+      setFieldErrors({ currentDeposit: 'La seña no puede superar el precio' });
       return;
     }
     if (!data.name) {
@@ -252,6 +364,8 @@ function ServicesContent() {
       );
       setNotice(editing ? 'Servicio actualizado correctamente.' : 'Servicio creado correctamente.');
       setEditing(undefined);
+      // Un servicio nuevo todavía no se puede reservar: se ofrece el último paso enseguida.
+      if (!editing && professionals) setStaffing({ service: result, fresh: true });
     } catch (error) {
       if ([401, 403].includes(error.status)) {
         setLoadError(error);
@@ -263,6 +377,20 @@ function ServicesContent() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function photosChanged(serviceId, images) {
+    setServices((current) => current.map((item) => (item.id === serviceId ? { ...item, images } : item)));
+  }
+
+  function replaceService(result) {
+    setServices((current) => current.map((item) => (item.id === result.id ? result : item)));
+  }
+
+  async function staffChanged(result, message) {
+    replaceService(result);
+    await loadProfessionals();
+    if (message) setNotice(message);
   }
 
   const visible = filter === 'ALL' ? services : services.filter((item) => item.status === filter);
@@ -312,6 +440,8 @@ function ServicesContent() {
             <ul className="service-list" aria-label="Servicios registrados">
               {visible.map((service) => (
                 <li key={service.id} className="service-card">
+                  {service.images?.[0] && <img className="service-card__cover" src={apiAssetUrl(service.images[0].url)}
+                    alt="" loading="lazy" />}
                   <div>
                     <h2>{service.name}</h2>
                     <StatusBadge tone={statusTones[service.status] || 'neutral'}>
@@ -331,6 +461,8 @@ function ServicesContent() {
                         <dd>{money.format(service.currentDeposit)}</dd>
                       </div>
                     </dl>
+                    <ServiceStaffLine service={service} professionals={professionals}
+                      disabled={saving} onAssign={() => setStaffing({ service })} />
                   </div>
                   <div className="service-actions">
                     <Button
@@ -340,6 +472,15 @@ function ServicesContent() {
                       aria-label={`Editar ${service.name}`}
                     >
                       Editar
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setPhotosFor(service.id)}
+                      disabled={saving}
+                      aria-label={`Fotos de ${service.name}`}
+                    >
+                      <Icon name="image" size={18} />
+                      Fotos{service.images?.length ? ` (${service.images.length})` : ''}
                     </Button>
                     <Button
                       variant="ghost"
@@ -384,6 +525,23 @@ function ServicesContent() {
               onClose={() => setConfirmation(null)}
             />
           )}
+          {staffing && professionals && (
+            <ServiceStaffDialog
+              key={staffing.service.id}
+              service={services.find((item) => item.id === staffing.service.id) ?? staffing.service}
+              professionals={professionals}
+              fresh={staffing.fresh}
+              onChanged={staffChanged}
+              onClose={() => setStaffing(null)}
+            />
+          )}
+          {photosFor && (
+            <ServicePhotosDialog
+              service={services.find((item) => item.id === photosFor)}
+              onChanged={photosChanged}
+              onClose={() => setPhotosFor(null)}
+            />
+          )}
           {editing !== undefined && (
             <ServiceForm
               key={editing?.id || 'new'}
@@ -416,5 +574,5 @@ export default function AdminServicesPage() {
         <Button to="/mi-cuenta">Volver a mi cuenta</Button>
       </section>
     );
-  return <ServicesContent />;
+  return <ServicesContent isAdmin={role === 'ADMIN'} />;
 }

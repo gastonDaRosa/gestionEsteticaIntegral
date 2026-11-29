@@ -35,9 +35,9 @@ async function search() {
 async function reviewSlot() {
   await screen.findByRole('option', { name: 'Facial · Leniza' });
   fireEvent.change(screen.getByLabelText('Servicio y profesional'), { target: { value: offering.id } });
-  fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2035-08-08' } });
-  await screen.findByRole('option', { name: '10:00' });
-  fireEvent.change(screen.getByLabelText('Horario disponible'), { target: { value: start } });
+  // Misma tira de días y horarios que la reserva de la clienta.
+  expect(await screen.findByRole('group', { name: 'Días' })).toBeTruthy();
+  fireEvent.click((await screen.findAllByRole('button', { name: '10:00' }))[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Revisar reserva' }));
   await screen.findByText('Importe requerido al confirmar');
 }
@@ -82,7 +82,8 @@ it('conserva el cliente dado de alta si se ocupa el horario antes de confirmar',
 
   expect(await screen.findByRole('alert')).toHaveTextContent('El horario ya está ocupado');
   expect(screen.getByRole('status')).toHaveTextContent('El cliente ya está guardado');
-  expect(await screen.findByRole('option', { name: '10:00' })).toBeTruthy();
+  expect((await screen.findAllByRole('button', { name: '10:00' })).length).toBeGreaterThan(0);
+  expect(screen.getByRole('button', { name: 'Revisar reserva' })).toBeDisabled();
   expect(createBookingClient).toHaveBeenCalledTimes(1);
   expect(onSaved).not.toHaveBeenCalled();
 });

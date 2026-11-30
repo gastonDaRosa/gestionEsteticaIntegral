@@ -220,6 +220,20 @@ it('Pendientes exige un motivo propio al rechazar con "Otro motivo"', async () =
   expect(approveTransfer).not.toHaveBeenCalled();
 });
 
+it('si otra persona ya resolvió la transferencia, lo explica y actualiza la bandeja', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  getStaffBookings.mockResolvedValueOnce([transfer]).mockResolvedValueOnce([]);
+  rejectTransfer.mockRejectedValue(Object.assign(new Error('La transferencia ya no está pendiente'),
+    { status: 422, code: 'TRANSFER_NOT_PENDING' }));
+  const refreshPending = renderInPanel(<AdminPendingPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rechazar turno de Bea Gómez' }));
+  fireEvent.submit(screen.getByRole('form', { name: 'Rechazar comprobante' }));
+  expect(await screen.findByText('La transferencia ya no está pendiente')).toBeTruthy();
+  await waitFor(() => expect(getStaffBookings).toHaveBeenCalledTimes(2));
+  expect(refreshPending).toHaveBeenCalled();
+  expect(screen.queryByRole('article', { name: 'Turno de Bea Gómez' })).toBeNull();
+});
+
 it('Pendientes filtra por tipo y el colaborador no ve transferencias', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   // El filtro por medio de pago aparece recién con más de cinco pendientes.

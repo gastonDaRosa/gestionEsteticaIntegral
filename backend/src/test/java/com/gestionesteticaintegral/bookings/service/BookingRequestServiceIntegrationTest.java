@@ -1016,7 +1016,7 @@ class BookingRequestServiceIntegrationTest {
         assertThat(beforeReview.proofs()).extracting(TransferProofSummary::reviewStatus)
                 .containsExactly(PaymentProofStatus.PENDING);
         transferReviews.approve(admin, approvedProof);
-        transferReviews.reject(rejectedProof, "El monto no coincide");
+        transferReviews.reject(admin, rejectedProof, "El monto no coincide");
 
         // Revisadas: ya no hay comprobante por aprobar, pero se siguen listando con su estado.
         var approvedItem = historyItem(admin, approved.bookingId());

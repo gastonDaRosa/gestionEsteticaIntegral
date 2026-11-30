@@ -29,6 +29,8 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
 
     Optional<Client> findByUserId(UUID userId);
 
+    java.util.List<Client> findByUserIdIn(java.util.Collection<UUID> userIds);
+
     /** Serializes autonomous requests and retries from the same client. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Client c where c.id = :clientId")

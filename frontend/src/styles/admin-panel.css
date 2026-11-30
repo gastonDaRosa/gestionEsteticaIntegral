@@ -1334,6 +1334,10 @@ html:has(.save-bar--floating) { scroll-padding-bottom: 11rem; }
 .proof-states div { display: flex; align-items: center; gap: 0.4rem; }
 .proof-states dt { font-size: 0.875rem; color: var(--color-muted); }
 .proof-states dd { margin: 0; }
+/* Historial de comprobantes: el detalle se achica y los textos largos envuelven sin empujar los botones. */
+.admin-proof-details { min-width: 0; flex: 1 1 auto; }
+.admin-proof-details + .booking-pending-actions { flex-shrink: 0; }
+.admin-proof-rejection { overflow-wrap: anywhere; white-space: pre-line; }
 .admin-check { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
 .admin-check input { width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; flex: none; }
 

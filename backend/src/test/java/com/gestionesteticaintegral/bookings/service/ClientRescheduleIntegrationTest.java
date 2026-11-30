@@ -18,11 +18,14 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -81,6 +84,7 @@ class ClientRescheduleIntegrationTest {
     @Autowired Clock agendaClock;
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
@@ -314,6 +318,56 @@ class ClientRescheduleIntegrationTest {
         mvc.perform(post(url + "/reschedule").contentType(MediaType.APPLICATION_JSON)
                         .content(body("2037-04-22T14:00:00", "2037-04-22T16:00:00")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** Issue #37: fallo real al escribir en PostgreSQL, tanto en CU15 como en CU31. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void persistenceFailureDuringReschedulePreservesOriginalSlotAndLeavesDestinationFree(boolean administrative) {
+        var fixture = fixture(LocalDateTime.of(2037, 5, administrative ? 5 : 4, 10, 0));
+        var bookingId = book(fixture);
+        confirm(bookingId);
+        var actor = administrative ? createAdmin() : fixture.userId();
+        var destination = fixture.startsAt().withHour(14);
+        var before = load(bookingId);
+        var beforeAudits = auditLogs.findByEntityId(bookingId).size();
+        var beforeNotices = noticesFor(bookingId);
+
+        // Solo afecta la reserva sintética de esta prueba en el contenedor efímero.
+        jdbc.execute("CREATE FUNCTION qa37_fail_reschedule() RETURNS trigger AS $$ BEGIN "
+                + "RAISE EXCEPTION 'QA37 simulated booking persistence failure'; END $$ LANGUAGE plpgsql");
+        jdbc.execute("CREATE TRIGGER qa37_fail_reschedule BEFORE UPDATE OF starts_at ON bookings FOR EACH ROW "
+                + "WHEN (OLD.id = '" + bookingId + "') EXECUTE FUNCTION qa37_fail_reschedule()");
+        try {
+            assertThatThrownBy(() -> {
+                if (administrative) {
+                    staffReschedules.reschedule(actor, Role.ADMIN, bookingId, request(fixture.startsAt(), destination));
+                } else {
+                    reschedules.rescheduleOwn(actor, bookingId, request(fixture.startsAt(), destination));
+                }
+            }).hasStackTraceContaining("QA37 simulated booking persistence failure");
+        } finally {
+            jdbc.execute("DROP TRIGGER qa37_fail_reschedule ON bookings");
+            jdbc.execute("DROP FUNCTION qa37_fail_reschedule()");
+        }
+
+        var after = load(bookingId);
+        assertThat(after.getStartsAt()).isEqualTo(before.getStartsAt());
+        assertThat(after.getEndsAt()).isEqualTo(before.getEndsAt());
+        assertThat(after.getStatus()).isEqualTo(before.getStatus());
+        assertThat(after.getHeldUntil()).isEqualTo(before.getHeldUntil());
+        assertThat(after.getClientRescheduleCount()).isEqualTo(before.getClientRescheduleCount());
+        assertThat(auditLogs.findByEntityId(bookingId)).hasSize(beforeAudits);
+        assertThat(noticesFor(bookingId)).isEqualTo(beforeNotices);
+
+        // Verificación funcional: el turno original sigue ocupado y el destino puede reservarse.
+        var anotherClient = createClient();
+        assertThatThrownBy(() -> requests.request(new BookingRequestCommand(anotherClient, fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null)))
+                .isInstanceOf(ConflictException.class);
+        assertThat(requests.request(new BookingRequestCommand(anotherClient, fixture.offeringId(),
+                destination, PaymentMethod.BANK_TRANSFER, UUID.randomUUID(), null, null)).status())
+                .isEqualTo(BookingStatus.PENDING_PAYMENT);
     }
 
     private static BookingReschedule.Request request(LocalDateTime expected, LocalDateTime start) {

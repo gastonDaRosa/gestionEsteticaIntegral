@@ -1,6 +1,8 @@
 name: Deploy backend
 
-# Despliega cuando llega código del backend a main (o a mano desde la pestaña Actions)
+# Despliega cuando llega código del backend a dev o a main (o a mano desde la pestaña Actions).
+# main va al environment "testing" y cualquier otra rama a "dev". Cada environment de
+# GitHub tiene sus propias variables y su AZURE_CLIENT_ID; si no los define, se usan los del repo.
 on:
   push:
     branches: [main,dev]
@@ -11,7 +13,7 @@ on:
 
 # Nunca dos despliegues a la vez
 concurrency:
-  group: deploy-backend
+  group: deploy-backend-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -21,13 +23,16 @@ permissions:
 
 env:
   IMAGE: ghcr.io/pablogallardoort/estetica-backend
-  RESOURCE_GROUP: gestion-estetica-integral
-  CONTAINER_APP: estetica-backend
 
 jobs:
   deploy:
     name: Build y deploy
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'testing' || 'dev' }}
+    env:
+      # Si el environment no define la variable, queda el valor del ambiente de dev
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'gestion-estetica-integral' }}
+      CONTAINER_APP: ${{ vars.BACKEND_CONTAINER_APP || 'estetica-backend' }}
     steps:
       - uses: actions/checkout@v4
 

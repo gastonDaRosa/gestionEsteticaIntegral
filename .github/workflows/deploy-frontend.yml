@@ -1,6 +1,8 @@
 name: Deploy frontend
 
-# Publica el frontend en el "static website" de un Storage Account de Azure
+# Publica el frontend en el "static website" de un Storage Account de Azure.
+# main va al environment "testing" y cualquier otra rama a "dev"; las variables
+# (FRONTEND_STORAGE_ACCOUNT, VITE_*) y AZURE_CLIENT_ID salen de ese environment o, si no están, del repo.
 on:
   push:
     branches: [main,dev]
@@ -10,20 +12,20 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-frontend
+  group: deploy-frontend-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
   id-token: write # login a Azure por OIDC con la managed identity
 
-env:
-  STORAGE_ACCOUNT: ${{ vars.FRONTEND_STORAGE_ACCOUNT }}
-
 jobs:
   deploy:
     name: Build y deploy
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'testing' || 'dev' }}
+    env:
+      STORAGE_ACCOUNT: ${{ vars.FRONTEND_STORAGE_ACCOUNT }}
     defaults:
       run:
         working-directory: frontend

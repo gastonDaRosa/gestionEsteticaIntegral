@@ -34,7 +34,8 @@ La verificación en Azure de la issue #24 está en
   enlaces de calendario, los comprobantes enviados, solo para ver o descargar.
 - **Comprobantes** (menú solo ADMIN, `/admin/comprobantes`): todos los
   comprobantes, 20 por página, filtrables por estado del comprobante y de la
-  reserva. Cambiar un filtro vuelve a la primera página. Orden: envío más
+  reserva. En los rechazados se muestra quién lo rechazó y el motivo, o "No
+  registrado" si el registro histórico no lo tiene. Cambiar un filtro vuelve a la primera página. Orden: envío más
   reciente primero y, a igual fecha, por identificador.
 
 El historial de Agenda no usa esta paginación: sigue trayendo todos los

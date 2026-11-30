@@ -382,6 +382,74 @@ class TransferProofAdministrationIntegrationTest {
         assertThat(confirmedEvents.count(mixed.bookingId())).isEqualTo(1);
     }
 
+    @Test void adminHistoryShowsWhoRejectedEachProofAndWhy() throws Exception {
+        var first = transferBooking(LocalDateTime.of(2036, 5, 5, 10, 0));
+        var second = transferBooking(LocalDateTime.of(2036, 5, 5, 12, 0));
+        var accepted = transferBooking(LocalDateTime.of(2036, 5, 5, 14, 0));
+        var pending = transferBooking(LocalDateTime.of(2036, 5, 5, 16, 0));
+        var byClientName = transferBooking(LocalDateTime.of(2036, 5, 6, 10, 0));
+        var nameless = transferBooking(LocalDateTime.of(2036, 5, 6, 12, 0));
+        var ana = newAdmin("Ana Administradora");
+        // Sin nombre visible: se usa el de su ficha de clienta, como en Usuarios. Sin ninguno, nunca el correo.
+        var withClient = newAdmin(null);
+        transactions.executeWithoutResult(status -> entities.persist(new Client(entities.find(User.class, withClient),
+                "Carla", "Pérez", RegistrationSource.WEB)));
+        var withoutName = newAdmin(null);
+        var bea = newAdmin("Bea Revisora");
+        var special = "No llegó <b>la</b> transferencia & \"más\"";
+        transferReviews.reject(ana, first.proofId(), "El monto no coincide");
+        transferReviews.reject(bea, second.proofId(), special);
+        transferReviews.approve(ana, accepted.proofId());
+        transferReviews.reject(withClient, byClientName.proofId(), "No se lee el comprobante");
+        transferReviews.reject(withoutName, nameless.proofId(), "No llegó la transferencia");
+        // Comprobante anterior de la misma reserva, rechazado antes de que existiera la auditoría del responsable.
+        var historic = storedProof(first.bookingId(), LocalDateTime.of(2026, 1, 3, 9, 0));
+        var adminToken = tokenOf(newAdmin());
+
+        org.mockito.Mockito.clearInvocations(auditLogs);
+        var items = allPages(adminToken, "&reviewStatus=REJECTED");
+        // Una consulta de auditorías por página (size=3), no una por tarjeta.
+        org.mockito.Mockito.verify(auditLogs, org.mockito.Mockito.atMost((items.size() + 2) / 3))
+                .findByEntityAndEntityIdInOrderByOccurredAtDescIdDesc(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyCollection());
+        assertThat(row(items, first.proofId()).get("rejectedBy").asText()).isEqualTo("Ana Administradora");
+        assertThat(row(items, first.proofId()).get("rejectionReason").asText()).isEqualTo("El monto no coincide");
+        assertThat(row(items, second.proofId()).get("rejectedBy").asText()).isEqualTo("Bea Revisora");
+        assertThat(row(items, second.proofId()).get("rejectionReason").asText()).isEqualTo(special);
+        // El histórico comparte reserva con el primero: no hereda su responsable ni el motivo de la cancelación.
+        assertThat(row(items, historic).get("rejectedBy").isNull()).isTrue();
+        assertThat(row(items, historic).get("rejectionReason").asText()).isEqualTo("Comprobante ilegible");
+        assertThat(row(items, byClientName.proofId()).get("rejectedBy").asText()).isEqualTo("Carla Pérez");
+        assertThat(row(items, nameless.proofId()).get("rejectedBy").isNull()).isTrue();
+        assertThat(row(items, nameless.proofId()).get("rejectionReason").asText()).isEqualTo("No llegó la transferencia");
+
+        var all = allPages(adminToken, "");
+        for (var proof : List.of(accepted.proofId(), pending.proofId())) {
+            assertThat(row(all, proof).get("rejectedBy").isNull()).isTrue();
+            assertThat(row(all, proof).get("rejectionReason").isNull()).isTrue();
+        }
+        var body = mvc.perform(get("/api/v1/admin/transfers?reviewStatus=REJECTED&size=50")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("proofs-admin-").doesNotContain("fileReference").doesNotContain("previousState")
+                .doesNotContain("comprobante=").doesNotContain(directory.getFileName().toString());
+        for (var token : List.of(tokenOf(ownerOf(first.fixture())), tokenOf(collaboratorOf(first.fixture())))) {
+            mvc.perform(get("/api/v1/admin/transfers").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    UUID newAdmin(String displayName) {
+        return transactions.execute(status -> {
+            var user = User.createAdministrativeUser("proofs-admin-" + UUID.randomUUID() + "@example.test",
+                    null, Role.ADMIN);
+            user.setDisplayName(displayName);
+            entities.persist(user);
+            entities.flush();
+            return user.getId();
+        });
+    }
+
     record ProofState(BookingStatus bookingStatus, LocalDateTime heldUntil, PaymentProofStatus reviewStatus,
             PaymentStatus paymentStatus, BigDecimal paymentAmount, int payments) { }
 

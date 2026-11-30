@@ -34,6 +34,8 @@ const BOOKING_FILTERS = [
 ];
 
 const REVIEW_TONES = { PENDING: 'warning', ACCEPTED: 'success', REJECTED: 'danger' };
+const NOT_RECORDED = 'No registrado';
+const recorded = (value) => value?.trim() || NOT_RECORDED;
 
 function ProofRow({ item, onView, onLateReview }) {
   const reviewLabel = item.bookingStatus === 'CANCELLED_BY_BUSINESS'
@@ -41,7 +43,7 @@ function ProofRow({ item, onView, onLateReview }) {
   const booking = { status: item.bookingStatus, paymentMethod: 'BANK_TRANSFER' };
   return (
     <article className="booking-list-item">
-      <div>
+      <div className="admin-proof-details">
         <h3>{item.clientName} · {item.serviceName}</h3>
         <p>
           Turno: {formatDateTime(item.startsAt)} · {item.professionalName} · Reserva{' '}
@@ -49,6 +51,10 @@ function ProofRow({ item, onView, onLateReview }) {
         </p>
         <p>Enviado: {formatDateTime(item.submittedAt, 'short')}
           {item.reviewedAt && <> · Revisado: {formatDateTime(item.reviewedAt, 'short')}</>}</p>
+        {item.reviewStatus === 'REJECTED' && <>
+          <p className="admin-proof-rejection">Rechazado por: {recorded(item.rejectedBy)}</p>
+          <p className="admin-proof-rejection">Motivo: {recorded(item.rejectionReason)}</p>
+        </>}
         <dl className="proof-states">
           <div><dt>Comprobante</dt><dd>
             <StatusBadge tone={REVIEW_TONES[item.reviewStatus] || 'neutral'}>{proofStatusLabel(item.reviewStatus)}</StatusBadge>

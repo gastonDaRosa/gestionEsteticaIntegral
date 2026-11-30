@@ -55,6 +55,54 @@ it('muestra cada comprobante con el estado del comprobante y el de la reserva po
   expect(screen.queryByRole('navigation', { name: 'Páginas de comprobantes' })).toBeNull();
 });
 
+const rejected = { ...expired, proofId: 'proof-rejected', reviewStatus: 'REJECTED', reviewedAt: '2035-06-01T15:00:00',
+  bookingId: '99999999-9999-4999-8999-999999999999', bookingStatus: 'CANCELLED_BY_BUSINESS', clientName: 'Cliente Rechazada',
+  rejectedBy: 'Ana Administradora', rejectionReason: 'El monto no coincide' };
+
+it('en los rechazados muestra quién rechazó y el motivo, entre las fechas y los estados', async () => {
+  getTransferProofHistory.mockResolvedValue(pageOf([rejected, expired, accepted]));
+  renderPage();
+  const [row, pending, approved] = within(await screen.findByLabelText('Comprobantes')).getAllByRole('article');
+  const text = row.textContent;
+  expect(row).toHaveTextContent('Rechazado por: Ana Administradora');
+  expect(row).toHaveTextContent('Motivo: El monto no coincide');
+  expect(text.indexOf('Revisado:')).toBeLessThan(text.indexOf('Rechazado por:'));
+  expect(text.indexOf('Rechazado por:')).toBeLessThan(text.indexOf('Motivo:'));
+  expect(text.indexOf('Motivo:')).toBeLessThan(text.indexOf('ComprobanteRechazado'));
+  for (const other of [pending, approved]) {
+    expect(other).not.toHaveTextContent('Rechazado por');
+    expect(other).not.toHaveTextContent('Motivo');
+  }
+  expect(within(row).getByRole('button', { name: /Ver comprobante de Cliente Rechazada/ })).toBeTruthy();
+});
+
+it('en registros históricos sin datos muestra "No registrado" en cada dato que falta', async () => {
+  getTransferProofHistory.mockResolvedValue(pageOf([
+    { ...rejected, proofId: 'sin-nada', rejectedBy: null, rejectionReason: null },
+    { ...rejected, proofId: 'sin-responsable', clientName: 'Otra Rechazada', rejectedBy: null },
+    { ...rejected, proofId: 'sin-motivo', clientName: 'Tercera Rechazada', rejectionReason: '  ' },
+  ]));
+  renderPage();
+  const [empty, onlyReason, onlyName] = within(await screen.findByLabelText('Comprobantes')).getAllByRole('article');
+  expect(empty).toHaveTextContent('Rechazado por: No registrado');
+  expect(empty).toHaveTextContent('Motivo: No registrado');
+  expect(onlyReason).toHaveTextContent('Rechazado por: No registrado');
+  expect(onlyReason).toHaveTextContent('Motivo: El monto no coincide');
+  expect(onlyName).toHaveTextContent('Rechazado por: Ana Administradora');
+  expect(onlyName).toHaveTextContent('Motivo: No registrado');
+});
+
+it('muestra el motivo como texto aunque tenga etiquetas o caracteres especiales, y completo si es largo', async () => {
+  const reason = '<b>Monto</b> & "comillas" <script>alert(1)</script> ' + 'transferencia'.repeat(30);
+  const name = 'Administradora'.repeat(8);
+  getTransferProofHistory.mockResolvedValue(pageOf([{ ...rejected, rejectedBy: name, rejectionReason: reason }]));
+  renderPage();
+  const [row] = within(await screen.findByLabelText('Comprobantes')).getAllByRole('article');
+  expect(row).toHaveTextContent('Motivo: ' + reason);
+  expect(row).toHaveTextContent('Rechazado por: ' + name);
+  expect(row.querySelector('b, script')).toBeNull();
+});
+
 it('pagina en el servidor y vuelve a la primera página al cambiar un filtro', async () => {
   getTransferProofHistory.mockImplementation(async ({ page }) =>
     pageOf([{ ...expired, proofId: 'proof-' + page, clientName: 'Cliente página ' + (page + 1) }],

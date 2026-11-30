@@ -223,3 +223,63 @@ coincidir en el mismo instante.
   `80ea8bc`). El único conflicto fue el índice `docs/README.md`, que conserva
   los dos enlaces. Las pruebas nuevas suben un PNG completo y pasan con la
   validación de contenido de la #25 (sección 7).
+
+## 9. Responsable y motivo en el historial de comprobantes
+
+En Comprobantes (`/admin/comprobantes`), cada comprobante rechazado muestra, entre
+"Enviado: … · Revisado: …" y los estados "Comprobante · Reserva":
+
+- **Rechazado por:** sale de la auditoría `Booking:REJECT_TRANSFER` de ese
+  comprobante. Como la reserva puede tener varios comprobantes, la auditoría se
+  identifica por `comprobante=<id>:`, no por ser la última de la reserva.
+- **Nombre:** se aplica el mismo criterio que en Usuarios: el nombre visible y, si
+  no hay, el de la ficha de clienta. Nunca se muestra el correo.
+- **Motivo:** sale del pago de ese comprobante (`status_reason` con el pago
+  rechazado), no de la cancelación de la reserva.
+- **Registros históricos o datos faltantes:** la API devuelve el dato vacío y la
+  pantalla muestra "No registrado". Cada dato se muestra aunque falte el otro.
+  Los rechazos anteriores a la #26 conservan el motivo, pero no el responsable.
+  No se modificaron datos históricos.
+- **Pendientes y aceptados:** no muestran estas líneas, y la API los devuelve
+  vacíos.
+- **Datos expuestos:** la API agrega solo `rejectedBy` y `rejectionReason`. No
+  incluye la auditoría, el correo, el estado anterior ni la ruta del archivo.
+- **Consultas:** se mantienen la autorización ADMIN, los filtros y la paginación.
+  Se hace una consulta de auditorías y otra de fichas por página, no una por
+  tarjeta.
+- **Presentación:** el motivo se muestra como texto (React no interpreta HTML),
+  respeta los saltos de línea y los textos largos se ajustan sin empujar
+  "Ver comprobante".
+
+| Prueba | Qué verifica |
+| --- | --- |
+| `TransferProofAdministrationIntegrationTest.adminHistoryShowsWhoRejectedEachProofAndWhy` | Responsable y motivo reales de dos rechazos. El comprobante histórico de la misma reserva no hereda responsable ni motivo de la cancelación. Usa el nombre de la ficha cuando falta el visible y nunca el correo. Pendientes y aceptados quedan vacíos. Sin auditoría ni rutas en la respuesta. Clienta y colaborador reciben 403. Una consulta de auditorías por página. |
+| `AdminTransferProofsPage.test.jsx` (tres pruebas nuevas) | Orden de las líneas. Solo aparecen en rechazados. "No registrado" en cada dato faltante. Motivo con etiquetas y caracteres especiales mostrado como texto, completo aunque sea largo. |
+
+Revisión visual del 29/11/2026 con el build local y la API simulada con datos
+ficticios. Se hizo en el navegador integrado, no con Playwright:
+
+- **1280 px:** las líneas quedan en el orden pedido, el botón sigue en una sola
+  línea y no hay líneas de rechazo en pendientes ni aceptados.
+- **390 px:** nombres y motivos largos, incluso sin espacios, se ajustan en
+  varias líneas, sin desplazamiento horizontal y sin superponerse con
+  "Ver comprobante".
+
+| Comando, después del cambio | Resultado |
+| --- | --- |
+| `backend: ./mvnw -o test` (Testcontainers) | 422 pruebas, 0 fallos, 0 errores |
+| `frontend: npx vitest run` | 419 pruebas en 51 archivos, todas aprobadas |
+| `frontend: npx eslint .` | 0 errores (1 aviso previo en `AuthContext.jsx`) |
+| `frontend: tsc -p jsconfig.json --noEmit` (TypeScript 5.6.3) | Sin diagnósticos |
+| `frontend: npx vite build` | Correcto |
+
+Verificación manual pendiente, en local:
+
+1. Reiniciar el backend.
+2. Rechazar un comprobante desde Pendientes.
+3. En Comprobantes, filtrar por "Rechazado".
+4. Revisar en la tarjeta el nombre de quien rechazó (no su correo) y el motivo
+   elegido.
+
+Un rechazo anterior a este cambio muestra "Rechazado por: No registrado". No se
+verificó en Azure.

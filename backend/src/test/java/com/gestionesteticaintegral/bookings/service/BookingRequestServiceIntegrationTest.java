@@ -165,15 +165,45 @@ class BookingRequestServiceIntegrationTest {
         });
     }
 
+    @Test void staffCreatesClientsWithAnOptionalIdentityDocument() throws Exception {
+        var adminToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, registrationAdmin())));
+        String email = "ci-" + UUID.randomUUID() + "@example.test";
+        var body = "{\"firstName\":\"Carla\",\"lastName\":\"Pérez\",\"email\":\"" + email
+                + "\",\"identityDocument\":\"1.234.567-8\"}";
+        mvc.perform(post("/api/v1/staff/booking-clients").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        String stored = transactions.execute(status -> entities.createQuery(
+                "select c.identityDocument from Client c where c.user.emailAccess = :email", String.class)
+                .setParameter("email", email).getSingleResult());
+        assertThat(stored).isEqualTo("12345678");
+
+        String other = "ci-" + UUID.randomUUID() + "@example.test";
+        mvc.perform(post("/api/v1/staff/booking-clients").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Ana\",\"email\":\"" + other + "\",\"identityDocument\":\"12-34\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_IDENTITY_DOCUMENT"));
+        Long rejected = transactions.execute(status -> entities.createQuery(
+                "select count(u) from User u where u.emailAccess = :email", Long.class)
+                .setParameter("email", other).getSingleResult());
+        assertThat(rejected).isZero();
+
+        var withoutDocument = bookingClients.create(new BookingClient.NewClient("Sin", "Cédula", null,
+                "ci-" + UUID.randomUUID() + "@example.test", null));
+        String missing = transactions.execute(status -> entities.find(Client.class, withoutDocument.id()).getIdentityDocument());
+        assertThat(missing).isNull();
+    }
+
     @Test void staffRegistersWithoutWebAccountAndRetriesWithoutDuplicatingPaymentOrAudit() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 8, 8, 10, 0));
         UUID actor = registrationAdmin();
         var localPhone = "09" + java.util.concurrent.ThreadLocalRandom.current().nextInt(1_000_000, 10_000_000);
         var phone = "598" + localPhone.substring(1);
-        var data = new BookingClient.NewClient("Verónica", "Prueba", localPhone, null);
+        var data = new BookingClient.NewClient("Verónica", "Prueba", localPhone, null, null);
         var client = bookingClients.create(data);
         assertThat(bookingClients.search(phone)).extracting(BookingClient::id).contains(client.id());
-        var duplicate = new BookingClient.NewClient("Verónica", "Prueba", "+" + phone, null);
+        var duplicate = new BookingClient.NewClient("Verónica", "Prueba", "+" + phone, null, null);
         assertThatThrownBy(() -> bookingClients.create(duplicate)).isInstanceOfSatisfying(ConflictException.class,
                 error -> assertThat(error.getCode()).isEqualTo("CLIENT_ALREADY_EXISTS"));
         var customerToken = transactions.execute(status ->
@@ -222,7 +252,7 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 8, 10, 10, 0));
         UUID actor = registrationAdmin();
         var client = bookingClients.create(new BookingClient.NewClient("Ana", null, null,
-                "client-" + UUID.randomUUID() + "@example.test"));
+                "client-" + UUID.randomUUID() + "@example.test", null));
         var preview = manualBookings.preview(actor, client.id(), fixture.offeringId(), fixture.startsAt());
         var request = new StaffBookingRegistration.Request(client.id(), fixture.offeringId(), fixture.startsAt(),
                 preview.conditionsVersion(), UUID.randomUUID(), true);

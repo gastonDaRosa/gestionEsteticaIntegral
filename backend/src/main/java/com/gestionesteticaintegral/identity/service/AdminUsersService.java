@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import com.gestionesteticaintegral.clients.service.IdentityDocuments;
 import com.gestionesteticaintegral.domain.*;
 import com.gestionesteticaintegral.identity.controller.AdminUsersController;
 import com.gestionesteticaintegral.repository.*;
@@ -34,7 +35,7 @@ public class AdminUsersService {
     @Value("${app.activation.from:no-reply@localhost}") private String from;
 
     public record Account(UUID id, String name, String email, String phone, Role role, UserStatus status,
-            Set<User.Permission> permissions, UUID clientId, boolean hasAccess) {}
+            Set<User.Permission> permissions, UUID clientId, boolean hasAccess, String identityDocument) {}
 
     @Transactional(readOnly = true)
     public Page<Account> list(Role role, int page) {
@@ -67,7 +68,8 @@ public class AdminUsersService {
         String name = u.getDisplayName();
         if (name == null && client != null) name = client.getFirstName() + " " + Objects.toString(client.getLastName(), "");
         return new Account(u.getId(), name, u.getEmailAccess(), u.getPhone(), u.getRole(), u.getStatus(),
-                u.getPermissions(), client == null ? null : client.getId(), hasAccess(u));
+                u.getPermissions(), client == null ? null : client.getId(), hasAccess(u),
+                client == null ? null : client.getIdentityDocument());
     }
 
     private boolean hasAccess(User u) {
@@ -99,6 +101,7 @@ public class AdminUsersService {
     public Account create(UUID actor, AdminUsersController.Edit request) {
         users.lockAccounts();
         authorizeActor(actor);
+        String identityDocument = IdentityDocuments.normalize(request.identityDocument());
         User user;
         String before = null;
         if (request.clientId() != null) {
@@ -110,6 +113,8 @@ public class AdminUsersService {
             rule(hasAccess(user), "El cliente ya tiene una cuenta de acceso");
             rule(user.getRole() != Role.CUSTOMER, "La cuenta asociada no es Cliente");
             before = snapshot(user);
+            // Al asociar un cliente existente, una cédula vacía conserva la que ya tenía.
+            if (identityDocument != null) client.changeIdentityDocument(identityDocument);
         } else {
             user = request.role() == Role.CUSTOMER ? User.registerCustomer(request.email(), request.phone())
                     : User.createAdministrativeUser(request.email(), request.phone(), request.role());
@@ -121,8 +126,11 @@ public class AdminUsersService {
         user.setPermissions(request.permissions());
         user.changeStatus(UserStatus.DISABLED);
         users.saveAndFlush(user);
-        if (request.role() == Role.CUSTOMER && request.clientId() == null)
-            clients.save(new Client(user, request.name(), null, RegistrationSource.ADMINISTRATIVE));
+        if (request.role() == Role.CUSTOMER && request.clientId() == null) {
+            var client = new Client(user, request.name(), null, RegistrationSource.ADMINISTRATIVE);
+            client.changeIdentityDocument(identityDocument);
+            clients.save(client);
+        }
         audit(actor, user, before, "CREATE");
         if (request.clientId() != null)
             em.persist(new AuditLog(require(actor), "User:VERIFY_CLIENT", user.getId(), null, request.verification(), Instant.now()));
@@ -139,13 +147,19 @@ public class AdminUsersService {
         protectLast(u, request.role(), u.getStatus());
         rule(u.getEmailAccess() == null || !u.getEmailAccess().equalsIgnoreCase(request.email().trim()), "El correo de acceso se cambia mediante una operación específica de verificación; no puede editarse aquí");
         unique(u.getEmailAccess(), request.phone(), id);
+        String identityDocument = IdentityDocuments.normalize(request.identityDocument());
+        rule(identityDocument != null && request.role() != Role.CUSTOMER, "Solo un Cliente puede tener cédula");
         String before = snapshot(u);
         u.updateContact(u.getEmailAccess(), request.phone());
         u.setDisplayName(request.name().trim());
         u.changeRole(request.role());
         u.setPermissions(request.permissions());
-        if (request.role() == Role.CUSTOMER && clients.findByUserId(id).isEmpty())
-            clients.save(new Client(u, request.name(), null, RegistrationSource.ADMINISTRATIVE));
+        if (request.role() == Role.CUSTOMER) {
+            var client = clients.findByUserId(id)
+                    .orElseGet(() -> clients.save(new Client(u, request.name(), null, RegistrationSource.ADMINISTRATIVE)));
+            // En la edición la cédula se reemplaza; vacía la quita.
+            client.changeIdentityDocument(identityDocument);
+        }
         audit(actor, u, before, "UPDATE");
         return view(u);
     }

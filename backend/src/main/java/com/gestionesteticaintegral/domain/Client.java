@@ -54,6 +54,10 @@ public class Client {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Cédula opcional, solo con 7 u 8 números. */
+    @Column(name = "identity_document", length = 8)
+    private String identityDocument;
+
     protected Client() {
         // Required by JPA.
     }
@@ -72,6 +76,18 @@ public class Client {
         }
         this.firstName = firstName.trim();
         this.lastName = lastName == null || lastName.isBlank() ? null : lastName.trim();
+    }
+
+    /** Recibe la cédula ya normalizada (7 u 8 números) o null para quitarla. */
+    public void changeIdentityDocument(String digits) {
+        if (digits != null && !digits.matches("[0-9]{7,8}")) {
+            throw new IllegalArgumentException("Identity document must have 7 or 8 digits");
+        }
+        this.identityDocument = digits;
+    }
+
+    public String getIdentityDocument() {
+        return identityDocument;
     }
 
     @PrePersist

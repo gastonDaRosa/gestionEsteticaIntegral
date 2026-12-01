@@ -55,14 +55,16 @@ public class BookingClientService {
                     : alternate != null ? "+" + alternate : digits;
             if (users.existsByBookingPhoneDigits(digits, alternate)) throw duplicate();
         }
+        String identityDocument = IdentityDocuments.normalize(request.identityDocument());
         if (email == null && phone == null) {
             throw new BusinessRuleException("CLIENT_CONTACT_REQUIRED", "Ingresá un teléfono o un correo para identificar al cliente");
         }
         if (email != null && users.findByEmailAccess(email).isPresent()) throw duplicate();
         try {
             var user = users.save(User.registerCustomer(email, phone));
-            return view(clients.saveAndFlush(new Client(user, request.firstName(), request.lastName(),
-                    RegistrationSource.ADMINISTRATIVE)));
+            var client = new Client(user, request.firstName(), request.lastName(), RegistrationSource.ADMINISTRATIVE);
+            client.changeIdentityDocument(identityDocument);
+            return view(clients.saveAndFlush(client));
         } catch (DataIntegrityViolationException exception) {
             // Las restricciones de contacto único también cubren altas simultáneas.
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {

@@ -32,7 +32,7 @@ public class AdminUsersController {
             @NotBlank @Email @Size(max=254) String email,
             @Pattern(regexp="^\\+?[0-9]{8,15}$") String phone,
             @NotNull Role role, @NotNull Set<@NotNull Permission> permissions,
-            UUID clientId, @Size(max=500) String verification) {
+            UUID clientId, @Size(max=500) String verification, @Size(max=20) String identityDocument) {
         @AssertTrue(message="Solo Colaborador puede tener permisos configurables")
         public boolean isPermissionsValid() { return permissions == null || permissions.isEmpty() || role == Role.COLLABORATOR; }
     }

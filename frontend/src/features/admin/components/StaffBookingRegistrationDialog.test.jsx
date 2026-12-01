@@ -127,3 +127,18 @@ it('el botón Buscar busca sin esperar y muestra el error si falla', async () =>
   expect(await screen.findByRole('button', { name: 'Ana Pérez · 099123456' })).toBeTruthy();
   expect(searchBookingClients).toHaveBeenCalledTimes(2);
 });
+
+it('registra un cliente nuevo con la cédula opcional', async () => {
+  searchBookingClients.mockResolvedValue([]);
+  createBookingClient.mockResolvedValue({ id: 'nuevo', name: 'Carla Pérez' });
+  render(<StaffBookingRegistrationDialog onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText(/Buscar cliente/), { target: { value: 'Carla' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar un cliente nuevo' }));
+  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Carla' } });
+  fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'carla@example.test' } });
+  fireEvent.change(screen.getByLabelText(/Cédula de identidad/), { target: { value: '1.234.567-8' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }));
+  await waitFor(() => expect(createBookingClient).toHaveBeenCalledWith(expect.objectContaining({
+    firstName: 'Carla', email: 'carla@example.test', identityDocument: '1.234.567-8', phone: null, lastName: null,
+  })));
+});

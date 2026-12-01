@@ -12,7 +12,7 @@ import { addDays, businessDate, longAppointment } from '../../../utils/dates.js'
 import { formatMoney } from '../../../utils/money.js';
 import Dialog from './Dialog.jsx';
 
-const blankClient = { firstName: '', lastName: '', phone: '', email: '' };
+const blankClient = { firstName: '', lastName: '', phone: '', email: '', identityDocument: '' };
 const STEPS = { SEARCH: 1, CREATE: 1, SLOT: 2, REVIEW: 3 };
 const STEP_NAMES = { SEARCH: 'Cliente', CREATE: 'Cliente nuevo', SLOT: 'Día y hora', REVIEW: 'Confirmar' };
 // Misma tira de días que la reserva de la clienta y la reprogramación: una semana por página, desde hoy.
@@ -217,6 +217,13 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
               autoComplete={autoComplete} data-autofocus={key === 'firstName' || undefined}
               onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
           </label>)}
+          <label className="admin-field">
+            <span>Cédula de identidad <small>Opcional</small></span>
+            <input inputMode="numeric" maxLength={11} value={form.identityDocument} disabled={busy} autoComplete="off"
+              pattern="[0-9][0-9.\s\-]{5,9}[0-9]" placeholder="1.234.567-8"
+              title="Ingresá la cédula con 7 u 8 números, por ejemplo 1.234.567-8"
+              onChange={(event) => setForm({ ...form, identityDocument: event.target.value })} />
+          </label>
         </div>
       </>}
       {step === 'SLOT' && <>

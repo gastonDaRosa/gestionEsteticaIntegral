@@ -348,3 +348,14 @@ Autorizaciones registradas:
 Consultar el [registro visual de Azure dev](issue-37-validacion-desplegada.md) y su manifiesto. E01/E02 muestran acceso y visor; no prueban descarga efectiva, permisos por servidor ni persistencia tras reinicio.
 
 Los estados y pendientes anteriores describen la evidencia de su fecha. Esta adenda incorpora capturas parciales, conserva sus límites y no declara completada la aceptación ni modifica el estado remoto de la issue.
+
+### Descarga legible de comprobante previo — 01/12/2026
+
+El usuario aportó E07 (visor aceptado en Agenda) y E08 (descarga desde Azure dev
+y PNG abierto), disponibles en el [registro de #37](issue-37-validacion-desplegada.md#e08--descarga-desde-azure-y-archivo-abierto).
+Informó que el comprobante fue cargado antes de varios despliegues. La descarga
+y lectura quedan respaldadas visualmente; falta vincular fecha de carga,
+reserva/comprobante y despliegue intermedio, y registrar la denegación de acceso
+sin permiso. No se compararon bytes con el original. No se requiere otro
+despliegue si puede documentarse la secuencia histórica. Esta adenda actualiza
+la evidencia disponible sin reescribir los resultados fechados del 23/24 de noviembre.

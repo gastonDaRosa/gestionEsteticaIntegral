@@ -2,14 +2,14 @@
   "recorded_on": "2026-12-01",
   "timezone": "America/Montevideo",
   "environment": "Azure dev",
-  "environment_source": "Confirmado por el usuario; URL no visible en las capturas",
+  "environment_source": "Azure dev confirmado por el usuario; E08 muestra esteticafront.z9.web.core.windows.net como origen de descarga",
   "capture_timestamp": "No registrado; no deducir de la fecha de la reserva",
   "dev_head_observed": "82cfea5ac8ce83dca140b74f033645feef61d4bc",
   "latest_successful_deployment_sha": "cf9169440e0818901f6d61ff50944f23e1854df7",
   "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
   "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
   "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
-  "scope": "Seis capturas originales entregadas por el usuario. Excluidas las dos de reserva administrativa.",
+  "scope": "Ocho capturas originales de comprobantes. Excluidas las dos de reserva administrativa. Evento y detalle de pago MP registrados aparte.",
   "evidence": [
     {
       "id": "E01",
@@ -79,6 +79,30 @@
       "booking_display_reference": "F94F0D3A",
       "sha256": "c24082a0f15a4aca9a6294b252f7b22e1f28e64a93738c2a3b848dfa16e94902",
       "bytes": 48523
+    },
+    {
+      "id": "E07",
+      "file": "capturas/07-agenda-comprobante-aceptado-abierto.png",
+      "scenario": "Comprobante aceptado abierto desde Agenda",
+      "issues": [
+        "24"
+      ],
+      "booking_display_reference": null,
+      "booking_association": "El usuario informa que corresponde a una reserva previa; la referencia no es visible en esta imagen",
+      "sha256": "76c60ec1386da5060333930d4a07fc82f39bc3511931ffca563fec10e237c2a3",
+      "bytes": 66396
+    },
+    {
+      "id": "E08",
+      "file": "capturas/08-descarga-azure-comprobante-abierto.png",
+      "scenario": "Descarga desde Azure y archivo abierto",
+      "issues": [
+        "24"
+      ],
+      "booking_display_reference": null,
+      "booking_association": "El usuario informa que corresponde a una reserva previa; la referencia no es visible en esta imagen",
+      "sha256": "1f69e9fbb8894f3afbc16d8930e44a3fad724a69ae160703a0a49f9a963ab337",
+      "bytes": 90988
     }
   ]
 }

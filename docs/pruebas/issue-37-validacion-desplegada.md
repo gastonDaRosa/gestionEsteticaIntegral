@@ -4,7 +4,7 @@ Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
 **Estado: evidencia parcial. No acredita el cierre de la issue #37.**
-Las seis capturas fueron aportadas por el usuario, quien confirmó Azure dev.
+Las ocho capturas fueron aportadas por el usuario, quien confirmó Azure dev.
 Esta preparación organiza evidencia existente: no ejecutó recorridos en Azure,
 no creó reservas y no consultó ni modificó su base de datos.
 
@@ -39,12 +39,14 @@ antes/después de una misma operación.
 
 | Evidencia | Caso / issue | Resultado visible | Límite |
 | --- | --- | --- | --- |
-| E01 | Consulta posterior a aprobación; #24/#26 | Agenda muestra reserva 724FC96D confirmada, pago aprobado y «Ver comprobante». | No muestra el archivo abierto de esa reserva ni la operación de aprobación. |
+| E01 | Consulta posterior a aprobación; #24/#26 | Agenda muestra reserva 724FC96D confirmada, pago aprobado y «Ver comprobante». | E07 complementa con el visor aceptado; la referencia no se ve dentro del visor. No se capturó la operación de aprobación. |
 | E02 | Consulta desde historial; #24/#25/#26 | Reserva F94F0D3A en revisión; visor abierto con comprobante sintético y botón de descarga. | No acredita descarga efectiva ni comparación de bytes. |
 | E03 | Archivo dañado/incompleto; #25 | Reserva 3F8DD04A; comprobante-cortado.pdf; mensaje de archivo dañado o incompleto. | No acredita por sí sola ausencia de registros o efectos en backend. |
 | E04 | Formato/contenido no admitido; #25 | Misma reserva; falso.pdf; mensaje que enumera PDF, JPG, PNG y WebP. | El archivo original y su contenido no se adjuntaron; la extensión .pdf no demuestra qué bytes se enviaron. |
 | E05 | Límite de tamaño; #25 | Misma reserva; comprobante-grande.png; mensaje de tamaño superior a 10 MB y estado pendiente. | No registra tamaño exacto ni respuesta HTTP; no demuestra el control del servidor. |
 | E06 | Rechazo trazable; #26 | F94F0D3A muestra responsable, motivo, fecha de revisión, comprobante rechazado y reserva cancelada. | No muestra el estado del pago, la auditoría persistida ni la disponibilidad del horario liberado. |
+| E07 | Comprobante aceptado desde Agenda; #24 | Visor abierto, estado Aceptado y archivo visible en una semana de noviembre. | No muestra el código de reserva ni la fecha de subida. |
+| E08 | Descarga efectiva; #24 | Historial del navegador con origen Azure dev y PNG abierto en el visor de archivos. | No muestra permisos, fecha de subida, revisión activa ni comparación binaria con el original. |
 
 E02 y E06 comparten la referencia F94F0D3A: documentan visualmente la reserva
 en revisión y posteriormente rechazada. La acción de confirmar el rechazo no
@@ -75,6 +77,48 @@ La solicitud vencida que también aparece en E06 no demuestra revisión tardía.
 
 ![E06: Responsable, motivo y estados del rechazo](evidencia/issue-37/capturas/06-rechazo-responsable-motivo-y-estados.png)
 
+### E07 — Comprobante aceptado abierto desde Agenda
+
+![E07: Comprobante aceptado desde Agenda](evidencia/issue-37/capturas/07-agenda-comprobante-aceptado-abierto.png)
+
+### E08 — Descarga desde Azure y archivo abierto
+
+![E08: Descarga desde Azure y archivo abierto](evidencia/issue-37/capturas/08-descarga-azure-comprobante-abierto.png)
+
+El usuario confirmó que utilizó una reserva previa y que hubo varios despliegues
+desde la carga del comprobante. E07/E08 respaldan visualización y descarga legible.
+El archivo visible se llama comprobante-d6f92be8-6f56-4557-ae3d-1ab2b712f77e.png.
+Su asociación exacta con la reserva y la fecha de carga no está expuesta en estas
+imágenes. Registrar esa relación y el despliegue intermedio para completar la
+trazabilidad temporal; no es necesario repetir un despliegue si esa evidencia
+histórica puede vincularse. La comparación SHA-256 con el original es adicional:
+la issue #24 exige lectura posterior, no expresamente un hash.
+
+### MP01 — Orden de prueba acreditada, evidencia aportada por el usuario
+
+El [evento order.processed](evidencia/issue-37/mercado-pago-order-processed-2026-12-01.json)
+registra modo de prueba (live_mode=false), UYU 900.00 y estado processed/accredited.
+
+| Referencia | Valor |
+| --- | --- |
+| Reserva / external_reference | b452f839-f7dc-45de-869f-603ee94552f2 |
+| Orden | ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5 |
+| Pago de Orders | PAY01M8SC5MRTMBP4JBAHMCABMWP1 |
+| Referencia de pago | 191613624083 |
+| Fecha del evento | 01/12/2026 17:59:18 UTC, equivalente a 14:59:18 en Uruguay |
+| Total pagado | UYU 900.00 |
+
+El [detalle del panel transcrito](evidencia/issue-37/mercado-pago-detalle-panel-2026-12-01.json)
+indica orden de prueba, tarjeta de crédito, recurso acreditado y «Estado de la
+solicitud: 201 OK», con horario 01/12/2026 14:56:35 GMT-3.
+Ese horario corresponde al detalle de la solicitud, no al date_created del evento.
+
+**El 201 no se registra como respuesta del webhook.** Falta evidencia del estado
+de entrega de la notificación y del resultado final de la reserva/pago en nuestra
+aplicación, incluido el retorno. No se verificó la firma, no se consultó la API de
+MP y no se procesó el JSON para modificar datos. El body aportado es evidencia
+del evento, no prueba independiente de su autenticidad o procesamiento local.
+
 ## 3. Cobertura de los criterios de #37
 
 | Criterio | Evidencia disponible | Pendiente |
@@ -82,21 +126,23 @@ La solicitud vencida que también aparece en E06 no demuestra revisión tardía.
 | Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
 | Propiedad y permisos en servidor | Matriz local L07/L12 y pruebas de las issues #24/#26. | En el despliegue: peticiones sin sesión y de una cuenta sin permiso sobre el mismo recurso, con respuestas y sin credenciales. |
 | Aprobación de efectivo sin cobro | Matriz local L08. | Recorrido desplegado con reserva confirmada y cobro pendiente. No confundirlo con efectivo ya recibido en alta administrativa. |
-| Trazabilidad del pago en línea | Matriz local L04/L09/L10, Mercado Pago simulado. | Pago de prueba, retorno, referencia de orden/pago y estado real confirmado por backend. |
-| Transferencias y evidencia desplegada | E01–E06, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
-| Persistencia después de reinicio/despliegue | Guía de #24; no acreditada por estas capturas. | Descargar el mismo comprobante antes y después, comparar SHA-256 y registrar revisión/HTTP. Requiere coordinación y autorización. |
+| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01 aporta orden de prueba acreditada y referencias. | Entrega del webhook, retorno y estados reales de pago/reserva en nuestra app. |
+| Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
+| Persistencia después de reinicio/despliegue | E07/E08: archivo aceptado visible, descargado y legible. Usuario informa carga anterior a varios despliegues. | Vincular fecha de carga, comprobante/reserva y despliegue posterior. Comparación binaria no realizada. No repetir despliegue si se acredita con el historial. |
 
 ## 4. Próxima evidencia necesaria
 
 1. Completar la identificación de versión/revisión y hora de los casos manuales.
-2. Descargar un comprobante y verificar denegación por servidor sin sesión y con
+2. La descarga legible ya se muestra en E08. Verificar denegación por servidor sin sesión y con
    una cuenta sin permiso. No publicar tokens, cookies ni cabeceras de autorización.
-3. Vincular o ejecutar la prueba de persistencia descrita en #24; abrir el visor
-   o cerrar sesión no sustituye reiniciar/desplegar y comparar el mismo archivo.
-4. Mostrar el comprobante aceptado abierto desde Agenda y desde Mis turnos del
-   propietario, y el estado del pago después del rechazo.
-5. Registrar el recorrido de efectivo con cobro pendiente y Mercado Pago de
-   prueba con trazabilidad de la operación.
+3. Vincular la fecha de carga del comprobante antiguo con un despliegue posterior
+   y su recuperación en E07/E08. Repetir la prueba solo si no puede documentarse
+   esa secuencia; no exigir otro despliegue por falta de hash del original.
+4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
+   desde Mis turnos del propietario y el estado del pago después del rechazo.
+5. Registrar efectivo con cobro pendiente. Para MP01, completar entrega del
+   webhook, retorno y estado final en la aplicación; no repetir el pago si
+   la evidencia de esta misma operación puede recuperarse.
 6. Completar cancelación/reprogramación y disponibilidad resultante, sin
    reconstruir estados anteriores ni modificar datos para aparentar una prueba.
 7. Validar la recuperación de pantalla tras una carga exitosa (#25) si no hay
@@ -111,7 +157,9 @@ No provocar fallos de persistencia sobre la base compartida: se prueban aislados
 
 | Caso | Fecha/hora | Ambiente | Commit frontend/backend y revisión | Rol/cuenta de prueba | Esperado | Observado | Evidencia | Brecha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E01–E06 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Seis PNG y manifiesto | Secciones 3 y 4 |
+| E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
+
+| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP informa acreditado; app pendiente de comprobar | Dos JSON aportados | Entrega webhook, retorno y estados locales |
 
 ## 6. Referencias y aceptación
 

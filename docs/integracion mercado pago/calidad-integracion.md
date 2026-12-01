@@ -48,8 +48,8 @@ recomendación y 20 buenas prácticas**, que no se completan por suposición.
 | Primera compra (`is_first_purchase_online`) | Buena práctica | Depende de la definición | Pendiente | Falta definir qué cuenta como compra |
 | Fecha de la última compra (`last_purchase`) | Buena práctica | Depende de la definición | Pendiente | Ídem |
 | Tipo de autenticación (`authentication_type`) | Buena práctica | Sin confirmar | Pendiente | La documentación solo muestra el ejemplo `MOBILE` |
-| Pago aprobado | Buena práctica | Sí | Pendiente en Prueba | Guía del equipo disponible. Falta ejecutarla con la credencial confirmada |
-| Pago rechazado | Buena práctica | Sí | Pendiente en Prueba | Ídem |
+| Pago aprobado | Buena práctica | Sí | Verificado en Azure dev | Sección 5.2. Corresponde a la versión desplegada, sin los cambios de esta rama |
+| Pago rechazado | Buena práctica | Sí | Pendiente en Prueba | Falta el pago con titular `OTHE` |
 | Cancelación de orden vía API | Buena práctica | Sí | Implementado | Sección 4. Verificada en Prueba (sección 5.1) |
 | Webhooks y referencia externa | Obligatorias (documentación) | Sí | Existente | Firma, GET y conciliación |
 | Device ID | No figura en las capturas | Sin verificar | No incorporado | Ninguna página de Checkout Pro lo menciona. No se descarta sin confirmarlo |
@@ -165,17 +165,34 @@ e importes de UYU 10. Las 13 órdenes creadas se cancelaron al terminar.
 
 Que Mercado Pago acepte un campo no demuestra que lo use ni que mejore el puntaje.
 
-**No ejecutado:** pagos aprobado y rechazado en el checkout (requieren ingresar con
-un comprador de prueba), el efecto real de `automatic_async` y de 3DS durante un
-pago, despliegue en Azure y medición en el panel.
+### 5.2 Pago aprobado desde la app en Azure dev (01/12/2026)
+
+Recorrido de la guía del equipo, hecho por el equipo con el comprador de prueba y
+titular `APRO`. Capturas en `QA/Sprint3/Mercado Pago/09` a `13`. Lectura con
+`GET /v1/orders/{id}`, sin escribir en dev.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Orden `ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5` | `processed` / `accredited`, UYU 900, pagado 900, tarjeta de crédito |
+| Modo de la orden | `processing_mode: manual`, `capture_mode: automatic`, sin `transaction_security` (versión desplegada) |
+| Webhook | `order.processed` entregado con HTTP 200 |
+| Reserva B452F839 (`external_reference` coincidente) | Turno confirmado, pago aprobado |
+| Webhooks del 01/12 | Ningún `order.canceled` de las órdenes de la sección 5.1: esas cancelaciones no escribieron en dev |
+
+Esta evidencia corresponde a la versión desplegada en dev. **No incluye** los cambios
+de esta rama (comprador, ítem, cancelación), que no están desplegados.
+
+**No ejecutado:** pago rechazado (`OTHE`), el efecto real de `automatic_async` y
+de 3DS durante un pago, esta rama desplegada y la medición en el panel.
 
 ## 6. Pendientes y configuración manual
 
 1. Obtener el checklist completo desde el panel y completar la matriz.
 2. Definir el texto de `statement_descriptor`.
 3. Confirmar la categoría propuesta (`services`).
-4. Ejecutar los pagos aprobado y rechazado en Prueba, y observar en ellos los
-   estados y webhooks con `automatic_async` y 3DS antes de cambiarlos.
+4. Ejecutar el pago rechazado (`OTHE`). Con esta rama desplegada, repetir aprobado
+   y rechazado y observar los estados y webhooks con `automatic_async` y 3DS antes
+   de cambiarlos.
 5. Definir qué cuenta como compra (primera y última) y si se envía el teléfono.
 6. Decidir la migración al SDK Java.
 7. Desplegar las migraciones V16 y V17 junto con el backend. Ninguna variable

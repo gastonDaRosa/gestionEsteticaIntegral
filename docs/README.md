@@ -41,6 +41,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Migraciones con Flyway](desarrollo/migraciones-flyway.md)
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
+- [Mercado Pago: calidad de la integración](<integracion mercado pago/calidad-integracion.md>)
 - [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)
 - [Comprobantes en Azure: persistencia y descarga (issue #24)](pruebas/issue-24-comprobantes-azure.md)
 - [Carga de comprobantes de transferencia (issue #25)](pruebas/issue-25-carga-comprobantes.md)

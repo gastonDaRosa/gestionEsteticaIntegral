@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-01",
+  "finished_at": "2026-12-01T15:26:37-03:00",
+  "branch": "qa/documentacionReservaConComprobantes",
+  "code_commit": "6d73710",
+  "base": "82cfea5ac8ce83dca140b74f033645feef61d4bc",
+  "scope": "Reejecucion selectiva de los casos trasladados. No reemplaza la suite historica ni acredita Azure.",
+  "command": "mvnw.cmd -o -B \"-Dtest=ClientRescheduleIntegrationTest#persistenceFailureDuringReschedulePreservesOriginalSlotAndLeavesDestinationFree,BookingCancellationIntegrationTest#cancellationWhileProviderVerificationIsInFlightPreservesTheAccreditedPayment,BookingRequestServiceIntegrationTest#cashApprovalIsAuditedOnceEvenIfRepeated\" test",
+  "environment": {
+    "java": "Temurin 25.0.4.101-hotspot",
+    "database": "PostgreSQL 16 Alpine / Testcontainers",
+    "profile": "test",
+    "mercado_pago": "Simulado; MP_API_BASE_URL=http://127.0.0.1:1",
+    "shared_database_used": false
+  },
+  "result": {
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "build": "SUCCESS"
+  },
+  "suites": [
+    {
+      "name": "com.gestionesteticaintegral.bookings.service.BookingCancellationIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "name": "cancellationWhileProviderVerificationIsInFlightPreservesTheAccreditedPayment",
+          "classname": "com.gestionesteticaintegral.bookings.service.BookingCancellationIntegrationTest"
+        }
+      ]
+    },
+    {
+      "name": "com.gestionesteticaintegral.bookings.service.BookingRequestServiceIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "name": "cashApprovalIsAuditedOnceEvenIfRepeated",
+          "classname": "com.gestionesteticaintegral.bookings.service.BookingRequestServiceIntegrationTest"
+        }
+      ]
+    },
+    {
+      "name": "com.gestionesteticaintegral.bookings.service.ClientRescheduleIntegrationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "name": "persistenceFailureDuringReschedulePreservesOriginalSlotAndLeavesDestinationFree(boolean)[1]",
+          "classname": "com.gestionesteticaintegral.bookings.service.ClientRescheduleIntegrationTest"
+        },
+        {
+          "name": "persistenceFailureDuringReschedulePreservesOriginalSlotAndLeavesDestinationFree(boolean)[2]",
+          "classname": "com.gestionesteticaintegral.bookings.service.ClientRescheduleIntegrationTest"
+        }
+      ]
+    }
+  ]
+}

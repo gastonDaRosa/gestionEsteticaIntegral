@@ -342,3 +342,9 @@ Autorizaciones registradas:
 | Datos de prueba en dev |  |  |  |
 | Reinicio o despliegue |  |  |  |
 | Limpieza de datos de prueba |  |  |  |
+
+## Evidencia complementaria centralizada en #37 — 01/12/2026
+
+Consultar el [registro visual de Azure dev](issue-37-validacion-desplegada.md) y su manifiesto. E01/E02 muestran acceso y visor; no prueban descarga efectiva, permisos por servidor ni persistencia tras reinicio.
+
+Los estados y pendientes anteriores describen la evidencia de su fecha. Esta adenda incorpora capturas parciales, conserva sus límites y no declara completada la aceptación ni modifica el estado remoto de la issue.

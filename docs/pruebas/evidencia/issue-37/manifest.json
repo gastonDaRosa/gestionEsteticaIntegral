@@ -1,0 +1,84 @@
+{
+  "recorded_on": "2026-12-01",
+  "timezone": "America/Montevideo",
+  "environment": "Azure dev",
+  "environment_source": "Confirmado por el usuario; URL no visible en las capturas",
+  "capture_timestamp": "No registrado; no deducir de la fecha de la reserva",
+  "dev_head_observed": "82cfea5ac8ce83dca140b74f033645feef61d4bc",
+  "latest_successful_deployment_sha": "cf9169440e0818901f6d61ff50944f23e1854df7",
+  "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
+  "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
+  "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
+  "scope": "Seis capturas originales entregadas por el usuario. Excluidas las dos de reserva administrativa.",
+  "evidence": [
+    {
+      "id": "E01",
+      "file": "capturas/01-agenda-turno-confirmado-ver-comprobante.png",
+      "scenario": "Acceso al comprobante desde Agenda",
+      "issues": [
+        "24",
+        "26"
+      ],
+      "booking_display_reference": "724FC96D",
+      "sha256": "0becbe8c79e755462726b2fe45cae6421c20241e7befe3c6bb158adb713fd48c",
+      "bytes": 47012
+    },
+    {
+      "id": "E02",
+      "file": "capturas/02-historial-visor-y-descarga-comprobante.png",
+      "scenario": "Visor de comprobante en revision desde el historial",
+      "issues": [
+        "24",
+        "25",
+        "26"
+      ],
+      "booking_display_reference": "F94F0D3A",
+      "sha256": "b84f7a1fd643e1c732d5244c3631752af36e23847fff5f94bd1416ba6311b98e",
+      "bytes": 62302
+    },
+    {
+      "id": "E03",
+      "file": "capturas/03-rechazo-archivo-danado-o-incompleto.png",
+      "scenario": "Mensaje de archivo danado o incompleto",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "5b35e70155f7558feb996bb0d8866b19fa4d40ccb1cc2c04c268a478dc8cc783",
+      "bytes": 33844
+    },
+    {
+      "id": "E04",
+      "file": "capturas/04-rechazo-contenido-no-admitido-falso-pdf.png",
+      "scenario": "Mensaje de formato no admitido para falso.pdf",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "62143c8a07e7289f9f0ab4b068d0444e82bd46176de55056ae97d8dba985177f",
+      "bytes": 31623
+    },
+    {
+      "id": "E05",
+      "file": "capturas/05-rechazo-archivo-mayor-a-10-MB.png",
+      "scenario": "Mensaje de archivo mayor al limite indicado de 10 MB",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "ae96c82e6df86a75bf161a986cf422ab0bed9606e72fae7e713d3aa2596be687",
+      "bytes": 35164
+    },
+    {
+      "id": "E06",
+      "file": "capturas/06-rechazo-responsable-motivo-y-estados.png",
+      "scenario": "Responsable, motivo y estados del rechazo",
+      "issues": [
+        "26"
+      ],
+      "booking_display_reference": "F94F0D3A",
+      "sha256": "c24082a0f15a4aca9a6294b252f7b22e1f28e64a93738c2a3b848dfa16e94902",
+      "bytes": 48523
+    }
+  ]
+}

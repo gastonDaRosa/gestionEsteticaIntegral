@@ -283,3 +283,9 @@ Verificación manual pendiente, en local:
 
 Un rechazo anterior a este cambio muestra "Rechazado por: No registrado". No se
 verificó en Azure.
+
+## Evidencia complementaria centralizada en #37 — 01/12/2026
+
+Consultar el [registro visual de Azure dev](issue-37-validacion-desplegada.md) y su manifiesto. E01 muestra un turno con pago aprobado; E02/E06 comparten reserva y muestran revisión/rechazo, responsable y motivo. No sustituyen las pruebas transaccionales.
+
+Los estados y pendientes anteriores describen la evidencia de su fecha. Esta adenda incorpora capturas parciales, conserva sus límites y no declara completada la aceptación ni modifica el estado remoto de la issue.

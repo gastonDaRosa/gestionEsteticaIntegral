@@ -162,3 +162,28 @@ Para cada caso: fecha, commit(s), ambiente, rol, escenario, esperado, obtenido,
 archivo de captura/evidencia y brecha. No provocar fallos de persistencia ni
 pruebas de carga sobre la base compartida. No cerrar #37 con esta evidencia
 local: requiere la validación desplegada y aceptación del equipo.
+
+## Traslado a la rama de QA — 01/12/2026
+
+Los commits originales b19f7f6 y a90d692 fueron incorporados mediante cherry-pick como 3b752a0 y 6d73710 en qa/documentacionReservaConComprobantes, con base 82cfea5. Los resultados del 29/11 conservan su versión original; no se presentan como una nueva ejecución sobre esta base.
+
+Las seis capturas aportadas por el usuario y los pendientes desplegados se documentan por separado en [Evidencia visual en Azure dev](issue-37-validacion-desplegada.md). Las dos capturas de reserva administrativa no forman parte de esta entrega.
+
+### Revalidación selectiva en la nueva rama
+
+El 01/12/2026 se reejecutaron los casos trasladados sobre el código 6d73710
+(base 82cfea5). **4 casos aprobados, 0 fallos, 0 errores y 0 omitidos**:
+rollback al reprogramar como cliente y ADMIN (dos variantes), cancelación
+durante verificación simulada del pago y aprobación de efectivo sin cobro.
+
+Se usó Java Temurin 25, perfil test y PostgreSQL 16 de Testcontainers.
+Mercado Pago estuvo simulado, con URL por defecto en loopback; almacenamiento
+en backend/target/qa37-recheck. No se cargó .env ni se usó la base compartida.
+Los mensajes de fallo de persistencia simulado son parte esperada del test de
+rollback; Maven finalizó BUILD SUCCESS.
+
+El [resultado sanitizado](evidencia/issue-37/revalidacion-local-2026-12-01.json)
+contiene el comando y los nombres exactos de los casos. El log completo queda
+local en backend/target/qa37-recheck.log, fuera del commit.
+No se reejecutó la suite completa ni frontend en esta preparación: los totales
+425/419 anteriores siguen siendo evidencia fechada del 29/11.

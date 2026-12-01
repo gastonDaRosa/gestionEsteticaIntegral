@@ -15,6 +15,16 @@ no se guardan en la base ni requieren migraciones.
 
 Marcas: **[V]** verificado, **[I]** inferido, **[P]** pendiente.
 
+## Actualización del 01/12/2026
+
+La [evidencia centralizada de #37](issue-37-validacion-desplegada.md#persist01--recuperación-posterior-a-despliegues-existentes)
+incorpora descarga legible de un comprobante previo, confirmación del ejecutor
+de que sobrevivió a varios despliegues y once runs exitosos de Deploy backend
+consultados en GitHub. La persistencia se registra como observación manual
+reportada y respaldada; no se repite el despliegue. Falta la prueba de permisos
+sobre el endpoint real: el error de una URL blob no acredita autorización.
+Las secciones originales siguientes conservan el estado de sus fechas.
+
 ## 1. Criterios de aceptación y estado
 
 | Criterio | Estado | Fuente |

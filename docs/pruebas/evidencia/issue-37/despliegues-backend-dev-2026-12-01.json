@@ -1,0 +1,109 @@
+{
+  "observedOn": "2026-12-01",
+  "source": "GitHub Actions API via gh run list; solo lectura",
+  "branch": "dev",
+  "workflow": "Deploy backend",
+  "scope": "Despliegues desde 24/11/2026 hasta la consulta",
+  "limitation": "Corrobora despliegues exitosos. La carga previa y recuperacion del mismo comprobante fueron reportadas por el usuario y respaldadas por E07/E08; no se consulto directamente la BD.",
+  "runs": [
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-01T00:50:02Z",
+      "databaseId": 46548427540,
+      "headSha": "cf9169440e0818901f6d61ff50944f23e1854df7",
+      "status": "completed",
+      "updatedAt": "2026-12-01T00:51:58Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-30T11:57:55Z",
+      "databaseId": 46414084040,
+      "headSha": "c00b50327c0e1da089455ab2016fc8f8dd48855d",
+      "status": "completed",
+      "updatedAt": "2026-11-30T11:59:31Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46414084040"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-29T23:00:42Z",
+      "databaseId": 46320906490,
+      "headSha": "07544bb6a3fdf8218e2f19026b2ef0cc801ed015",
+      "status": "completed",
+      "updatedAt": "2026-11-29T23:02:44Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46320906490"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-29T00:25:21Z",
+      "databaseId": 46206301368,
+      "headSha": "c0b2fae1879fe4dbedea8a31c6ae86c042d66d34",
+      "status": "completed",
+      "updatedAt": "2026-11-29T00:27:13Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46206301368"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-28T19:33:21Z",
+      "databaseId": 46181786441,
+      "headSha": "118e024445f6bd8870a277d6bafc9eca382e9986",
+      "status": "completed",
+      "updatedAt": "2026-11-28T19:35:17Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46181786441"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-28T19:28:27Z",
+      "databaseId": 46181346192,
+      "headSha": "b1de3ccd1ab76929cb9b172dca7edd6fa8cf28d4",
+      "status": "completed",
+      "updatedAt": "2026-11-28T19:30:22Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46181346192"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-27T00:20:54Z",
+      "databaseId": 45916187319,
+      "headSha": "032e65fda2e6b1549a9759d5c4d9794fb250e5e3",
+      "status": "completed",
+      "updatedAt": "2026-11-27T00:22:39Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/45916187319"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-26T22:56:09Z",
+      "databaseId": 45907863425,
+      "headSha": "e269386764ab53024fc1fcc82f7b645d08ae29b6",
+      "status": "completed",
+      "updatedAt": "2026-11-26T22:57:59Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/45907863425"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-25T22:23:59Z",
+      "databaseId": 45712891218,
+      "headSha": "5f5e6d7e89e3272b85404de62f51f266dd04db7a",
+      "status": "completed",
+      "updatedAt": "2026-11-25T22:25:41Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/45712891218"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-24T23:08:52Z",
+      "databaseId": 45507405480,
+      "headSha": "92e5d049fb97f16542dd5f5bbb660add3ae9e8ce",
+      "status": "completed",
+      "updatedAt": "2026-11-24T23:10:41Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/45507405480"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-24T22:45:28Z",
+      "databaseId": 45503882376,
+      "headSha": "755f30474e98643d2130ab9c5d55cd61f63f448c",
+      "status": "completed",
+      "updatedAt": "2026-11-24T22:47:20Z",
+      "url": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/45503882376"
+    }
+  ]
+}

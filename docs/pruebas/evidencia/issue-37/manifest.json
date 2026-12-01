@@ -9,7 +9,7 @@
   "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
   "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
   "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
-  "scope": "Ocho capturas de comprobantes, cuatro del panel MP y una del estado final de la reserva en Agenda. Excluidas las dos de reserva administrativa.",
+  "scope": "18 capturas: comprobantes, Mercado Pago, efectivo y un intento no concluyente de acceso blob. Excluidas las dos originales de reserva administrativa.",
   "evidence": [
     {
       "id": "E01",
@@ -169,6 +169,59 @@
       "association_basis": "Codigo abreviado visible coincide con el prefijo del external_reference del evento MP01",
       "sha256": "6447bd79b5bffe93066ae79b3ce2515cb261fb236115d86ce9713c51fcd07e1b",
       "bytes": 58649
+    },
+    {
+      "id": "E14",
+      "file": "capturas/14-efectivo-solicitud-rechazada-y-agenda.png",
+      "scenario": "Solicitud en efectivo rechazada y agenda; no es rechazo de transferencia",
+      "issues": [
+        "37"
+      ],
+      "sha256": "a70afe565be20007e1cf2214930be94585dc758ac6859382e0b78c64fdbb8312",
+      "bytes": 100387
+    },
+    {
+      "id": "E15",
+      "file": "capturas/15-agenda-reservas-confirmadas.png",
+      "scenario": "Agenda con turnos confirmados; captura complementaria sin estado de pago",
+      "issues": [
+        "37"
+      ],
+      "sha256": "eef24bc41e1ba462e97de78572ca651d6383ac1e367978558855009285fdbc06",
+      "bytes": 52213
+    },
+    {
+      "id": "E16",
+      "file": "capturas/16-efectivo-admin-confirmado-cliente-pendiente.png",
+      "scenario": "Reserva 94A35D2B confirmada en ADMIN y aun pendiente en cliente",
+      "issues": [
+        "37"
+      ],
+      "sha256": "1d3c243c5935ccb471b9059c600fc2d6051c34dd84be61c49adf0d5110894943",
+      "bytes": 111356,
+      "booking_display_reference": "94A35D2B"
+    },
+    {
+      "id": "E17",
+      "file": "capturas/17-efectivo-confirmado-sin-cobro-admin-cliente.png",
+      "scenario": "Reserva 94A35D2B confirmada en ambas vistas y efectivo por cobrar al asistir",
+      "issues": [
+        "37"
+      ],
+      "sha256": "41f75893fe3139ad4f1f184b143f56f4887bc8fa6df2890149b909dec99d878d",
+      "bytes": 115512,
+      "booking_display_reference": "94A35D2B"
+    },
+    {
+      "id": "E18",
+      "file": "capturas/18-enlace-blob-no-prueba-autorizacion.png",
+      "scenario": "ERR_FILE_NOT_FOUND sobre blob; no acredita denegacion del servidor",
+      "issues": [
+        "37"
+      ],
+      "sha256": "e91b8b569e68f4fa7b61eaca784370ede7be9981cf060037d71facf0fdf0d139",
+      "bytes": 18021,
+      "acceptance_result": "No concluyente: no se solicito el endpoint protegido"
     }
   ]
 }

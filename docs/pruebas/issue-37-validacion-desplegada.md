@@ -4,9 +4,9 @@ Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
 **Estado: evidencia parcial. No acredita el cierre de la issue #37.**
-Las ocho capturas de comprobantes, cuatro del panel de Mercado Pago y una del
-resultado del pago en Agenda fueron aportadas por el usuario, quien confirmó
-Azure dev para la aplicación.
+El registro reúne 18 capturas de comprobantes, Mercado Pago, efectivo y un
+intento no concluyente de acceso. Fueron aportadas por el usuario, quien
+confirmó Azure dev para la aplicación.
 Esta preparación organiza evidencia existente: no ejecutó recorridos en Azure,
 no creó reservas y no consultó ni modificó su base de datos.
 
@@ -160,28 +160,105 @@ la API de MP ni se procesó el JSON para modificar datos.
 
 ![E13: Reserva B452F839 confirmada con pago aprobado por Mercado Pago](evidencia/issue-37/capturas/13-mp-reserva-confirmada-pago-aprobado.png)
 
+### EF01 — Efectivo aprobado sin registrar el cobro
+
+E17 muestra la reserva 94A35D2B confirmada en ADMIN y cliente. ADMIN conserva
+«Medio de pago: Efectivo en el local» y «Estado del pago: Se paga en efectivo al
+asistir». El cliente ve el turno confirmado y el importe que pagará en el local.
+Esto respalda visualmente la regresión de aprobación sin cobro. La ausencia de
+una fila Payment se prueba en el caso automatizado local, no mediante la imagen.
+
+E16 muestra la misma reserva confirmada en ADMIN y todavía pendiente en cliente.
+E17 muestra ambas vistas actualizadas; no se registró si hubo recarga o navegación.
+No se atribuye a actualización automática ni se demuestra un defecto persistente.
+
+E14 corresponde a otra solicitud en efectivo rechazada. No sustituye la prueba
+de rechazo de transferencia de E06. La agenda no ofrece por sí sola prueba de
+disponibilidad: el selector «Ver horarios libres» está apagado y hay otros servicios
+y profesionales. E15 es contexto adicional, sin código de reserva ni estado del pago.
+
+Observación de interfaz: en la vista del cliente permanece el aviso verde
+«Te avisamos cuando esté confirmado», tanto con solicitud rechazada (E14)
+como con turno confirmado (E17). Registrar para revisión de mensajes según estado;
+no se cambió código ni se creó una issue remota.
+
+#### E14 — Solicitud en efectivo rechazada y agenda; no es rechazo de transferencia
+
+![E14: Solicitud en efectivo rechazada y agenda; no es rechazo de transferencia](evidencia/issue-37/capturas/14-efectivo-solicitud-rechazada-y-agenda.png)
+
+#### E15 — Agenda con turnos confirmados; captura complementaria sin estado de pago
+
+![E15: Agenda con turnos confirmados; captura complementaria sin estado de pago](evidencia/issue-37/capturas/15-agenda-reservas-confirmadas.png)
+
+#### E16 — Reserva 94A35D2B confirmada en ADMIN y aun pendiente en cliente
+
+![E16: Reserva 94A35D2B confirmada en ADMIN y aun pendiente en cliente](evidencia/issue-37/capturas/16-efectivo-admin-confirmado-cliente-pendiente.png)
+
+#### E17 — Reserva 94A35D2B confirmada en ambas vistas y efectivo por cobrar al asistir
+
+![E17: Reserva 94A35D2B confirmada en ambas vistas y efectivo por cobrar al asistir](evidencia/issue-37/capturas/17-efectivo-confirmado-sin-cobro-admin-cliente.png)
+
+### P01 — Intento de acceso que no verifica permisos
+
+![E18: Error al abrir una URL blob](evidencia/issue-37/capturas/18-enlace-blob-no-prueba-autorizacion.png)
+
+El usuario intentó abrir el enlace sin cuenta ADMIN. E18 muestra una URL blob:
+y ERR_FILE_NOT_FOUND del navegador. No es una petición al endpoint protegido,
+por lo que se registra como **no concluyente**, nunca como 401/403 del servidor.
+Las capturas posteriores de una ruta del frontend sin el prefijo blob y de
+Network en esa pestaña tampoco contienen la descarga API; no se incorporaron
+como éxitos de autorización.
+
+Para la prueba: abrir Historial de comprobantes como ADMIN, abrir Network en
+esa misma pestaña, limpiar las peticiones y pulsar Ver comprobante. Identificar
+la petición que termina en /file y copiar únicamente Request URL. Probar el
+endpoint real sin sesión y con otra cuenta sin permiso sobre el comprobante.
+Registrar HTTP y ausencia de archivo; no incluir tokens, cookies ni claves.
+Una solicitud anónima no sustituye la comprobación de propiedad con otra cuenta.
+
+### PERSIST01 — Recuperación posterior a despliegues existentes
+
+El [historial consultado de GitHub Actions](evidencia/issue-37/despliegues-backend-dev-2026-12-01.json)
+registra once despliegues exitosos de backend desde el 24/11 hasta la consulta.
+Entre ellos:
+
+| Commit desplegado | Inicio UTC | Resultado | Evidencia |
+| --- | --- | --- | --- |
+| 07544bb | 29/11/2026 23:00:42 | success | [Run 46320906490](https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46320906490) |
+| c00b503 | 30/11/2026 11:57:55 | success | [Run 46414084040](https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46414084040) |
+| cf91694 | 01/12/2026 00:50:02 | success | [Run 46548427540](https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540) |
+
+El usuario confirmó que el comprobante recuperado en E07/E08 ya existía antes
+de varios despliegues. Se registra **lectura posterior a despliegues reportada
+por el ejecutor**, respaldada por capturas de archivo legible y el historial
+independiente de despliegues exitosos. No se exige ejecutar otro despliegue.
+No se consultó la fecha de carga en BD, no se identificó la revisión que atendió
+la descarga y no se comparó el archivo con el original; esas limitaciones
+permanecen explícitas. Los commits de código por sí solos no demuestran despliegue:
+los enlaces anteriores son ejecuciones de Deploy backend.
+El componente de permisos de #24 sigue pendiente de la prueba P01 correcta.
+
 ## 3. Cobertura de los criterios de #37
 
 | Criterio | Evidencia disponible | Pendiente |
 | --- | --- | --- |
 | Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
 | Propiedad y permisos en servidor | Matriz local L07/L12 y pruebas de las issues #24/#26. | En el despliegue: peticiones sin sesión y de una cuenta sin permiso sobre el mismo recurso, con respuestas y sin credenciales. |
-| Aprobación de efectivo sin cobro | Matriz local L08. | Recorrido desplegado con reserva confirmada y cobro pendiente. No confundirlo con efectivo ya recibido en alta administrativa. |
+| Aprobación de efectivo sin cobro | Matriz local L08 y E17: misma reserva confirmada en ADMIN/cliente con pago al asistir. | Cubierto visualmente; no se inspeccionó la BD de Azure. |
 | Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E13 muestran orden acreditada, referencias, webhook HTTP 200 y resultado final aprobado/confirmado en Agenda. | Retorno del navegador no capturado; confirmar version/revision del entorno. |
 | Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
-| Persistencia después de reinicio/despliegue | E07/E08: archivo aceptado visible, descargado y legible. Usuario informa carga anterior a varios despliegues. | Vincular fecha de carga, comprobante/reserva y despliegue posterior. Comparación binaria no realizada. No repetir despliegue si se acredita con el historial. |
+| Persistencia después de reinicio/despliegue | PERSIST01: ejecutor confirma recuperación de comprobante previo; E07/E08 y once despliegues corroborados en Actions. | No se requiere repetir el despliegue. Conservar límites de la evidencia manual y completar permisos P01. |
 
 ## 4. Próxima evidencia necesaria
 
 1. Completar la identificación de versión/revisión y hora de los casos manuales.
 2. La descarga legible ya se muestra en E08. Verificar denegación por servidor sin sesión y con
    una cuenta sin permiso. No publicar tokens, cookies ni cabeceras de autorización.
-3. Vincular la fecha de carga del comprobante antiguo con un despliegue posterior
-   y su recuperación en E07/E08. Repetir la prueba solo si no puede documentarse
-   esa secuencia; no exigir otro despliegue por falta de hash del original.
+3. Persistencia: evidencia manual PERSIST01 registrada con los despliegues
+   existentes. Conservar la procedencia y límites, sin exigir otro despliegue.
 4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
    desde Mis turnos del propietario y el estado del pago después del rechazo.
-5. Registrar efectivo con cobro pendiente. MP01 ya tiene entrega HTTP 200 y
+5. Efectivo sin cobro cubierto visualmente por E17. MP01 ya tiene entrega HTTP 200 y
    resultado aprobado/confirmado en Agenda. El retorno del navegador queda
    sin captura; documentar esa limitación o agregar evidencia existente,
    sin repetir el pago solo para obtener una imagen.
@@ -201,6 +278,8 @@ No provocar fallos de persistencia sobre la base compartida: se prueban aislados
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
 | MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP acreditado, webhook HTTP 200 y Agenda con pago aprobado/reserva confirmada | Dos JSON y E09–E13 | Retorno no capturado; revision activa pendiente |
+| EF01 | Hora no registrada | Azure dev informado por usuario | Revisión activa pendiente | ADMIN/cliente según capturas | Confirmar sin registrar cobro | E17 coincide en ambas vistas y conserva pago al asistir | E14–E17 | Aviso verde desactualizado; transición de refresco no observada |
+| P01 | Hora no registrada | Navegador | No aplica | Usuario informa sin ADMIN | Denegación en servidor | No concluyente: URL blob | E18 | Falta probar endpoint /file real sin sesión y con cuenta ajena |
 
 ## 6. Referencias y aceptación
 

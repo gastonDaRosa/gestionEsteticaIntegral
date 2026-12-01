@@ -9,7 +9,7 @@
   "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
   "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
   "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
-  "scope": "Ocho capturas originales de comprobantes. Excluidas las dos de reserva administrativa. Evento y detalle de pago MP registrados aparte.",
+  "scope": "Ocho capturas de comprobantes y cuatro del panel de Mercado Pago. Excluidas las dos de reserva administrativa. MP01 incluye evento y detalle transcrito.",
   "evidence": [
     {
       "id": "E01",
@@ -103,6 +103,58 @@
       "booking_association": "El usuario informa que corresponde a una reserva previa; la referencia no es visible en esta imagen",
       "sha256": "1f69e9fbb8894f3afbc16d8930e44a3fad724a69ae160703a0a49f9a963ab337",
       "bytes": 90988
+    },
+    {
+      "id": "E09",
+      "file": "capturas/09-mp-detalle-orden-acreditada.png",
+      "scenario": "Detalle de orden de prueba acreditada",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "principal",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "a802929b889456a79b55dcea643bcbe48899ad4bd81191ac680a2ee51341e2bc",
+      "bytes": 94251
+    },
+    {
+      "id": "E10",
+      "file": "capturas/10-mp-listado-pagos-de-prueba.png",
+      "scenario": "Listado de pagos de prueba procesados",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "complementaria",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "7e2dc1cec310f9215fcbd0b2b724d55684a5640ebdcaf2704dbe2f08363e8cb8",
+      "bytes": 69644
+    },
+    {
+      "id": "E11",
+      "file": "capturas/11-mp-webhook-entregado-http-200.png",
+      "scenario": "Notificacion order.processed entregada al backend con HTTP 200",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "principal",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "cfe73f7ce9fabfae25180cfcce00519c3d227584cb4d0fcdd10aea87d5695cb0",
+      "bytes": 100929
+    },
+    {
+      "id": "E12",
+      "file": "capturas/12-mp-historial-webhooks-entregados.png",
+      "scenario": "Listado de notificaciones con diez entregas exitosas en el rango visible",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "complementaria",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "e519c2d2db01f1cb87265df8ea6e04ffb17f990640e5c51a4fed408da8784c4d",
+      "bytes": 105509
     }
   ]
 }

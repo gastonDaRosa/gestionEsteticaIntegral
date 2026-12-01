@@ -4,7 +4,8 @@ Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
 **Estado: evidencia parcial. No acredita el cierre de la issue #37.**
-Las ocho capturas fueron aportadas por el usuario, quien confirmó Azure dev.
+Las ocho capturas de comprobantes y las cuatro del panel de Mercado Pago fueron
+aportadas por el usuario, quien confirmó Azure dev para la aplicación.
 Esta preparación organiza evidencia existente: no ejecutó recorridos en Azure,
 no creó reservas y no consultó ni modificó su base de datos.
 
@@ -113,11 +114,40 @@ indica orden de prueba, tarjeta de crédito, recurso acreditado y «Estado de la
 solicitud: 201 OK», con horario 01/12/2026 14:56:35 GMT-3.
 Ese horario corresponde al detalle de la solicitud, no al date_created del evento.
 
-**El 201 no se registra como respuesta del webhook.** Falta evidencia del estado
-de entrega de la notificación y del resultado final de la reserva/pago en nuestra
-aplicación, incluido el retorno. No se verificó la firma, no se consultó la API de
-MP y no se procesó el JSON para modificar datos. El body aportado es evidencia
-del evento, no prueba independiente de su autenticidad o procesamiento local.
+**E11 confirma la entrega del webhook con HTTP 200 — Entregado**, acción
+order.processed y la misma orden ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5.
+Muestra como destino el backend de Azure Container Apps y la ruta
+/api/v1/webhooks/mercado-pago/orders. La entrega figura a las 14:59:18 del
+01/12/2026; el panel no imprime la zona en ese detalle.
+
+El 201 de E09 corresponde a la solicitud del pago; el 200 de E11 corresponde
+a la entrega de la notificación. La recepción HTTP exitosa no prueba por sí
+sola que la transacción interna haya confirmado el pago y la reserva.
+Falta el estado final de esa misma reserva en nuestra aplicación y la evidencia
+del retorno. No se consultó la API de MP ni se procesó el JSON para modificar datos.
+
+| Evidencia | Papel en MP01 | Observación |
+| --- | --- | --- |
+| E09 | Principal | Orden de prueba acreditada y body del evento; coincide con el JSON aportado. |
+| E10 | Complementaria | La orden aparece procesada en el listado de pagos. El listado muestra R$ mientras el body declara UYU; se conserva la discrepancia visual y se registra UYU 900.00 como dato del evento, sin asumir conversión ni error en el cobro. |
+| E11 | Principal | Entrega HTTP 200 a la URL del backend, misma orden y referencia de reserva. |
+| E12 | Complementaria | Diez éxitos y cero errores en el período/filtros visibles; no representa todos los envíos históricos ni prueba idempotencia. |
+
+### E09 — Detalle de orden de prueba acreditada
+
+![E09: Detalle de orden de prueba acreditada](evidencia/issue-37/capturas/09-mp-detalle-orden-acreditada.png)
+
+### E10 — Listado de pagos de prueba procesados
+
+![E10: Listado de pagos de prueba procesados](evidencia/issue-37/capturas/10-mp-listado-pagos-de-prueba.png)
+
+### E11 — Notificacion order.processed entregada al backend con HTTP 200
+
+![E11: Notificacion order.processed entregada al backend con HTTP 200](evidencia/issue-37/capturas/11-mp-webhook-entregado-http-200.png)
+
+### E12 — Listado de notificaciones con diez entregas exitosas en el rango visible
+
+![E12: Listado de notificaciones con diez entregas exitosas en el rango visible](evidencia/issue-37/capturas/12-mp-historial-webhooks-entregados.png)
 
 ## 3. Cobertura de los criterios de #37
 
@@ -126,7 +156,7 @@ del evento, no prueba independiente de su autenticidad o procesamiento local.
 | Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
 | Propiedad y permisos en servidor | Matriz local L07/L12 y pruebas de las issues #24/#26. | En el despliegue: peticiones sin sesión y de una cuenta sin permiso sobre el mismo recurso, con respuestas y sin credenciales. |
 | Aprobación de efectivo sin cobro | Matriz local L08. | Recorrido desplegado con reserva confirmada y cobro pendiente. No confundirlo con efectivo ya recibido en alta administrativa. |
-| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01 aporta orden de prueba acreditada y referencias. | Entrega del webhook, retorno y estados reales de pago/reserva en nuestra app. |
+| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E12 muestran orden acreditada, referencias y webhook entregado HTTP 200. | Retorno y estados reales de pago/reserva en nuestra app. |
 | Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
 | Persistencia después de reinicio/despliegue | E07/E08: archivo aceptado visible, descargado y legible. Usuario informa carga anterior a varios despliegues. | Vincular fecha de carga, comprobante/reserva y despliegue posterior. Comparación binaria no realizada. No repetir despliegue si se acredita con el historial. |
 
@@ -140,8 +170,8 @@ del evento, no prueba independiente de su autenticidad o procesamiento local.
    esa secuencia; no exigir otro despliegue por falta de hash del original.
 4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
    desde Mis turnos del propietario y el estado del pago después del rechazo.
-5. Registrar efectivo con cobro pendiente. Para MP01, completar entrega del
-   webhook, retorno y estado final en la aplicación; no repetir el pago si
+5. Registrar efectivo con cobro pendiente. MP01 ya tiene entrega HTTP 200:
+   completar retorno y estado final en la aplicación; no repetir el pago si
    la evidencia de esta misma operación puede recuperarse.
 6. Completar cancelación/reprogramación y disponibilidad resultante, sin
    reconstruir estados anteriores ni modificar datos para aparentar una prueba.
@@ -158,8 +188,7 @@ No provocar fallos de persistencia sobre la base compartida: se prueban aislados
 | Caso | Fecha/hora | Ambiente | Commit frontend/backend y revisión | Rol/cuenta de prueba | Esperado | Observado | Evidencia | Brecha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
-
-| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP informa acreditado; app pendiente de comprobar | Dos JSON aportados | Entrega webhook, retorno y estados locales |
+| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP informa acreditado y entrega HTTP 200; app pendiente de comprobar | Dos JSON y E09–E12 | Retorno y estados locales |
 
 ## 6. Referencias y aceptación
 

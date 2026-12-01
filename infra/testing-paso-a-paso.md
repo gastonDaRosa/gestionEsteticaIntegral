@@ -55,6 +55,21 @@ az role assignment create --role Owner \
 az account show --query id -o tsv   # el ID de su suscripción: te lo pasa
 ```
 
+Esos comandos son de bash: funcionan en la **Cloud Shell del portal** (ícono `>_` arriba,
+elegir *Bash*) aunque tu compañero use Windows. Si prefiere PowerShell en su máquina:
+
+```powershell
+az group create -n gestion-estetica-integral-testing -l canadacentral
+
+"Microsoft.App","Microsoft.DBforPostgreSQL","Microsoft.OperationalInsights",
+"Microsoft.ManagedIdentity","Microsoft.Storage" | ForEach-Object { az provider register -n $_ }
+
+$rg = az group show -n gestion-estetica-integral-testing --query id -o tsv
+az role assignment create --role Owner --assignee <tu mail de ORT> --scope $rg
+
+az account show --query id -o tsv
+```
+
 Con Owner del grupo alcanza: todo el Bicep trabaja dentro del resource group, incluidas
 las asignaciones de roles de la identity de los workflows.
 

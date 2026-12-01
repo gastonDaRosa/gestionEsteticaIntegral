@@ -5,10 +5,11 @@ integración** de Mercado Pago, con lo que se cambió, lo que falta y la evidenc
 
 **Estado al 01/12/2026, rama `feature/reforzarIntegragrionMercadoPago`.**
 
-- **Qué está verificado:** solo con pruebas automatizadas locales (PostgreSQL en
-  Testcontainers y un cliente de Mercado Pago simulado).
-- **Qué falta:** probar en el ambiente Prueba de Mercado Pago, verificar en Azure
-  y medir en el panel.
+- **Qué está verificado:** con pruebas automatizadas locales (PostgreSQL en
+  Testcontainers y un cliente de Mercado Pago simulado) y, para la creación y la
+  cancelación de órdenes, con consultas directas al ambiente Prueba (sección 5.1).
+- **Qué falta:** los pagos aprobado y rechazado en el checkout, la verificación en
+  Azure y la medición en el panel.
 - **Puntaje:** no se promete un puntaje.
 - **Checklist:** está incompleto (sección 2).
 
@@ -31,15 +32,15 @@ recomendación y 20 buenas prácticas**, que no se completan por suposición.
 
 | Ítem (panel) | Tipo | Aplica | Estado | Evidencia o brecha |
 | --- | --- | --- | --- | --- |
-| Descripción, resumen de tarjeta (`config.statement_descriptor`) | Requisito | Sí | Pendiente | Falta el texto exacto. La documentación no publica el largo máximo |
+| Descripción, resumen de tarjeta (`config.statement_descriptor`) | Requisito | Sí | Pendiente | Falta el texto exacto. En Prueba se aceptaron 13, 22, 23 y 40 caracteres y tildes; lo que imprime cada emisor no está documentado |
 | Email del comprador (`payer.email`) | Requisito | Sí | Implementado | `HttpMercadoPagoOrdersClientTest`. Todo cliente que puede pagar tiene email: el ingreso lo exige y Google lo exige verificado |
-| Modo de captura "no automático" | Requisito | Sin confirmar | Pendiente | Hoy se envía `automatic`. Checkout Pro documenta `automatic` y `automatic_async`. Hay que evaluarlo en Prueba con el webhook |
-| 3DS "Liability shift" | Requisito | Sin confirmar | Pendiente | `transaction_security` solo está documentado para Checkout API. Que Prueba lo acepte no demuestra que aplique |
+| Modo de captura "no automático" | Requisito | Sin confirmar | Pendiente | Hoy se envía `automatic`. Prueba acepta `automatic_async` y lo devuelve en la orden. Falta ver con un pago real qué estados y webhooks produce antes de cambiarlo |
+| 3DS "Liability shift" | Requisito | Sin confirmar | Pendiente | Prueba acepta `config.online.transaction_security` (`on_fraud_risk`, `required`) y lo guarda en la orden. Eso no demuestra que el checkout lo aplique: falta observarlo en un pago |
 | Nombre del pagador (`payer.first_name`) | Recomendación | Sí | Implementado | Ficha del cliente |
 | Apellido del comprador (`payer.last_name`) | Recomendación | Sí | Implementado | Se envía si existe |
-| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V16). Tipo `CI` según el ejemplo oficial. La lista real de tipos queda pendiente de la credencial |
+| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V16). `GET /v1/identification_types` para Uruguay devuelve `CI` (numérica, 7 a 8) y `Otro` (5 a 20), igual que la validación local. Prueba rechaza otros tipos con 400 |
 | Fecha de registro (`additional_info.payer.registration_date`) | Recomendación | Sí | Implementado | Primer acceso al sitio (`access_identities.created_at`). Se omite si el cliente no tiene acceso |
-| Categoría (`items.category_id`) | Recomendación | Sí | Pendiente | El listado oficial no se pudo consultar (403 sin credencial) |
+| Categoría (`items.category_id`) | Recomendación | Sí | Pendiente | `/item_categories` no tiene una categoría de estética. Propuesta: `services` ("General services"). Prueba no valida el valor (acepta uno inexistente) |
 | Descripción del ítem (`items.description`) | Recomendación | Sí | Implementado | "Seña – servicio" o "Pago total – servicio", según el pago cobrado |
 | SDK de backend | Recomendación | Posible | Pendiente | Se mantiene el cliente HTTP. `sdk-java` 3.7.1 soporta Orders desde 3.3.0. Migrar implica reemplazar el cliente, el mapeo de errores, los mocks y una regresión completa |
 | Código del producto (`items.external_code`) | Buena práctica | Sí | Implementado | Id del servicio |
@@ -49,7 +50,7 @@ recomendación y 20 buenas prácticas**, que no se completan por suposición.
 | Tipo de autenticación (`authentication_type`) | Buena práctica | Sin confirmar | Pendiente | La documentación solo muestra el ejemplo `MOBILE` |
 | Pago aprobado | Buena práctica | Sí | Pendiente en Prueba | Guía del equipo disponible. Falta ejecutarla con la credencial confirmada |
 | Pago rechazado | Buena práctica | Sí | Pendiente en Prueba | Ídem |
-| Cancelación de orden vía API | Buena práctica | Sí | Implementado | Sección 4 |
+| Cancelación de orden vía API | Buena práctica | Sí | Implementado | Sección 4. Verificada en Prueba (sección 5.1) |
 | Webhooks y referencia externa | Obligatorias (documentación) | Sí | Existente | Firma, GET y conciliación |
 | Device ID | No figura en las capturas | Sin verificar | No incorporado | Ninguna página de Checkout Pro lo menciona. No se descarta sin confirmarlo |
 
@@ -140,18 +141,41 @@ Pruebas por cambio:
   (alta por HTTP). En el frontend, `AdminUsersPage.test.jsx` y
   `StaffBookingRegistrationDialog.test.jsx`.
 
-**No ejecutado:** pruebas en Prueba de Mercado Pago (aprobado, rechazado, captura y
-3DS), despliegue en Azure y medición en el panel.
+### 5.1 Consultas al ambiente Prueba (01/12/2026)
+
+Credencial de un usuario de prueba de Uruguay (`GET /users/me`: sitio MLU, etiqueta
+`test_user`), leída del `.env` local sin mostrarla. Datos del comprador ficticios
+e importes de UYU 10. Las 13 órdenes creadas se cancelaron al terminar.
+
+| Consulta | Resultado |
+| --- | --- |
+| `GET /v1/identification_types` | `CI` numérica de 7 a 8; `Otro` de 5 a 20 caracteres |
+| `GET /item_categories` | 23 categorías; ninguna específica de estética (`services` es "General services") |
+| Orden con el request actual (payer, identification, description, external_code, registration_date) | 201, `created`, `checkout_url` en mercadopago.com.uy |
+| Misma orden con `capture_mode: automatic_async` | 201; la orden guarda `automatic_async` |
+| Misma orden con `transaction_security` (`on_fraud_risk`, `required`) | 201; la orden lo guarda en `config.online` |
+| `payer.identification.type` inexistente | 400 `property_value`: solo `CI` u `Otro` |
+| `payer.identification.number` de 2 dígitos o con letras | 201: el número no se valida al crear |
+| `statement_descriptor` de 13, 22, 23 y 40 caracteres y con tildes | 201 en todos los casos |
+| `category_id` inexistente | 201: no se valida al crear |
+| `GET /v1/orders/{id}` | No devuelve `payer` ni `additional_info` |
+| `POST /v1/orders/{id}/cancel` | 200, `canceled` / `canceled` |
+| Segunda cancelación de la misma orden | 409 `order_already_canceled` |
+| `GET` después de cancelar | `canceled` / `canceled` |
+
+Que Mercado Pago acepte un campo no demuestra que lo use ni que mejore el puntaje.
+
+**No ejecutado:** pagos aprobado y rechazado en el checkout (requieren ingresar con
+un comprador de prueba), el efecto real de `automatic_async` y de 3DS durante un
+pago, despliegue en Azure y medición en el panel.
 
 ## 6. Pendientes y configuración manual
 
 1. Obtener el checklist completo desde el panel y completar la matriz.
-2. Confirmar el origen de la credencial del `.env` local antes de usarla.
-3. Definir el texto de `statement_descriptor`.
-4. Con la credencial confirmada:
-   - consultar `GET /v1/identification_types` y la categoría adecuada;
-   - evaluar `capture_mode` y 3DS;
-   - ejecutar los pagos aprobado y rechazado.
+2. Definir el texto de `statement_descriptor`.
+3. Confirmar la categoría propuesta (`services`).
+4. Ejecutar los pagos aprobado y rechazado en Prueba, y observar en ellos los
+   estados y webhooks con `automatic_async` y 3DS antes de cambiarlos.
 5. Definir qué cuenta como compra (primera y última) y si se envía el teléfono.
 6. Decidir la migración al SDK Java.
 7. Desplegar las migraciones V16 y V17 junto con el backend. Ninguna variable

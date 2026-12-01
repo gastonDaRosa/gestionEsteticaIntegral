@@ -1,7 +1,9 @@
 package com.gestionesteticaintegral.payments.service;
 
 import java.time.Duration;
+import java.time.format.DateTimeFormatter;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +19,9 @@ import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 /** The test or production token is supplied only to this backend process. */
 @Component
 public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
+    /** Formato del ejemplo oficial de additional_info: 2020-01-15T00:00:00.000-03:00. */
+    private static final DateTimeFormatter MP_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+
     private final RestClient http;
     private final String accessToken;
     private final String returnBaseUrl;
@@ -50,18 +55,34 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
                 "failure_url", baseReturn + "rechazado",
                 "pending_url", baseReturn + "pendiente",
                 "auto_return", "all");
-        var payload = Map.of(
-                "type", "online",
-                "processing_mode", "manual",
-                "capture_mode", "automatic",
-                "total_amount", command.amount().setScale(2).toPlainString(),
-                "external_reference", command.bookingId().toString(),
-                "expiration_time", Duration.ofSeconds(Math.max(1, command.validity().toSeconds())).toString(),
-                "items", List.of(Map.of(
-                        "title", command.serviceName(),
-                        "quantity", 1,
-                        "unit_price", command.amount().setScale(2).toPlainString())),
-                "config", Map.of("online", online));
+        var item = new LinkedHashMap<String, Object>();
+        item.put("title", command.serviceName());
+        putIfPresent(item, "description", command.itemDescription());
+        putIfPresent(item, "external_code", command.itemCode());
+        item.put("quantity", 1);
+        item.put("unit_price", command.amount().setScale(2).toPlainString());
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("type", "online");
+        payload.put("processing_mode", "manual");
+        payload.put("capture_mode", "automatic");
+        payload.put("total_amount", command.amount().setScale(2).toPlainString());
+        payload.put("external_reference", command.bookingId().toString());
+        payload.put("expiration_time", Duration.ofSeconds(Math.max(1, command.validity().toSeconds())).toString());
+        payload.put("items", List.of(item));
+        payload.put("config", Map.of("online", online));
+        var buyer = command.buyer();
+        if (buyer != null && buyer.email() != null && !buyer.email().isBlank()) {
+            var payer = new LinkedHashMap<String, Object>();
+            payer.put("email", buyer.email());
+            putIfPresent(payer, "first_name", buyer.firstName());
+            putIfPresent(payer, "last_name", buyer.lastName());
+            // Tipo "CI" según el contrato publicado de Orders para Uruguay.
+            if (buyer.identityDocument() != null)
+                payer.put("identification", Map.of("type", "CI", "number", buyer.identityDocument()));
+            payload.put("payer", payer);
+        }
+        if (buyer != null && buyer.registeredAt() != null)
+            payload.put("additional_info", Map.of("payer.registration_date", MP_DATE_TIME.format(buyer.registeredAt())));
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = http.post().uri("/v1/orders")
@@ -110,6 +131,10 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
     @Override
     public boolean isConfigured() {
         return accessToken != null && !accessToken.isBlank();
+    }
+
+    private static void putIfPresent(Map<String, Object> target, String key, String value) {
+        if (value != null && !value.isBlank()) target.put(key, value);
     }
 
     private static String text(Map<String, Object> response, String key) {

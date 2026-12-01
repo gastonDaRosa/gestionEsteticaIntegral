@@ -55,7 +55,7 @@ class HttpMercadoPagoOrdersClientTest {
 
         var created = client.create(new MercadoPagoOrdersClient.CreateOrder(bookingId,
                 idempotencyKey, "Tratamiento", new BigDecimal("1250.00"),
-                Duration.ofSeconds(7199).plusMillis(500)));
+                Duration.ofSeconds(7199).plusMillis(500), "Pago total – Tratamiento", "service-1", null));
         assertThat(created.id()).isEqualTo("ORDTST123");
         assertThat(created.checkoutUrl()).startsWith("https://www.mercadopago.com.uy/");
         assertThat(sentKey.get()).isEqualTo(idempotencyKey.toString());
@@ -72,6 +72,47 @@ class HttpMercadoPagoOrdersClientTest {
         assertThat(verified.status()).isEqualTo("processed");
         assertThat(verified.sellerUserId()).isEqualTo("seller-test-123");
         assertThat(verified.applicationId()).isEqualTo("application-test-456");
+    }
+
+    /** Crea una orden contra un servidor local y devuelve el JSON enviado. */
+    private String sentPayload(MercadoPagoOrdersClient.Buyer buyer, String description, String code) throws Exception {
+        var requestBody = new AtomicReference<String>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/orders", exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 201, "{\"id\":\"ORDTST9\",\"checkout_url\":\"https://www.mercadopago.com.uy/checkout/test\"}");
+        });
+        server.start();
+        var client = new HttpMercadoPagoOrdersClient("http://127.0.0.1:" + server.getAddress().getPort(),
+                "synthetic-token", "http://localhost:5173");
+        client.create(new MercadoPagoOrdersClient.CreateOrder(UUID.randomUUID(), UUID.randomUUID(), "Limpieza facial",
+                new BigDecimal("300.00"), Duration.ofMinutes(15), description, code, buyer));
+        return requestBody.get();
+    }
+
+    @Test void sendsTheBuyerAndItemDataThatExist() throws Exception {
+        var registered = java.time.OffsetDateTime.of(2026, 3, 5, 9, 30, 0, 0, java.time.ZoneOffset.ofHours(-3));
+        var body = sentPayload(new MercadoPagoOrdersClient.Buyer("ana@example.test", "Ana", "Pérez", "12345678",
+                registered), "Seña – Limpieza facial", "service-1");
+        assertThat(body).contains("\"description\":\"Seña – Limpieza facial\"", "\"external_code\":\"service-1\"",
+                "\"payer\":{\"email\":\"ana@example.test\",\"first_name\":\"Ana\",\"last_name\":\"Pérez\",",
+                "\"identification\":{", "\"type\":\"CI\"", "\"number\":\"12345678\"",
+                "\"additional_info\":{\"payer.registration_date\":\"2026-03-05T09:30:00.000-03:00\"}",
+                "\"total_amount\":\"300.00\"", "\"unit_price\":\"300.00\"");
+        assertThat(body).doesNotContain("phone", "category_id", "statement_descriptor");
+    }
+
+    @Test void omitsOptionalBuyerDataThatDoesNotExist() throws Exception {
+        var body = sentPayload(new MercadoPagoOrdersClient.Buyer("ana@example.test", "Ana", null, null, null),
+                "Pago total – Limpieza facial", "service-1");
+        assertThat(body).contains("\"payer\":{\"email\":\"ana@example.test\",\"first_name\":\"Ana\"}");
+        assertThat(body).doesNotContain("last_name", "identification", "additional_info");
+    }
+
+    @Test void withoutAnEmailDoesNotSendThePayer() throws Exception {
+        var body = sentPayload(new MercadoPagoOrdersClient.Buyer(null, "Ana", "Pérez", "12345678", null), null, null);
+        assertThat(body).doesNotContain("payer", "identification", "description", "external_code");
+        assertThat(body).contains("\"title\":\"Limpieza facial\"");
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange,

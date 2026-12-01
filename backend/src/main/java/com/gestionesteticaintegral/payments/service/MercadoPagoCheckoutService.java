@@ -22,6 +22,7 @@ import com.gestionesteticaintegral.domain.PaymentPurpose;
 import com.gestionesteticaintegral.domain.PaymentStatus;
 import com.gestionesteticaintegral.domain.OnlinePaymentAttemptStatus;
 import com.gestionesteticaintegral.payments.dto.OnlinePaymentHistoryResponse;
+import com.gestionesteticaintegral.repository.AccessIdentityRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.MercadoPagoOrderRepository;
 import com.gestionesteticaintegral.repository.PaymentRepository;
@@ -41,13 +42,15 @@ public class MercadoPagoCheckoutService {
     private final MercadoPagoOrdersClient client;
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
+    private final AccessIdentityRepository identities;
 
     @Value("${app.integrations.mercado-pago.currency:UYU}")
     private String currency;
 
     private record Preparation(UUID bookingId, UUID localOrderId, UUID idempotencyKey,
             String serviceName, BigDecimal amount, LocalDateTime heldUntil,
-            String externalOrderId, String checkoutUrl, Duration validity, boolean payable) {
+            String externalOrderId, String checkoutUrl, Duration validity, boolean payable,
+            String itemDescription, String itemCode, MercadoPagoOrdersClient.Buyer buyer) {
         boolean ready() { return externalOrderId != null && checkoutUrl != null; }
         MercadoPagoCheckoutResponse checkout() {
             return new MercadoPagoCheckoutResponse(bookingId, externalOrderId, checkoutUrl, amount, heldUntil);
@@ -63,7 +66,8 @@ public class MercadoPagoCheckoutService {
         try {
             created = client.create(new MercadoPagoOrdersClient.CreateOrder(
                     preparation.bookingId(), preparation.idempotencyKey(),
-                    preparation.serviceName(), preparation.amount(), preparation.validity()));
+                    preparation.serviceName(), preparation.amount(), preparation.validity(),
+                    preparation.itemDescription(), preparation.itemCode(), preparation.buyer()));
         } catch (RuntimeException exception) {
             transactions.executeWithoutResult(status -> {
                 var order = orders.lockById(preparation.localOrderId()).orElseThrow();
@@ -129,7 +133,27 @@ public class MercadoPagoCheckoutService {
                 order.getExternalOrderId(), order.getCheckoutUrl(),
                 Duration.between(order.getCreatedAt(), order.getExpiresAt()),
                 booking.getStatus() == BookingStatus.PENDING_PAYMENT && booking.getHeldUntil() != null
-                    && LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()));
+                    && LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()),
+                description(order), booking.getProfessionalService().getTreatmentService().getId().toString(),
+                buyer(booking));
+    }
+
+    private static String description(MercadoPagoOrder order) {
+        return describe(order.getPayment().getPurpose(), order.getConcept());
+    }
+
+    /** Lo que se cobra en el intento: la seña o el total del servicio, según el propósito del pago. */
+    public static String describe(PaymentPurpose purpose, String concept) {
+        return (purpose == PaymentPurpose.DEPOSIT ? "Seña – " : "Pago total – ") + concept;
+    }
+
+    private MercadoPagoOrdersClient.Buyer buyer(Booking booking) {
+        var client = booking.getClient();
+        var user = client.getUser();
+        var registered = identities.firstCreatedAt(user.getId());
+        return new MercadoPagoOrdersClient.Buyer(user.getEmailAccess(), client.getFirstName(), client.getLastName(),
+                client.getIdentityDocument(),
+                registered == null ? null : registered.atZone(agendaClock.getZone()).toOffsetDateTime());
     }
 
     public OnlinePaymentHistoryResponse history(UUID userId, UUID bookingId) {

@@ -363,6 +363,52 @@ class BookingRequestServiceIntegrationTest {
         assertThat(payments.findByBookingIdOrderByCreatedAtDesc(created.bookingId())).hasSize(1);
     }
 
+    @Test void mercadoPagoReceivesTheBuyerAndWhatIsChargedInEachAttempt() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 11, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        var registeredAt = transactions.execute(status -> {
+            var client = entities.find(Client.class, fixture.clientId());
+            client.changeIdentityDocument("12345678");
+            var identity = com.gestionesteticaintegral.domain.AccessIdentity.forLocal(client.getUser(),
+                    client.getUser().getEmailAccess(), "synthetic-hash");
+            entities.persist(identity);
+            entities.flush();
+            return identity.getCreatedAt();
+        });
+        UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        var deposit = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.DEPOSIT, policy.version()));
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                "ORDTST-BUYER", "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(owner, deposit.bookingId());
+
+        var sent = org.mockito.ArgumentCaptor.forClass(MercadoPagoOrdersClient.CreateOrder.class);
+        verify(mercadoPagoClient).create(sent.capture());
+        var order = sent.getValue();
+        assertThat(order.itemDescription()).isEqualTo("Seña – Tratamiento de prueba");
+        assertThat(order.amount()).isEqualByComparingTo("200");
+        assertThat(order.itemCode()).isEqualTo(fixture.treatmentId().toString());
+        assertThat(order.buyer().email()).isEqualTo(transactions.execute(status ->
+                entities.find(Client.class, fixture.clientId()).getUser().getEmailAccess()));
+        assertThat(order.buyer().firstName()).isEqualTo("Cliente");
+        assertThat(order.buyer().identityDocument()).isEqualTo("12345678");
+        assertThat(order.buyer().registeredAt().toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS))
+                .isEqualTo(registeredAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+        assertThat(MercadoPagoCheckoutService.describe(com.gestionesteticaintegral.domain.PaymentPurpose.FULL, "Facial"))
+                .isEqualTo("Pago total – Facial");
+    }
+
+    @Test void mercadoPagoBuyerWithoutWebAccessHasNoRegistrationDate() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 12, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                "ORDTST-NOACCESS", "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(owner, created.bookingId());
+        verify(mercadoPagoClient).create(argThat(order -> order.itemDescription().equals("Pago total – Tratamiento de prueba")
+                && order.buyer().registeredAt() == null && order.buyer().identityDocument() == null));
+    }
+
     @Test void failedRemoteCreationCanRetryWithoutAnotherLocalPayment() {
         var fixture = fixture(LocalDateTime.of(2035, 6, 23, 10, 0));
         var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));

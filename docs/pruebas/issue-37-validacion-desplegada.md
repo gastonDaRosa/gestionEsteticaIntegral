@@ -4,8 +4,9 @@ Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
 **Estado: evidencia parcial. No acredita el cierre de la issue #37.**
-Las ocho capturas de comprobantes y las cuatro del panel de Mercado Pago fueron
-aportadas por el usuario, quien confirmó Azure dev para la aplicación.
+Las ocho capturas de comprobantes, cuatro del panel de Mercado Pago y una del
+resultado del pago en Agenda fueron aportadas por el usuario, quien confirmó
+Azure dev para la aplicación.
 Esta preparación organiza evidencia existente: no ejecutó recorridos en Azure,
 no creó reservas y no consultó ni modificó su base de datos.
 
@@ -123,8 +124,13 @@ Muestra como destino el backend de Azure Container Apps y la ruta
 El 201 de E09 corresponde a la solicitud del pago; el 200 de E11 corresponde
 a la entrega de la notificación. La recepción HTTP exitosa no prueba por sí
 sola que la transacción interna haya confirmado el pago y la reserva.
-Falta el estado final de esa misma reserva en nuestra aplicación y la evidencia
-del retorno. No se consultó la API de MP ni se procesó el JSON para modificar datos.
+E13 complementa esa entrega: Agenda muestra la reserva B452F839 con turno
+confirmado, medio Mercado Pago y pago aprobado. El código abreviado coincide
+con el prefijo del external_reference b452f839-f7dc-45de-869f-603ee94552f2.
+Queda así documentada la secuencia de evidencias: orden acreditada → webhook
+entregado → resultado final visible en la app. No se observó directamente
+la transacción en BD ni se capturó el retorno del navegador. No se consultó
+la API de MP ni se procesó el JSON para modificar datos.
 
 | Evidencia | Papel en MP01 | Observación |
 | --- | --- | --- |
@@ -132,6 +138,7 @@ del retorno. No se consultó la API de MP ni se procesó el JSON para modificar 
 | E10 | Complementaria | La orden aparece procesada en el listado de pagos. El listado muestra R$ mientras el body declara UYU; se conserva la discrepancia visual y se registra UYU 900.00 como dato del evento, sin asumir conversión ni error en el cobro. |
 | E11 | Principal | Entrega HTTP 200 a la URL del backend, misma orden y referencia de reserva. |
 | E12 | Complementaria | Diez éxitos y cero errores en el período/filtros visibles; no representa todos los envíos históricos ni prueba idempotencia. |
+| E13 | Principal | Agenda: reserva B452F839 confirmada, medio Mercado Pago y pago aprobado. El código abreviado enlaza con la referencia de MP01. |
 
 ### E09 — Detalle de orden de prueba acreditada
 
@@ -149,6 +156,10 @@ del retorno. No se consultó la API de MP ni se procesó el JSON para modificar 
 
 ![E12: Listado de notificaciones con diez entregas exitosas en el rango visible](evidencia/issue-37/capturas/12-mp-historial-webhooks-entregados.png)
 
+### E13 — Reserva confirmada y pago aprobado en Agenda
+
+![E13: Reserva B452F839 confirmada con pago aprobado por Mercado Pago](evidencia/issue-37/capturas/13-mp-reserva-confirmada-pago-aprobado.png)
+
 ## 3. Cobertura de los criterios de #37
 
 | Criterio | Evidencia disponible | Pendiente |
@@ -156,7 +167,7 @@ del retorno. No se consultó la API de MP ni se procesó el JSON para modificar 
 | Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
 | Propiedad y permisos en servidor | Matriz local L07/L12 y pruebas de las issues #24/#26. | En el despliegue: peticiones sin sesión y de una cuenta sin permiso sobre el mismo recurso, con respuestas y sin credenciales. |
 | Aprobación de efectivo sin cobro | Matriz local L08. | Recorrido desplegado con reserva confirmada y cobro pendiente. No confundirlo con efectivo ya recibido en alta administrativa. |
-| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E12 muestran orden acreditada, referencias y webhook entregado HTTP 200. | Retorno y estados reales de pago/reserva en nuestra app. |
+| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E13 muestran orden acreditada, referencias, webhook HTTP 200 y resultado final aprobado/confirmado en Agenda. | Retorno del navegador no capturado; confirmar version/revision del entorno. |
 | Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
 | Persistencia después de reinicio/despliegue | E07/E08: archivo aceptado visible, descargado y legible. Usuario informa carga anterior a varios despliegues. | Vincular fecha de carga, comprobante/reserva y despliegue posterior. Comparación binaria no realizada. No repetir despliegue si se acredita con el historial. |
 
@@ -170,9 +181,10 @@ del retorno. No se consultó la API de MP ni se procesó el JSON para modificar 
    esa secuencia; no exigir otro despliegue por falta de hash del original.
 4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
    desde Mis turnos del propietario y el estado del pago después del rechazo.
-5. Registrar efectivo con cobro pendiente. MP01 ya tiene entrega HTTP 200:
-   completar retorno y estado final en la aplicación; no repetir el pago si
-   la evidencia de esta misma operación puede recuperarse.
+5. Registrar efectivo con cobro pendiente. MP01 ya tiene entrega HTTP 200 y
+   resultado aprobado/confirmado en Agenda. El retorno del navegador queda
+   sin captura; documentar esa limitación o agregar evidencia existente,
+   sin repetir el pago solo para obtener una imagen.
 6. Completar cancelación/reprogramación y disponibilidad resultante, sin
    reconstruir estados anteriores ni modificar datos para aparentar una prueba.
 7. Validar la recuperación de pantalla tras una carga exitosa (#25) si no hay
@@ -188,7 +200,7 @@ No provocar fallos de persistencia sobre la base compartida: se prueban aislados
 | Caso | Fecha/hora | Ambiente | Commit frontend/backend y revisión | Rol/cuenta de prueba | Esperado | Observado | Evidencia | Brecha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
-| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP informa acreditado y entrega HTTP 200; app pendiente de comprobar | Dos JSON y E09–E12 | Retorno y estados locales |
+| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP acreditado, webhook HTTP 200 y Agenda con pago aprobado/reserva confirmada | Dos JSON y E09–E13 | Retorno no capturado; revision activa pendiente |
 
 ## 6. Referencias y aceptación
 

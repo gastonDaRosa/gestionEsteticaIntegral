@@ -9,7 +9,7 @@
   "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
   "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
   "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
-  "scope": "Ocho capturas de comprobantes y cuatro del panel de Mercado Pago. Excluidas las dos de reserva administrativa. MP01 incluye evento y detalle transcrito.",
+  "scope": "Ocho capturas de comprobantes, cuatro del panel MP y una del estado final de la reserva en Agenda. Excluidas las dos de reserva administrativa.",
   "evidence": [
     {
       "id": "E01",
@@ -155,6 +155,20 @@
       "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
       "sha256": "e519c2d2db01f1cb87265df8ea6e04ffb17f990640e5c51a4fed408da8784c4d",
       "bytes": 105509
+    },
+    {
+      "id": "E13",
+      "file": "capturas/13-mp-reserva-confirmada-pago-aprobado.png",
+      "scenario": "Agenda muestra pago aprobado por Mercado Pago y turno confirmado",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "booking_display_reference": "B452F839",
+      "external_reference": "b452f839-f7dc-45de-869f-603ee94552f2",
+      "association_basis": "Codigo abreviado visible coincide con el prefijo del external_reference del evento MP01",
+      "sha256": "6447bd79b5bffe93066ae79b3ce2515cb261fb236115d86ce9713c51fcd07e1b",
+      "bytes": 58649
     }
   ]
 }

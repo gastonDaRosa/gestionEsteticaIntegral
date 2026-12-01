@@ -8,12 +8,15 @@
   "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
   "request_time_reported": "2026-12-01T14:56:35-03:00",
   "webhook_delivery_http": 200,
-  "application_payment_status": null,
-  "application_booking_status": null,
-  "limitation": "201 es el estado de la solicitud del pago; E11 acredita entrega HTTP 200 del webhook. Falta confirmar retorno y estados finales de pago/reserva en la aplicacion.",
+  "application_payment_status": "Aprobado",
+  "application_booking_status": "Turno confirmado",
+  "limitation": "E11 acredita entrega HTTP 200; E13 muestra pago aprobado y reserva confirmada. El retorno del navegador no fue capturado. No se inspecciono directamente la transaccion ni la BD.",
   "webhook_delivery_status": "Entregado",
   "webhook_delivery_evidence": "capturas/11-mp-webhook-entregado-http-200.png",
   "webhook_panel_timestamp_reported": "01/12/2026 14:59:18; zona no impresa en el detalle de entrega",
   "webhook_path": "/api/v1/webhooks/mercado-pago/orders",
-  "webhook_destination": "Backend de Azure Container Apps visible en E11"
+  "webhook_destination": "Backend de Azure Container Apps visible en E11",
+  "application_payment_method": "Mercado Pago",
+  "application_status_source": "E13: detalle de Agenda, reserva B452F839; observacion visual, no consulta directa a BD",
+  "application_status_evidence": "capturas/13-mp-reserva-confirmada-pago-aprobado.png"
 }

@@ -21,8 +21,9 @@ La [evidencia centralizada de #37](issue-37-validacion-desplegada.md#persist01--
 incorpora descarga legible de un comprobante previo, confirmación del ejecutor
 de que sobrevivió a varios despliegues y once runs exitosos de Deploy backend
 consultados en GitHub. La persistencia se registra como observación manual
-reportada y respaldada; no se repite el despliegue. Falta la prueba de permisos
-sobre el endpoint real: el error de una URL blob no acredita autorización.
+reportada y respaldada; no se repite el despliegue. E19 acredita la descarga anónima denegada (401) sobre el endpoint real.
+Falta la prueba autenticada de una cuenta sin permiso. El intento blob previo
+se conserva como no concluyente.
 Las secciones originales siguientes conservan el estado de sus fechas.
 
 ## 1. Criterios de aceptación y estado
@@ -369,3 +370,12 @@ reserva/comprobante y despliegue intermedio, y registrar la denegación de acces
 sin permiso. No se compararon bytes con el original. No se requiere otro
 despliegue si puede documentarse la secuencia histórica. Esta adenda actualiza
 la evidencia disponible sin reescribir los resultados fechados del 23/24 de noviembre.
+
+### Acceso anónimo denegado — 01/12/2026
+
+[P02/E19 en #37](issue-37-validacion-desplegada.md#p02--descarga-sin-sesión-denegada-por-el-servidor)
+muestra GET /api/v1/transfer-proofs/66a16d20-2780-4bdb-86f9-018cf7a67771/file
+respondido con HTTP 401 y application/problem+json. La cabecera Date indica
+01/12/2026 19:36:12 GMT. Se actualiza la evidencia de autenticación sin alterar
+los resultados históricos de las secciones anteriores. Queda pendiente la
+denegación con una cuenta autenticada sin permiso sobre ese comprobante.

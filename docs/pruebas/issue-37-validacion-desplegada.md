@@ -4,8 +4,8 @@ Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
 **Estado: evidencia parcial. No acredita el cierre de la issue #37.**
-El registro reúne 18 capturas de comprobantes, Mercado Pago, efectivo y un
-intento no concluyente de acceso. Fueron aportadas por el usuario, quien
+El registro reúne 19 capturas de comprobantes, Mercado Pago, efectivo, un
+intento no concluyente de acceso y una descarga API anónima denegada con 401. Fueron aportadas por el usuario, quien
 confirmó Azure dev para la aplicación.
 Esta preparación organiza evidencia existente: no ejecutó recorridos en Azure,
 no creó reservas y no consultó ni modificó su base de datos.
@@ -216,6 +216,34 @@ endpoint real sin sesión y con otra cuenta sin permiso sobre el comprobante.
 Registrar HTTP y ausencia de archivo; no incluir tokens, cookies ni claves.
 Una solicitud anónima no sustituye la comprobación de propiedad con otra cuenta.
 
+### P02 — Descarga sin sesión denegada por el servidor
+
+![E19: GET de comprobante sin sesión devuelve HTTP 401](evidencia/issue-37/capturas/19-descarga-api-sin-sesion-http-401.png)
+
+El usuario identificó la URL real de descarga desde el flujo autenticado y
+aportó E19 después de la instrucción de abrirla sin sesión. Network muestra:
+
+| Dato | Observado |
+| --- | --- |
+| Método | GET |
+| Endpoint | /api/v1/transfer-proofs/66a16d20-2780-4bdb-86f9-018cf7a67771/file |
+| Servidor | estetica-backend.delightfuldune-c6f34ec9.canadacentral.azurecontainerapps.io |
+| Status Code | 401 Unauthorized |
+| Content-Type | application/problem+json |
+| Content-Length | 95 |
+| Date de la respuesta | 01/12/2026 19:36:12 GMT, equivalente a 16:36:12 en Uruguay |
+
+**Acceso anónimo denegado: evidencia positiva del criterio de autenticación.**
+Se devuelve una respuesta de error, no el PNG/PDF del comprobante.
+La fecha proviene de la cabecera del servidor; no es una medición separada de
+la hora de captura. La imagen no muestra el body del error ni el archivo.
+El proofId de este caso no se presume igual al de E08.
+
+Queda pendiente la prueba de autorización con otro usuario autenticado sin
+permiso sobre ese comprobante. Abrir la URL en la barra de direcciones no envía
+automáticamente el Bearer token guardado por la SPA: un 401 obtenido así no
+demuestra denegación de propiedad para una sesión válida.
+
 ### PERSIST01 — Recuperación posterior a despliegues existentes
 
 El [historial consultado de GitHub Actions](evidencia/issue-37/despliegues-backend-dev-2026-12-01.json)
@@ -236,24 +264,26 @@ No se consultó la fecha de carga en BD, no se identificó la revisión que aten
 la descarga y no se comparó el archivo con el original; esas limitaciones
 permanecen explícitas. Los commits de código por sí solos no demuestran despliegue:
 los enlaces anteriores son ejecuciones de Deploy backend.
-El componente de permisos de #24 sigue pendiente de la prueba P01 correcta.
+El acceso anónimo queda comprobado en P02/E19. El acceso autenticado de una
+cuenta sin permiso sobre el comprobante sigue pendiente.
 
 ## 3. Cobertura de los criterios de #37
 
 | Criterio | Evidencia disponible | Pendiente |
 | --- | --- | --- |
 | Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
-| Propiedad y permisos en servidor | Matriz local L07/L12 y pruebas de las issues #24/#26. | En el despliegue: peticiones sin sesión y de una cuenta sin permiso sobre el mismo recurso, con respuestas y sin credenciales. |
+| Propiedad y permisos en servidor | Matriz local L07/L12 y E19: descarga anónima denegada con HTTP 401. | Petición autenticada de otra cuenta sin permiso sobre el recurso, sin publicar credenciales. |
 | Aprobación de efectivo sin cobro | Matriz local L08 y E17: misma reserva confirmada en ADMIN/cliente con pago al asistir. | Cubierto visualmente; no se inspeccionó la BD de Azure. |
 | Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E13 muestran orden acreditada, referencias, webhook HTTP 200 y resultado final aprobado/confirmado en Agenda. | Retorno del navegador no capturado; confirmar version/revision del entorno. |
 | Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
-| Persistencia después de reinicio/despliegue | PERSIST01: ejecutor confirma recuperación de comprobante previo; E07/E08 y once despliegues corroborados en Actions. | No se requiere repetir el despliegue. Conservar límites de la evidencia manual y completar permisos P01. |
+| Persistencia después de reinicio/despliegue | PERSIST01: ejecutor confirma recuperación de comprobante previo; E07/E08 y once despliegues corroborados en Actions. | No se requiere repetir el despliegue. Conservar límites de la evidencia manual y completar autorización de cuenta ajena; autenticación cubierta en P02. |
 
 ## 4. Próxima evidencia necesaria
 
 1. Completar la identificación de versión/revisión y hora de los casos manuales.
-2. La descarga legible ya se muestra en E08. Verificar denegación por servidor sin sesión y con
-   una cuenta sin permiso. No publicar tokens, cookies ni cabeceras de autorización.
+2. Descarga legible en E08 y denegación sin sesión en E19 ya registradas.
+   Completar la petición autenticada de una cuenta sin permiso. No publicar
+   tokens, cookies ni cabeceras de autorización.
 3. Persistencia: evidencia manual PERSIST01 registrada con los despliegues
    existentes. Conservar la procedencia y límites, sin exigir otro despliegue.
 4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
@@ -279,7 +309,8 @@ No provocar fallos de persistencia sobre la base compartida: se prueban aislados
 | E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
 | MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP acreditado, webhook HTTP 200 y Agenda con pago aprobado/reserva confirmada | Dos JSON y E09–E13 | Retorno no capturado; revision activa pendiente |
 | EF01 | Hora no registrada | Azure dev informado por usuario | Revisión activa pendiente | ADMIN/cliente según capturas | Confirmar sin registrar cobro | E17 coincide en ambas vistas y conserva pago al asistir | E14–E17 | Aviso verde desactualizado; transición de refresco no observada |
-| P01 | Hora no registrada | Navegador | No aplica | Usuario informa sin ADMIN | Denegación en servidor | No concluyente: URL blob | E18 | Falta probar endpoint /file real sin sesión y con cuenta ajena |
+| P01 | Hora no registrada | Navegador | No aplica | Usuario informa sin ADMIN | Denegación en servidor | No concluyente: URL blob | E18 | Intento inicial reemplazado para autenticación por P02; no cuenta como prueba positiva |
+| P02 | Date HTTP: 01/12/2026 16:36:12 Uruguay | Backend Azure dev | Revisión activa no visible | Sin sesión, según recorrido del ejecutor | Denegar descarga | 401 Unauthorized, application/problem+json | E19 | Falta caso autenticado sin permiso |
 
 ## 6. Referencias y aceptación
 

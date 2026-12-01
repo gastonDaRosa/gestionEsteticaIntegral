@@ -9,7 +9,7 @@
   "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
   "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
   "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
-  "scope": "18 capturas: comprobantes, Mercado Pago, efectivo y un intento no concluyente de acceso blob. Excluidas las dos originales de reserva administrativa.",
+  "scope": "19 capturas: comprobantes, Mercado Pago, efectivo, intento blob no concluyente y descarga API sin sesion denegada con HTTP 401. Excluidas las dos originales de reserva administrativa.",
   "evidence": [
     {
       "id": "E01",
@@ -222,6 +222,22 @@
       "sha256": "e91b8b569e68f4fa7b61eaca784370ede7be9981cf060037d71facf0fdf0d139",
       "bytes": 18021,
       "acceptance_result": "No concluyente: no se solicito el endpoint protegido"
+    },
+    {
+      "id": "E19",
+      "file": "capturas/19-descarga-api-sin-sesion-http-401.png",
+      "scenario": "GET al endpoint de descarga sin sesion responde 401 Unauthorized",
+      "issues": [
+        "24",
+        "37"
+      ],
+      "case": "P02",
+      "proof_id": "66a16d20-2780-4bdb-86f9-018cf7a67771",
+      "http_status": 401,
+      "response_content_type": "application/problem+json",
+      "response_date_utc": "2026-12-01T19:36:12Z",
+      "sha256": "123813bbd86120ebdb98ec3e1caac24ea9481531ffe0a9d81b094f7854b49467",
+      "bytes": 60792
     }
   ]
 }

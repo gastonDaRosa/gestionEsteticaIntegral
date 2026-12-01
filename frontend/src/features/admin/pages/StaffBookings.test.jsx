@@ -358,6 +358,21 @@ it('marca en la semana los días de Jornada Especial con el tag JE', async () =>
   expect(document.querySelectorAll('.week-day--special')).toHaveLength(1);
 });
 
+it('en la tira del celular marca la Jornada Especial con JE y lo anuncia', async () => {
+  useAuth.mockReturnValue({ role: 'ADMIN' });
+  listProfessionals.mockResolvedValue([]);
+  mockAgenda([], { specialDays: [businessDate()] });
+  render(<MemoryRouter><AdminBookingsPage /></MemoryRouter>);
+  const strip = await screen.findByRole('group', { name: 'Elegir día' });
+  const special = within(strip).getByRole('button', { name: /, Jornada especial, sin turnos$/ });
+  expect(special.className).toContain('is-special');
+  expect(special.className).toContain('is-today');
+  expect(special).toHaveTextContent('JE');
+  expect(within(strip).getAllByRole('button').filter((day) => day.className.includes('is-special'))).toHaveLength(1);
+  expect(within(strip).getAllByRole('button').filter((day) => /Jornada especial/.test(day.getAttribute('aria-label'))))
+    .toHaveLength(1);
+});
+
 it('si falla la agenda, informa el error y permite reintentar', async () => {
   useAuth.mockReturnValue({ role: 'ADMIN' });
   listProfessionals.mockResolvedValue([]);

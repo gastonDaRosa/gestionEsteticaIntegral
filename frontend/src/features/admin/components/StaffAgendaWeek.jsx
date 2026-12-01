@@ -22,9 +22,13 @@ export default function StaffAgendaWeek({ snapshot, now, onSelect, showProfessio
     {days.map((day) => {
       const { weekday, weekdayLong, day: number } = dateParts(day);
       const count = countFor(day);
+      const special = snapshot.specialDays.includes(day);
+      const classes = [day === today && 'is-today', special && 'is-special'].filter(Boolean).join(' ');
       return <button key={day} type="button" aria-pressed={day === shownDay}
-        className={day === today ? 'is-today' : undefined}
-        aria-label={`${weekdayLong} ${number}, ${countLabel(count)}`} onClick={() => setFocusDay(day)}>
+        className={classes || undefined}
+        aria-label={`${weekdayLong} ${number}${special ? ', Jornada especial' : ''}, ${countLabel(count)}`}
+        onClick={() => setFocusDay(day)}>
+        {special && <b className="agenda-day-strip__special" aria-hidden="true">JE</b>}
         <span>{weekday}</span>
         <strong>{number}</strong>
         <small aria-hidden="true" className={count > 0 ? undefined : 'is-empty'}>{count}</small>

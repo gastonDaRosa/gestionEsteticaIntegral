@@ -37,31 +37,35 @@ de la tuya ya lo usa dev. Por eso testing va en la suscripción de Analía o de 
 queda aislado de dev y usa el crédito de esa cuenta. Las tres cuentas son del mismo
 tenant de ORT, así que alcanza con que te den permisos.
 
-**Lo que hace tu compañero (una vez):**
+**Lo que hace tu compañero (una vez).** Te crea el resource group y te da *Owner* solo
+sobre ese grupo (permiso mínimo: no ves ni tocás el resto de su cuenta). Registrar los
+proveedores es a nivel de suscripción, por eso también lo hace él. Desde la Cloud Shell
+del portal o su `az`:
 
-Portal → **Suscripciones** → su *Azure for Students* → **Control de acceso (IAM)** →
-*Agregar asignación de rol* → rol **Propietario** (*Owner*) → miembro: tu usuario de ORT.
-Owner hace falta (y no solo Contributor) porque el Bicep asigna roles a la identity de
-los workflows. Después te pasa el **ID de la suscripción**.
+```bash
+az group create -n gestion-estetica-integral-testing -l canadacentral   # si falla, otra región permitida
+
+for p in Microsoft.App Microsoft.DBforPostgreSQL Microsoft.OperationalInsights \
+         Microsoft.ManagedIdentity Microsoft.Storage; do az provider register -n $p; done
+
+az role assignment create --role Owner \
+  --assignee <tu mail de ORT> \
+  --scope $(az group show -n gestion-estetica-integral-testing --query id -o tsv)
+
+az account show --query id -o tsv   # el ID de su suscripción: te lo pasa
+```
+
+Con Owner del grupo alcanza: todo el Bicep trabaja dentro del resource group, incluidas
+las asignaciones de roles de la identity de los workflows.
 
 **Lo que hacés vos:**
 
 ```bash
 az login                                  # si la sesión es vieja, para ver la suscripción nueva
-az account list -o table                  # tiene que aparecer la de tu compañero
 az account set -s <id de su suscripción>
 az account show --query "{nombre:name, id:id}" -o table   # confirmá que estás parado ahí
-
-# Solo la primera vez en esa suscripción: habilitar los servicios que usa el template
-for p in Microsoft.App Microsoft.DBforPostgreSQL Microsoft.OperationalInsights \
-         Microsoft.ManagedIdentity Microsoft.Storage; do az provider register -n $p; done
-
-# Regiones permitidas en esa suscripción (usar una de la lista)
-az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o json
+az group show -n gestion-estetica-integral-testing -o table # tenés que ver el grupo
 ```
-
-En PowerShell, el `for` es:
-`"Microsoft.App","Microsoft.DBforPostgreSQL","Microsoft.OperationalInsights","Microsoft.ManagedIdentity","Microsoft.Storage" | % { az provider register -n $_ }`
 
 > **Ojo con `az account set`:** los comandos de dev (paso 1 y el `az containerapp show`
 > del paso 3) van en **tu** suscripción, y los de testing en la de tu compañero.
@@ -126,7 +130,7 @@ export GHCR_PASSWORD='...'             # PAT clásico con read:packages
 # WEB_IMAGE_TAG no hace falta la primera vez: arranca con un nginx vacío
 
 az account set -s <suscripción de tu compañero>
-az group create -n gestion-estetica-integral-testing -l canadacentral   # o la región permitida que elijas
+# el resource group ya lo creó tu compañero en el paso 0
 az bicep build --file main.bicep
 az deployment group what-if -g gestion-estetica-integral-testing -p testing.bicepparam
 az deployment group create  -g gestion-estetica-integral-testing -p testing.bicepparam
@@ -197,11 +201,12 @@ az postgres flexible-server firewall-rule delete -g gestion-estetica-integral-te
   -n gestion-estetica-testing -r mi-ip --yes
 ```
 
-## 7. Alerta de presupuesto (en las dos suscripciones)
+## 7. Alertas de presupuesto
 
-Portal → **Cost Management → Budgets → Add**, una vez en tu suscripción (dev) y otra en
-la de tu compañero (testing). Por ejemplo USD 15 por mes, con avisos al 50 %, 80 % y
-100 % a los mails de los dos. No cuesta nada y avisa antes de que se acabe el crédito.
+Portal → **Cost Management → Budgets → Add**. Una en tu suscripción (dev) y otra con
+alcance en el resource group de testing (la podés crear vos con tu Owner del grupo).
+Por ejemplo USD 15 por mes, con avisos al 50 %, 80 % y 100 % a tu mail y al de tu
+compañero. No cuesta nada y avisa antes de que se acabe el crédito.
 
 ## 8. Comprobar
 

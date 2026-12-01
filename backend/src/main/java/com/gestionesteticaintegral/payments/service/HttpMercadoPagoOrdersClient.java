@@ -104,6 +104,28 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
     }
 
     @Override
+    public CancelResult cancel(String orderId, java.util.UUID idempotencyKey) {
+        if (!isConfigured()) {
+            throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
+                    "Mercado Pago no está configurado para cancelar órdenes");
+        }
+        if (orderId == null || !orderId.matches("[A-Za-z0-9_-]{1,150}") || idempotencyKey == null)
+            throw new IllegalArgumentException("Invalid Mercado Pago order ID or idempotency key");
+        try {
+            int status = http.post().uri("/v1/orders/{id}/cancel", orderId)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .header("X-Idempotency-Key", idempotencyKey.toString())
+                    .exchange((request, response) -> response.getStatusCode().value());
+            if (status >= 200 && status < 300) return CancelResult.CANCELLED;
+            // 409 order_already_canceled / cannot_cancel_order y 404: el estado real se verifica con GET.
+            if (status == 409 || status == 404) return CancelResult.NOT_CANCELLED;
+            throw new MercadoPagoCommunicationException("Mercado Pago respondió " + status + " al cancelar la orden");
+        } catch (RestClientException exception) {
+            throw new MercadoPagoCommunicationException("No fue posible cancelar la orden en Mercado Pago", exception);
+        }
+    }
+
+    @Override
     public OrderSnapshot get(String orderId) {
         if (!isConfigured()) {
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",

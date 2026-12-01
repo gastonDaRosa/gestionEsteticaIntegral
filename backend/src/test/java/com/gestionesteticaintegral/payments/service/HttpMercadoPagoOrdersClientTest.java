@@ -115,6 +115,33 @@ class HttpMercadoPagoOrdersClientTest {
         assertThat(body).contains("\"title\":\"Limpieza facial\"");
     }
 
+    @Test void cancelsWithTheIdempotencyKeyAndLeavesConflictsToTheStatusCheck() throws Exception {
+        var path = new AtomicReference<String>();
+        var key = new AtomicReference<String>();
+        var answer = new java.util.concurrent.atomic.AtomicInteger(200);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/orders/ORDTST5/cancel", exchange -> {
+            path.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+            key.set(exchange.getRequestHeaders().getFirst("X-Idempotency-Key"));
+            respond(exchange, answer.get(), "{\"status\":\"canceled\"}");
+        });
+        server.start();
+        var client = new HttpMercadoPagoOrdersClient("http://127.0.0.1:" + server.getAddress().getPort(),
+                "synthetic-token", "http://localhost:5173");
+        var idempotencyKey = UUID.randomUUID();
+
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.CANCELLED);
+        assertThat(path.get()).isEqualTo("POST /v1/orders/ORDTST5/cancel");
+        assertThat(key.get()).isEqualTo(idempotencyKey.toString());
+        answer.set(409);
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        answer.set(404);
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        answer.set(500);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.cancel("ORDTST5", idempotencyKey))
+                .isInstanceOf(MercadoPagoCommunicationException.class);
+    }
+
     private static void respond(com.sun.net.httpserver.HttpExchange exchange,
             int status, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

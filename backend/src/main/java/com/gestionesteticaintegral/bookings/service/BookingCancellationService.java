@@ -14,6 +14,7 @@ import com.gestionesteticaintegral.domain.AuditLog;
 import com.gestionesteticaintegral.domain.Booking;
 import com.gestionesteticaintegral.domain.BookingStatus;
 import com.gestionesteticaintegral.notifications.service.BookingCancellationNoticeService;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCancellationRequests;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.UserRepository;
@@ -35,6 +36,7 @@ public class BookingCancellationService {
     private final PlatformTransactionManager transactions;
     private final BookingQueryService queries;
     private final Clock agendaClock;
+    private final MercadoPagoCancellationRequests mercadoPagoCancellations;
 
     /** Resultado interno de la transacción: la reserva y si esta llamada fue la que la canceló. */
     private record Outcome(Booking booking, boolean cancelledNow) { }
@@ -62,6 +64,7 @@ public class BookingCancellationService {
 
             var previous = booking.getStatus().name();
             booking.cancelByClient(now, "Cancelada por la clienta desde la web");
+            mercadoPagoCancellations.requestFor(bookingId, now);
             var actor = users.findById(userId)
                     .orElseThrow(() -> new AccessDeniedException("Usuario no autorizado"));
             auditLogs.save(new AuditLog(actor, "Booking:CANCEL", bookingId,

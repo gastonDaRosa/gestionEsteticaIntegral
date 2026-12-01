@@ -24,7 +24,18 @@ public interface MercadoPagoOrdersClient {
             String status, String statusDetail, String sellerUserId,
             String applicationId) { }
 
+    /** Respuesta al pedido de cancelación. Cualquier otro resultado lanza MercadoPagoCommunicationException. */
+    enum CancelResult {
+        /** Mercado Pago canceló la orden. */
+        CANCELLED,
+        /** Mercado Pago no la canceló (409 o 404): ya estaba cancelada, pagada o en proceso. */
+        NOT_CANCELLED
+    }
+
     CreatedOrder create(CreateOrder command);
+
+    /** POST /v1/orders/{id}/cancel. Solo procede en created o action_required. */
+    CancelResult cancel(String orderId, UUID idempotencyKey);
 
     OrderSnapshot get(String orderId);
 

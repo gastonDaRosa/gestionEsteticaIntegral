@@ -83,7 +83,10 @@ public class MercadoPagoCheckoutService {
             var order = orders.lockById(preparation.localOrderId())
                     .orElseThrow(() -> new ResourceNotFoundException("Orden de pago no encontrada"));
             order.recordCheckout(created.id(), created.checkoutUrl());
-            return from(order);
+            var linked = from(order);
+            // La reserva pudo vencer o cancelarse mientras se creaba la orden remota: se pide cancelarla.
+            if (!linked.payable()) order.requestCancellation(LocalDateTime.now(agendaClock));
+            return linked;
         }));
         // La Order remota puede existir aunque la retención local haya terminado durante la llamada a la API.
         // Conserva la vinculación para procesar un webhook de pago tardío, sin redirigir al cliente al checkout.

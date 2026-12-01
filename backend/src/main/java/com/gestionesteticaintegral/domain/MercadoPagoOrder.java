@@ -89,6 +89,79 @@ public class MercadoPagoOrder {
     @Column(name = "attempt_number", nullable = false, updatable = false)
     private int attemptNumber = 1;
 
+    // Cancelación remota de una orden impaga (reserva vencida o cancelada). Se ejecuta después del commit.
+    static final int MAX_CANCEL_ATTEMPTS = 10;
+
+    @Column(name = "cancel_requested_at")
+    private LocalDateTime cancelRequestedAt;
+
+    @Column(name = "cancel_idempotency_key")
+    private UUID cancelIdempotencyKey;
+
+    @Column(name = "cancel_attempts", nullable = false)
+    private int cancelAttempts;
+
+    @Column(name = "cancel_next_attempt_at")
+    private LocalDateTime cancelNextAttemptAt;
+
+    @Column(name = "cancel_finished_at")
+    private LocalDateTime cancelFinishedAt;
+
+    @Column(name = "cancel_result", length = 30)
+    private String cancelResult;
+
+    @Column(name = "cancel_last_error", length = 500)
+    private String cancelLastError;
+
+    /**
+     * Pide cancelar la orden remota si todavía puede estar impaga: tiene orden en Mercado Pago, el intento sigue
+     * activo y no se pidió antes. La clave idempotente queda fija para todos los reintentos.
+     */
+    public boolean requestCancellation(LocalDateTime now) {
+        if (!isReady() || !attemptStatus.isActive() || cancelRequestedAt != null) return false;
+        cancelRequestedAt = Objects.requireNonNull(now);
+        cancelIdempotencyKey = UUID.randomUUID();
+        cancelNextAttemptAt = now;
+        return true;
+    }
+
+    public boolean cancellationDue(LocalDateTime now) {
+        return cancelRequestedAt != null && cancelFinishedAt == null && !cancelNextAttemptAt.isAfter(now);
+    }
+
+    /** Reserva el intento por un minuto para que otro proceso no lo repita mientras se llama a Mercado Pago. */
+    public void claimCancellation(LocalDateTime now) {
+        cancelAttempts++;
+        cancelNextAttemptAt = now.plusMinutes(1);
+    }
+
+    public void finishCancellation(String result, LocalDateTime now) {
+        if (cancelFinishedAt != null) return;
+        cancelResult = result;
+        cancelFinishedAt = now;
+        cancelLastError = null;
+    }
+
+    /** Falla temporal: reintenta con espera creciente; tras el máximo queda registrada para revisión. */
+    public void failCancellation(String error, LocalDateTime now) {
+        if (cancelFinishedAt != null) return;
+        cancelLastError = error;
+        if (cancelAttempts >= MAX_CANCEL_ATTEMPTS) {
+            cancelResult = "FAILED";
+            cancelFinishedAt = now;
+        } else {
+            cancelNextAttemptAt = now.plusSeconds(Math.min(300, 15L * cancelAttempts));
+        }
+    }
+
+    public LocalDateTime getCancelRequestedAt() { return cancelRequestedAt; }
+    public UUID getCancelIdempotencyKey() { return cancelIdempotencyKey; }
+    public int getCancelAttempts() { return cancelAttempts; }
+    public LocalDateTime getCancelNextAttemptAt() { return cancelNextAttemptAt; }
+    public LocalDateTime getCancelFinishedAt() { return cancelFinishedAt; }
+    public String getCancelResult() { return cancelResult; }
+    public String getCancelLastError() { return cancelLastError; }
+
     public void assignNumber(int number) {
         if (id != null || number < 1) throw new IllegalStateException("Invalid attempt sequence");
         attemptNumber = number;

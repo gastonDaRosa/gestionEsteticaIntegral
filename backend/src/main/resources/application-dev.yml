@@ -1,0 +1,4 @@
+spring:
+  flyway:
+    placeholders:
+      seed-initial-services: "${SEED_INITIAL_SERVICES:true}"

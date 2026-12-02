@@ -15,6 +15,10 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
+  flyway:
+    placeholders:
+      seed-initial-services: "${SEED_INITIAL_SERVICES:false}"
+
   jackson:
     deserialization:
       # Rechaza duraciones fraccionarias en lugar de truncarlas a un entero.
@@ -54,6 +58,10 @@ logging:
 # Parámetros y Reglas de Negocio Configurables (Sección 2.7 del Anteproyecto)
 # =========================================================================
 app:
+  leniza-demo:
+    enabled: ${SEED_LENIZA_DEMO:false}
+    catalog-enabled: ${spring.flyway.placeholders.seed-initial-services}
+    password: ${LENIZA_DEMO_PASSWORD:}
   demo-users:
     enabled: ${SEED_DEMO_USERS:false}
     password: ${DEMO_USERS_PASSWORD:}

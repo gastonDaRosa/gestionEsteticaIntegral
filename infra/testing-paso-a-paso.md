@@ -138,8 +138,10 @@ Usá secretos **nuevos** para testing, no los de dev. Para generar uno: `openssl
 ```bash
 export POSTGRES_ADMIN_PASSWORD='...'   # nueva
 export JWT_SECRET='...'                # nuevo, de 32 caracteres o más
-export MP_ACCESS_TOKEN='...'           # por ahora el de prueba de dev
-export MP_WEBHOOK_SECRET='...'         # por ahora el de dev
+export MP_ACCESS_TOKEN='...'           # de la app de prueba de testing (no la de dev)
+export MP_WEBHOOK_SECRET='...'         # clave secreta del webhook de esa app
+export MP_APPLICATION_ID='...'         # número de aplicación de esa app
+export MP_SELLER_USER_ID='...'         # usuario vendedor: los últimos dígitos del access token
 export BACKEND_IMAGE_TAG='<sha>'
 export GHCR_PASSWORD='...'             # PAT clásico con read:packages
 # WEB_IMAGE_TAG no hace falta la primera vez: arranca con un nginx vacío
@@ -196,9 +198,10 @@ paquete `estetica-web`. Entrá a GitHub → tu perfil → *Packages* → `esteti
 
 - **Google Cloud Console** → Credenciales → cliente OAuth → *Orígenes de JavaScript
   autorizados* → agregar `frontendUrl` (sin barra al final).
-- **Mercado Pago:** el webhook de testing es `<frontendUrl>/api/v1/webhooks/mercado-pago`.
-  La app de prueba de MP tiene un solo webhook y hoy apunta a dev: para probar pagos en
-  testing, apuntalo ahí un rato (o creá otra app de prueba).
+- **Mercado Pago:** testing usa su **propia app de prueba**, distinta de la de dev, porque
+  cada app tiene un solo webhook. En esa app → *Webhooks* → *Modo de prueba*:
+  URL `<frontendUrl>/api/v1/webhooks/mercado-pago/orders` (con `/orders` al final) y
+  evento **Order (Mercado Pago)**. Sus credenciales son las `MP_*` del paso 3.
 
 ## 6. Pasar main a testing
 

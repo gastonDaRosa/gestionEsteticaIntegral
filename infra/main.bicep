@@ -265,15 +265,20 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2026-06-01'
       enabled: true
       days: 7
     }
-    staticWebsite: {
-      enabled: frontendMode == 'storage'
-      indexDocument: 'index.html'
-      errorDocument404Path: 'index.html' // SPA: cualquier ruta cae en index.html
-    }
+    // Solo con el front en el Storage. En modo container no se manda el bloque
+    // (con enabled: false Azure igual intentaba configurarlo y fallaba).
+    staticWebsite: frontendMode == 'storage'
+      ? {
+          enabled: true
+          indexDocument: 'index.html'
+          errorDocument404Path: 'index.html' // SPA: cualquier ruta cae en index.html
+        }
+      : null
   }
 }
 
-resource webContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-06-01' = {
+// $web solo existe con static website: crearlo sin él da "XML specified is not syntactically valid"
+resource webContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-06-01' = if (frontendMode == 'storage') {
   parent: blobService
   name: '$web'
   properties: {
@@ -411,11 +416,14 @@ resource postgresClientRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewall
 // Container Apps
 // ---------------------------------------------------------------------------
 
-resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
+// API preview porque es la única que expone environmentMode. Sin él, Azure hoy crea
+// un environment "express", que no admite volúmenes de Azure Files.
+resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-03-02-preview' = {
   name: containerAppsEnvironmentName
   location: location
   tags: tags
   properties: {
+    environmentMode: 'WorkloadProfiles' // environment estándar (como estetica-env-std de dev)
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {

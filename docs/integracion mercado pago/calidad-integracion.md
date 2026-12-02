@@ -38,7 +38,7 @@ recomendación y 20 buenas prácticas**, que no se completan por suposición.
 | 3DS "Liability shift" | Requisito | Sin confirmar | Pendiente | Prueba acepta `config.online.transaction_security` (`on_fraud_risk`, `required`) y lo guarda en la orden. Eso no demuestra que el checkout lo aplique: falta observarlo en un pago |
 | Nombre del pagador (`payer.first_name`) | Recomendación | Sí | Implementado | Ficha del cliente |
 | Apellido del comprador (`payer.last_name`) | Recomendación | Sí | Implementado | Se envía si existe |
-| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V16). `GET /v1/identification_types` para Uruguay devuelve `CI` (numérica, 7 a 8) y `Otro` (5 a 20), igual que la validación local. Prueba rechaza otros tipos con 400 |
+| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V17). `GET /v1/identification_types` para Uruguay devuelve `CI` (numérica, 7 a 8) y `Otro` (5 a 20), igual que la validación local. Prueba rechaza otros tipos con 400 |
 | Fecha de registro (`additional_info.payer.registration_date`) | Recomendación | Sí | Implementado | Primer acceso al sitio (`access_identities.created_at`). Se omite si el cliente no tiene acceso |
 | Categoría (`items.category_id`) | Recomendación | Sí | Pendiente | `/item_categories` no tiene una categoría de estética. Propuesta: `services` ("General services"). Prueba no valida el valor (acepta uno inexistente) |
 | Descripción del ítem (`items.description`) | Recomendación | Sí | Implementado | "Seña – servicio" o "Pago total – servicio", según el pago cobrado |
@@ -91,7 +91,7 @@ Al vencer una reserva, o al cancelarla la clienta o la estética:
 
 1. **Pedido.** En la misma transacción que cambia la reserva, sus órdenes con
    orden remota y un intento activo quedan con un pedido de cancelación y una clave
-   idempotente fija (migración V17).
+   idempotente fija (migración V18).
 2. **Llamada.** Después del commit, el scheduler de pagos llama a
    `POST /v1/orders/{id}/cancel` con esa clave. Cada orden se reserva un minuto
    para no llamarla dos veces.
@@ -195,7 +195,7 @@ de 3DS durante un pago, esta rama desplegada y la medición en el panel.
    de cambiarlos.
 5. Definir qué cuenta como compra (primera y última) y si se envía el teléfono.
 6. Decidir la migración al SDK Java.
-7. Desplegar las migraciones V16 y V17 junto con el backend. Ninguna variable
+7. Desplegar las migraciones V17 y V18 junto con el backend. Ninguna variable
    nueva es obligatoria.
 
 ## 7. Fuentes oficiales (consultadas el 01/12/2026)

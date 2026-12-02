@@ -46,7 +46,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Carga de comprobantes de transferencia (issue #25)](pruebas/issue-25-carga-comprobantes.md)
 - [Revisión y trazabilidad de transferencias (issue #26)](pruebas/issue-26-revision-transferencias.md)
 - [Regresión local del Sprint 3 (issue #37)](pruebas/issue-37-regresion-local.md)
-- [Evidencia visual en Azure dev y pendientes de aceptación (issue #37)](pruebas/issue-37-validacion-desplegada.md)
+- [Informe final de evidencias de QA en Azure dev (issue #37)](pruebas/issue-37-validacion-desplegada.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 
 ## Entregas históricas

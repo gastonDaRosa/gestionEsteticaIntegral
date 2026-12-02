@@ -167,7 +167,7 @@ local: requiere la validación desplegada y aceptación del equipo.
 
 Los commits originales b19f7f6 y a90d692 fueron incorporados mediante cherry-pick como 3b752a0 y 6d73710 en qa/documentacionReservaConComprobantes, con base 82cfea5. Los resultados del 29/11 conservan su versión original; no se presentan como una nueva ejecución sobre esta base.
 
-Las seis capturas aportadas por el usuario y los pendientes desplegados se documentan por separado en [Evidencia visual en Azure dev](issue-37-validacion-desplegada.md). Las dos capturas de reserva administrativa no forman parte de esta entrega.
+El [informe final de evidencias de QA](issue-37-validacion-desplegada.md) consolida 19 capturas aportadas por el usuario, los resultados observados en Azure dev y sus límites. Las dos capturas originales de reserva administrativa no forman parte de esta entrega. La matriz manual anterior se conserva como guía histórica; los resultados efectivamente documentados se consultan en el informe final.
 
 ### Revalidación selectiva en la nueva rama
 

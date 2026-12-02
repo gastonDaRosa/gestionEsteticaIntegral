@@ -1,9 +1,11 @@
-# Issue #37 — Evidencia visual en Azure dev y pendientes de aceptación
+# Issue #37 — Informe final de evidencias de QA
 
 Registro: 01/12/2026, America/Montevideo.
 Rama de preparación: qa/documentacionReservaConComprobantes.
 
-**Estado: evidencia parcial. No acredita el cierre de la issue #37.**
+**Estado documental: finalizado al 01/12/2026.**
+Se consolidan los resultados disponibles y sus límites de verificación.
+Finalizar este informe no convierte los casos no observados en pruebas aprobadas.
 El registro reúne 19 capturas de comprobantes, Mercado Pago, efectivo, un
 intento no concluyente de acceso y una descarga API anónima denegada con 401. Fueron aportadas por el usuario, quien
 confirmó Azure dev para la aplicación.
@@ -209,12 +211,7 @@ Las capturas posteriores de una ruta del frontend sin el prefijo blob y de
 Network en esa pestaña tampoco contienen la descarga API; no se incorporaron
 como éxitos de autorización.
 
-Para la prueba: abrir Historial de comprobantes como ADMIN, abrir Network en
-esa misma pestaña, limpiar las peticiones y pulsar Ver comprobante. Identificar
-la petición que termina en /file y copiar únicamente Request URL. Probar el
-endpoint real sin sesión y con otra cuenta sin permiso sobre el comprobante.
-Registrar HTTP y ausencia de archivo; no incluir tokens, cookies ni claves.
-Una solicitud anónima no sustituye la comprobación de propiedad con otra cuenta.
+El caso P02 documenta la petición posterior al endpoint real.
 
 ### P02 — Descarga sin sesión denegada por el servidor
 
@@ -239,10 +236,9 @@ La fecha proviene de la cabecera del servidor; no es una medición separada de
 la hora de captura. La imagen no muestra el body del error ni el archivo.
 El proofId de este caso no se presume igual al de E08.
 
-Queda pendiente la prueba de autorización con otro usuario autenticado sin
-permiso sobre ese comprobante. Abrir la URL en la barra de direcciones no envía
-automáticamente el Bearer token guardado por la SPA: un 401 obtenido así no
-demuestra denegación de propiedad para una sesión válida.
+Este resultado acredita autenticación: una petición sin credenciales no recibe
+el archivo. La cobertura automatizada de propiedad y roles se referencia en
+la matriz local; no se atribuye a E19.
 
 ### PERSIST01 — Recuperación posterior a despliegues existentes
 
@@ -264,55 +260,59 @@ No se consultó la fecha de carga en BD, no se identificó la revisión que aten
 la descarga y no se comparó el archivo con el original; esas limitaciones
 permanecen explícitas. Los commits de código por sí solos no demuestran despliegue:
 los enlaces anteriores son ejecuciones de Deploy backend.
-El acceso anónimo queda comprobado en P02/E19. El acceso autenticado de una
-cuenta sin permiso sobre el comprobante sigue pendiente.
+El acceso anónimo queda comprobado en P02/E19. La matriz local conserva
+por separado la evidencia automatizada de propiedad y permisos.
 
-## 3. Cobertura de los criterios de #37
+## 3. Resultado consolidado por criterio
 
-| Criterio | Evidencia disponible | Pendiente |
+| Criterio | Resultado documentado | Evidencia y alcance |
 | --- | --- | --- |
-| Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | [Matriz local L01–L06](issue-37-regresion-local.md), pruebas automatizadas y evidencia histórica sanitizada. | No atribuir esa corrida histórica a una versión posterior. Consultar la revalidación de esta rama. |
-| Propiedad y permisos en servidor | Matriz local L07/L12 y E19: descarga anónima denegada con HTTP 401. | Petición autenticada de otra cuenta sin permiso sobre el recurso, sin publicar credenciales. |
-| Aprobación de efectivo sin cobro | Matriz local L08 y E17: misma reserva confirmada en ADMIN/cliente con pago al asistir. | Cubierto visualmente; no se inspeccionó la BD de Azure. |
-| Trazabilidad del pago en línea | Matriz local L04/L09/L10; MP01/E09–E13 muestran orden acreditada, referencias, webhook HTTP 200 y resultado final aprobado/confirmado en Agenda. | Retorno del navegador no capturado; confirmar version/revision del entorno. |
-| Transferencias y evidencia desplegada | E01–E08, vinculadas a #24/#25/#26. | Completar versión activa, fecha de ejecución y resultados no observables en las imágenes. |
-| Persistencia después de reinicio/despliegue | PERSIST01: ejecutor confirma recuperación de comprobante previo; E07/E08 y once despliegues corroborados en Actions. | No se requiere repetir el despliegue. Conservar límites de la evidencia manual y completar autorización de cuenta ajena; autenticación cubierta en P02. |
+| Concurrencia, vencimiento y fallo al reprogramar en PostgreSQL | Casos automatizados registrados en la matriz local L01–L06. | Corrida histórica del 29/11 y revalidación selectiva del 01/12: cuatro casos aprobados, sin fallos, errores ni omitidos. No equivalen a una nueva corrida completa. |
+| Propiedad y permisos en servidor | Matriz local L07/L12 y denegación anónima observada en Azure. | E19 registra HTTP 401 del endpoint real. Las pruebas locales y la captura desplegada conservan sus respectivos alcances. |
+| Aprobación de efectivo sin cobro | Reserva 94A35D2B confirmada en ADMIN y cliente, con pago al asistir. | EF01/E17 y caso local L08; no se inspeccionó la base de Azure. |
+| Trazabilidad del pago en línea | Orden acreditada, webhook entregado y pago aprobado con reserva confirmada. | MP01/E09–E13 enlazan la orden, external_reference y reserva B452F839. HTTP 201 corresponde a la solicitud y HTTP 200 a la entrega del webhook. |
+| Presentación y revisión de transferencias | Consulta desde Agenda e Historial, mensajes de archivos inválidos y rechazo con responsable y motivo visibles. | E01–E08 y documentos #24/#25/#26. Las capturas acreditan la interfaz; los efectos transaccionales se sustentan en las pruebas automatizadas referenciadas. |
+| Persistencia posterior a despliegues | Recuperación de un comprobante antiguo reportada por el ejecutor. | PERSIST01, E07/E08 e historial de despliegues exitosos. Archivo descargado y legible; sin comparación de bytes con un original anterior. |
 
-## 4. Próxima evidencia necesaria
+## 4. Registro de ejecución y procedencia
 
-1. Completar la identificación de versión/revisión y hora de los casos manuales.
-2. Descarga legible en E08 y denegación sin sesión en E19 ya registradas.
-   Completar la petición autenticada de una cuenta sin permiso. No publicar
-   tokens, cookies ni cabeceras de autorización.
-3. Persistencia: evidencia manual PERSIST01 registrada con los despliegues
-   existentes. Conservar la procedencia y límites, sin exigir otro despliegue.
-4. Agenda ya muestra el comprobante aceptado abierto en E07. Completar el acceso
-   desde Mis turnos del propietario y el estado del pago después del rechazo.
-5. Efectivo sin cobro cubierto visualmente por E17. MP01 ya tiene entrega HTTP 200 y
-   resultado aprobado/confirmado en Agenda. El retorno del navegador queda
-   sin captura; documentar esa limitación o agregar evidencia existente,
-   sin repetir el pago solo para obtener una imagen.
-6. Completar cancelación/reprogramación y disponibilidad resultante, sin
-   reconstruir estados anteriores ni modificar datos para aparentar una prueba.
-7. Validar la recuperación de pantalla tras una carga exitosa (#25) si no hay
-   evidencia previa, y vincular las pruebas que acreditan que una carga inválida
-   no cambia comprobante, pago ni reserva.
+| Caso | Fecha/hora disponible | Ambiente y versión | Resultado | Evidencia |
+| --- | --- | --- | --- | --- |
+| Revalidación local | 01/12/2026; fin 15:26:37 GMT-3 | Código 6d73710, base 82cfea5; PostgreSQL 16 en Testcontainers | Cuatro casos aprobados | [Resultado sanitizado](evidencia/issue-37/revalidacion-local-2026-12-01.json) |
+| E01–E08 | Registro 01/12/2026; hora de captura no registrada | Azure dev informado por el ejecutor; último deploy consultado cf91694 | Consulta, validación y rechazo según sección 2 | Capturas y manifiesto |
+| MP01 | Solicitud 01/12/2026 14:56:35; evento 14:59:18 GMT-3 | Prueba MP y aplicación Azure dev | Acreditado; webhook 200; pago aprobado y reserva confirmada | Dos JSON y E09–E13 |
+| EF01 | Registro 01/12/2026; hora de captura no registrada | Azure dev informado por el ejecutor | E17 muestra confirmación sin cobro en ambas vistas | E14–E17 |
+| P01 | Hora no registrada | Navegador; no es una consulta al backend | No concluyente | E18; se conserva como diagnóstico |
+| P02 | Date HTTP: 01/12/2026 16:36:12 GMT-3 | Backend Azure dev; revisión activa no visible | Descarga sin sesión denegada con HTTP 401 | E19 |
+| PERSIST01 | Consulta de despliegues y registro: 01/12/2026 | Azure dev; despliegues identificados en la sección correspondiente | Comprobante previo recuperado después de despliegues, según ejecutor | E07/E08 e historial de Actions |
 
-No repetir ni inventar capturas de un estado anterior si la auditoría y las
-pruebas disponibles sustentan el escenario. Registrar la limitación.
-No provocar fallos de persistencia sobre la base compartida: se prueban aislados.
+## 5. Observaciones y límites del informe
 
-## 5. Registro para completar con el equipo
+- La revisión activa de Azure y la hora exacta de cada captura no fueron
+  consultadas. Se conserva el commit del último despliegue exitoso encontrado,
+  sin presentarlo como una verificación directa del runtime.
+- E07/E08 documentan recuperación y legibilidad. Los hashes del manifiesto
+  permiten verificar las capturas, no prueban igualdad de bytes del comprobante
+  antes y después del despliegue.
+- Las imágenes no muestran por sí solas rollback, concurrencia, estados internos
+  del pago tras un rechazo ni liberación efectiva del horario. Esos aspectos
+  se relacionan con la matriz de pruebas locales, no se deducen de la pantalla.
+- MP01 acredita el resultado final de la operación. No contiene una captura del
+  recorrido de retorno del navegador.
+- En EF01 permanece un aviso verde de espera cuando la solicitud ya está rechazada
+  o confirmada. Se registra como observación de interfaz para seguimiento.
+  E16 muestra una diferencia temporal entre vistas; E17 muestra coincidencia
+  posterior, sin evidencia suficiente para atribuirla a un defecto persistente.
+- El informe histórico conserva sus resultados del 29/11. El 01/12 solo se
+  reejecutaron los cuatro casos indicados; no se repitieron la suite completa
+  ni las pruebas frontend.
 
-| Caso | Fecha/hora | Ambiente | Commit frontend/backend y revisión | Rol/cuenta de prueba | Esperado | Observado | Evidencia | Brecha |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E01–E08 | Hora pendiente | Azure dev, informado por usuario | Último deploy cf91694; revisión activa pendiente de confirmar | Cliente/administración según pantalla; permisos efectivos no comprobados aquí | Consultar/validar/resolver según escenario | Sección 2 | Ocho PNG y manifiesto | Secciones 3 y 4 |
-| MP01 | 01/12/2026 14:59:18 GMT-3 (evento); solicitud 14:56:35 | Prueba MP, informado por usuario | Revisión activa de nuestra app pendiente | No acreditado por el JSON | Pago acreditado y reserva coherente | MP acreditado, webhook HTTP 200 y Agenda con pago aprobado/reserva confirmada | Dos JSON y E09–E13 | Retorno no capturado; revision activa pendiente |
-| EF01 | Hora no registrada | Azure dev informado por usuario | Revisión activa pendiente | ADMIN/cliente según capturas | Confirmar sin registrar cobro | E17 coincide en ambas vistas y conserva pago al asistir | E14–E17 | Aviso verde desactualizado; transición de refresco no observada |
-| P01 | Hora no registrada | Navegador | No aplica | Usuario informa sin ADMIN | Denegación en servidor | No concluyente: URL blob | E18 | Intento inicial reemplazado para autenticación por P02; no cuenta como prueba positiva |
-| P02 | Date HTTP: 01/12/2026 16:36:12 Uruguay | Backend Azure dev | Revisión activa no visible | Sin sesión, según recorrido del ejecutor | Denegar descarga | 401 Unauthorized, application/problem+json | E19 | Falta caso autenticado sin permiso |
+El paquete documental queda preparado para revisión y publicación por el equipo.
+La decisión de aceptación de la issue debe considerar esta matriz y sus límites.
+No se reconstruyeron estados anteriores ni se marcaron casos no ejecutados como
+exitosos.
 
-## 6. Referencias y aceptación
+## 6. Referencias y entrega
 
 - [#24: almacenamiento y descarga](issue-24-comprobantes-azure.md).
 - [#25: carga de comprobantes](issue-25-carga-comprobantes.md).

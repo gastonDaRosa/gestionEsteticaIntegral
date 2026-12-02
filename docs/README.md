@@ -39,6 +39,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 - [Guía de interfaz del frontend: qué revisar antes de agregar una pantalla, botón o formulario](guia-ui-frontend.md)
 - [Migraciones con Flyway](desarrollo/migraciones-flyway.md)
+- [Precarga del catálogo y limpieza de servicios de prueba](desarrollo/precarga-servicios.md)
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
 - [Configuración global de pagos: validación](pruebas/configuracion-global-pagos.md)

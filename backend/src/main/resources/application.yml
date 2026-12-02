@@ -61,7 +61,6 @@ app:
   leniza-demo:
     enabled: ${SEED_LENIZA_DEMO:false}
     catalog-enabled: ${spring.flyway.placeholders.seed-initial-services}
-    password: ${LENIZA_DEMO_PASSWORD:}
   demo-users:
     enabled: ${SEED_DEMO_USERS:false}
     password: ${DEMO_USERS_PASSWORD:}

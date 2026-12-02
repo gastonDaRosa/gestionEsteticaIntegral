@@ -34,6 +34,7 @@ jobs:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'gestion-estetica-integral' }}
       CONTAINER_APP: ${{ vars.BACKEND_CONTAINER_APP || 'estetica-backend' }}
       SEED_INITIAL_SERVICES: ${{ github.ref_name == 'dev' && 'true' || 'false' }}
+      SEED_LENIZA_DEMO: ${{ github.ref_name == 'dev' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,4 +66,4 @@ jobs:
           az containerapp update \
             -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
             --image "$IMAGE:${{ github.sha }}" \
-            --set-env-vars "SEED_INITIAL_SERVICES=$SEED_INITIAL_SERVICES"
+            --set-env-vars "SEED_INITIAL_SERVICES=$SEED_INITIAL_SERVICES" "SEED_LENIZA_DEMO=$SEED_LENIZA_DEMO"

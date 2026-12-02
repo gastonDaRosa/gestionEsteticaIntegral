@@ -13,8 +13,7 @@ const INVALID_CREDENTIALS = 'Email o contraseña incorrectos.';
 
 function validate(form) {
   const errors = {};
-  const email = form.email.trim();
-  if (email.toLowerCase() !== 'leniza@demo' && !EMAIL_PATTERN.test(email)) errors.email = 'Ingresá un email válido.';
+  if (!EMAIL_PATTERN.test(form.email.trim())) errors.email = 'Ingresá un email válido.';
   if (!form.password) errors.password = 'Ingresá tu contraseña.';
   return errors;
 }

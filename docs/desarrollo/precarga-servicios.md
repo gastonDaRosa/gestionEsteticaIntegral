@@ -9,7 +9,7 @@ La migración incorpora los 43 tratamientos acordados en estado publicado. Inser
 1. Confirmar que la Container App y PostgreSQL corresponden a dev y respaldar la base.
 2. Consultar la fila de V16 en `flyway_schema_history`. Si V16 ya figura aplicada, verificar el checksum y el contenido del cat?logo. Un despliegue no reaplica V16.
 3. Ejecutar la limpieza revisada de servicios de prueba antes de desplegar, especialmente si hay nombres que coinciden con V16.
-4. Configurar `SEED_LENIZA_DEMO=true` y referenciar el secreto `LENIZA_DEMO_PASSWORD` seg?n la [gu?a de usuarios demo](demo-users.md#cuenta-demo-leniza).
+4. Confirmar que existe la cuenta ADMIN `leniza@demo.example` en dev. El workflow habilita la asociaci?n de Leniza sin un secreto adicional. Consultar la [gu?a de usuarios demo](demo-users.md#profesional-leniza-en-dev).
 5. Desplegar backend y frontend desde dev. Verificar el login en `/admin` y que Leniza est? asociada a todos los servicios publicados.
 
 ## Limpieza puntual de datos de prueba

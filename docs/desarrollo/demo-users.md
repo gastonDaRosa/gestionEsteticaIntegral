@@ -46,22 +46,11 @@ Desactivar el inicializador no elimina las cuentas. La contraseña elegida sigue
 
 Estas cuentas son fixtures para una base local, no el mecanismo de alta inicial del administrador de producción. Para comprobar el CU06 completo, ingresar con el administrador demo y crear otras cuentas mediante invitación y activación por correo.
 
-## Cuenta demo Leniza
+## Profesional Leniza en dev
 
-`leniza@demo` ingresa por `/admin`. La primera ejecución habilitada crea la cuenta ADMIN, su ficha profesional **Leniza** y las asociaciones para todos los servicios publicados con los horarios del centro. También publica los borradores que corresponden a V16. Para probar reservas, verificá el horario del centro.
+El despliegue de `dev` habilita `SEED_LENIZA_DEMO` junto con la precarga del cat?logo. El inicializador busca la cuenta ADMIN existente `leniza@demo.example` y conserva su correo, contrase?a y rol. Si falta, escribe un aviso en el log y vuelve a buscarla en el pr?ximo arranque.
 
-En local, configurá estas variables antes de iniciar el backend con el perfil `dev`.
-
-```powershell
-$env:SEED_LENIZA_DEMO = 'true'
-$lenizaCredential = Get-Credential -UserName 'leniza@demo' -Message 'Elegí una contraseña exclusiva para Leniza en local'
-$env:LENIZA_DEMO_PASSWORD = $lenizaCredential.GetNetworkCredential().Password
-mvn.cmd spring-boot:run
-```
-
-En la Container App del ambiente desplegado desde `dev`, configurá `SEED_LENIZA_DEMO=true` y vinculá `LENIZA_DEMO_PASSWORD` a un secreto de Azure Container Apps distinto al de local. Configurá ambas variables en la Container App de dev antes de desplegar la rama. La cuenta se crea al arrancar una revisión con el código y el catálogo habilitado. La contraseña requiere al menos 12 caracteres y hasta 72 bytes UTF-8.
-
-La creación es transaccional. Si el correo ya identifica una cuenta, se conserva tal cual. Después de crearla, podés desactivar el inicializador y retirar la variable de contraseña de la aplicación. Cambiar el secreto no cambia la contraseña de una cuenta ya creada.
+Crea la ficha profesional **Leniza** si hace falta, publica los borradores de V16 y agrega las asignaciones faltantes para todos los servicios publicados con los horarios del centro. Las asignaciones existentes conservan su configuraci?n. Para probar reservas, verific? el horario del centro.
 
 ## Pruebas con correo real
 

@@ -1,10 +1,7 @@
 package com.gestionesteticaintegral.payments.service;
 
 import java.time.Duration;
-import java.time.format.DateTimeFormatter;
 import java.math.BigDecimal;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -19,23 +16,17 @@ import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 /** The test or production token is supplied only to this backend process. */
 @Component
 public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
-    /** Formato del ejemplo oficial de additional_info: 2020-01-15T00:00:00.000-03:00. */
-    private static final DateTimeFormatter MP_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
-
     private final RestClient http;
     private final String accessToken;
-    private final String returnBaseUrl;
 
     public HttpMercadoPagoOrdersClient(
             @Value("${app.integrations.mercado-pago.api-base-url}") String apiBaseUrl,
-            @Value("${app.integrations.mercado-pago.access-token}") String accessToken,
-            @Value("${app.integrations.mercado-pago.return-base-url}") String returnBaseUrl) {
+            @Value("${app.integrations.mercado-pago.access-token}") String accessToken) {
         var requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
         this.http = RestClient.builder().baseUrl(apiBaseUrl).requestFactory(requestFactory).build();
         this.accessToken = accessToken;
-        this.returnBaseUrl = returnBaseUrl.replaceAll("/+$", "");
     }
 
     @Override
@@ -44,52 +35,16 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
                     "Mercado Pago no está configurado para recibir pagos");
         }
-        if (command.amount() == null || command.amount().signum() <= 0
-                || command.validity() == null || command.validity().isZero()
-                || command.validity().isNegative()) {
-            throw new IllegalArgumentException("A positive amount and validity are required");
-        }
-        String baseReturn = returnBaseUrl + "/reservas/" + command.bookingId() + "/pago/retorno/";
-        var online = Map.of(
-                "success_url", baseReturn + "aprobado",
-                "failure_url", baseReturn + "rechazado",
-                "pending_url", baseReturn + "pendiente",
-                "auto_return", "all");
-        var item = new LinkedHashMap<String, Object>();
-        item.put("title", command.serviceName());
-        putIfPresent(item, "description", command.itemDescription());
-        putIfPresent(item, "external_code", command.itemCode());
-        item.put("quantity", 1);
-        item.put("unit_price", command.amount().setScale(2).toPlainString());
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("type", "online");
-        payload.put("processing_mode", "manual");
-        payload.put("capture_mode", "automatic");
-        payload.put("total_amount", command.amount().setScale(2).toPlainString());
-        payload.put("external_reference", command.bookingId().toString());
-        payload.put("expiration_time", Duration.ofSeconds(Math.max(1, command.validity().toSeconds())).toString());
-        payload.put("items", List.of(item));
-        payload.put("config", Map.of("online", online));
-        var buyer = command.buyer();
-        if (buyer != null && buyer.email() != null && !buyer.email().isBlank()) {
-            var payer = new LinkedHashMap<String, Object>();
-            payer.put("email", buyer.email());
-            putIfPresent(payer, "first_name", buyer.firstName());
-            putIfPresent(payer, "last_name", buyer.lastName());
-            // Tipo "CI" según el contrato publicado de Orders para Uruguay.
-            if (buyer.identityDocument() != null)
-                payer.put("identification", Map.of("type", "CI", "number", buyer.identityDocument()));
-            payload.put("payer", payer);
-        }
-        if (buyer != null && buyer.registeredAt() != null)
-            payload.put("additional_info", Map.of("payer.registration_date", MP_DATE_TIME.format(buyer.registeredAt())));
+        if (command.idempotencyKey() == null || command.requestBody() == null || command.requestBody().isBlank())
+            throw new IllegalArgumentException("The stored idempotency key and request body are required");
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = http.post().uri("/v1/orders")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("Authorization", "Bearer " + accessToken)
                     .header("X-Idempotency-Key", command.idempotencyKey().toString())
-                    .body(payload)
+                    // Se envía el texto guardado tal cual: el mismo cuerpo en cada reintento.
+                    .body(command.requestBody())
                     .retrieve().body(Map.class);
             if (response == null || !(response.get("id") instanceof String id)
                     || !(response.get("checkout_url") instanceof String checkoutUrl)
@@ -153,10 +108,6 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
     @Override
     public boolean isConfigured() {
         return accessToken != null && !accessToken.isBlank();
-    }
-
-    private static void putIfPresent(Map<String, Object> target, String key, String value) {
-        if (value != null && !value.isBlank()) target.put(key, value);
     }
 
     private static String text(Map<String, Object> response, String key) {

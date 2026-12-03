@@ -340,8 +340,8 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.PENDING_PAYMENT);
         verify(mercadoPagoClient, times(1)).create(argThat(order ->
-                order.amount().compareTo(new BigDecimal("1000.00")) == 0
-                        && order.bookingId().equals(created.bookingId())));
+                order.requestBody().contains("\"total_amount\":\"1000.00\"")
+                        && order.requestBody().contains("\"external_reference\":\"" + created.bookingId() + "\"")));
     }
 
     @Test void mercadoPagoCheckoutChargesOnlyTheChosenDeposit() {
@@ -350,7 +350,7 @@ class BookingRequestServiceIntegrationTest {
         var created = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
                 fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.DEPOSIT, policy.version()));
         String orderId = prepareCheckout(fixture, created.bookingId());
-        verify(mercadoPagoClient).create(argThat(order -> order.amount().compareTo(new BigDecimal("200")) == 0));
+        verify(mercadoPagoClient).create(argThat(order -> order.requestBody().contains("\"total_amount\":\"200.00\"")));
         transactions.executeWithoutResult(status -> {
             var order = mercadoPagoOrders.findFirstByBookingIdOrderByAttemptNumberDesc(created.bookingId()).orElseThrow();
             assertThat(order.getPayment().getPurpose()).isEqualTo(com.gestionesteticaintegral.domain.PaymentPurpose.DEPOSIT);
@@ -384,16 +384,19 @@ class BookingRequestServiceIntegrationTest {
 
         var sent = org.mockito.ArgumentCaptor.forClass(MercadoPagoOrdersClient.CreateOrder.class);
         verify(mercadoPagoClient).create(sent.capture());
-        var order = sent.getValue();
-        assertThat(order.itemDescription()).isEqualTo("Seña – Tratamiento de prueba");
-        assertThat(order.amount()).isEqualByComparingTo("200");
-        assertThat(order.itemCode()).isEqualTo(fixture.treatmentId().toString());
-        assertThat(order.buyer().email()).isEqualTo(transactions.execute(status ->
-                entities.find(Client.class, fixture.clientId()).getUser().getEmailAccess()));
-        assertThat(order.buyer().firstName()).isEqualTo("Cliente");
-        assertThat(order.buyer().identityDocument()).isEqualTo("12345678");
-        assertThat(order.buyer().registeredAt().toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS))
-                .isEqualTo(registeredAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+        var body = sent.getValue().requestBody();
+        String email = transactions.execute(status ->
+                entities.find(Client.class, fixture.clientId()).getUser().getEmailAccess());
+        String registered = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+                .format(registeredAt.atZone(agendaClock.getZone()));
+        assertThat(body).contains("\"description\":\"Seña – Tratamiento de prueba\"", "\"total_amount\":\"200.00\"",
+                "\"external_code\":\"" + fixture.treatmentId() + "\"", "\"email\":\"" + email + "\"",
+                "\"first_name\":\"Cliente\"", "\"number\":\"12345678\"",
+                "\"payer.registration_date\":\"" + registered + "\"");
+        // Lo enviado es exactamente lo guardado con el intento.
+        String stored = transactions.execute(status -> mercadoPagoOrders
+                .findFirstByBookingIdOrderByAttemptNumberDesc(deposit.bookingId()).orElseThrow().getRequestBody());
+        assertThat(stored).isEqualTo(body);
         assertThat(MercadoPagoCheckoutService.describe(com.gestionesteticaintegral.domain.PaymentPurpose.FULL, "Facial"))
                 .isEqualTo("Pago total – Facial");
     }
@@ -405,8 +408,8 @@ class BookingRequestServiceIntegrationTest {
         when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
                 "ORDTST-NOACCESS", "https://www.mercadopago.com.uy/checkout/test"));
         mercadoPagoCheckouts.start(owner, created.bookingId());
-        verify(mercadoPagoClient).create(argThat(order -> order.itemDescription().equals("Pago total – Tratamiento de prueba")
-                && order.buyer().registeredAt() == null && order.buyer().identityDocument() == null));
+        verify(mercadoPagoClient).create(argThat(order -> order.requestBody().contains("\"description\":\"Pago total – Tratamiento de prueba\"")
+                && !order.requestBody().contains("registration_date") && !order.requestBody().contains("identification")));
     }
 
     @Test void failedRemoteCreationCanRetryWithoutAnotherLocalPayment() {

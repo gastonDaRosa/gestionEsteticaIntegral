@@ -80,10 +80,46 @@ Reglas:
   no existen.
 - **Importe:** la descripción refleja el importe cobrado; `total_amount` sigue
   siendo la suma de los ítems.
-- **Riesgo de idempotencia:** el reintento de un intento reutiliza su clave
-  idempotente. Si entre reintentos cambia un dato del comprador (por ejemplo, se
-  carga la cédula), el pedido ya no es idéntico. La documentación no dice cómo
-  responde Mercado Pago en ese caso.
+- **Reintentos:** cada intento guarda su solicitud y la reenvía igual (sección 3.1).
+
+### 3.1 Solicitud fija por intento (idempotencia)
+
+- **Cuándo se fija:** al crear un intento, `MercadoPagoOrderRequests` arma el cuerpo
+  JSON con los datos de ese momento: comprador, ítem, importe, referencia,
+  vencimiento y URLs de retorno.
+- **Dónde se guarda:** en `mercado_pago_orders.request_body` (migración V19), junto
+  con la clave idempotente y en el mismo commit que crea el intento. Mercado Pago
+  recién se llama después. Si no se puede guardar, no se envía nada.
+- **Reintentos:** reenvían ese texto tal cual, con la misma clave. Un timeout o un
+  resultado desconocido nunca generan otra clave.
+- **Qué no lo cambia:** la ficha del cliente, la configuración de retorno, un
+  reinicio o el código. No depende de nada en memoria.
+- **Concurrencia:** dos inicios simultáneos comparten el mismo intento, porque la
+  reserva queda bloqueada al prepararlo, y la solicitud ya fijada no se puede
+  reemplazar.
+- **Datos actualizados:** solo entran en un intento realmente nuevo, que se habilita
+  según las reglas actuales: después de un rechazo o una cancelación confirmados.
+- **Datos guardados:** no se guardan tokens, firmas ni cabeceras. La solicitud no se
+  expone en respuestas ni en logs, y el `toString` de la creación omite el cuerpo.
+  Contiene solo los datos personales que se envían a Mercado Pago.
+
+**Intentos anteriores a la V19** (sin solicitud guardada):
+
+| Estado del intento | Tratamiento |
+| --- | --- |
+| Vinculado a una orden remota | Sin cambios: se sigue con su orden y su `checkout_url`, consulta, webhook y conciliación |
+| `TECHNICAL_ERROR` | Falló antes de la llamada HTTP, así que nunca se envió. Se arma su primera solicitud y se envía con su clave |
+| `PREPARING` u `OUTCOME_UNKNOWN` | Pudo enviarse con otros datos. No se inventa el contenido ni se cambia la clave: responde 409 `PAYMENT_ATTEMPT_UNRECOVERABLE` sin llamar a Mercado Pago |
+
+Recuperación segura del último caso, con los mecanismos existentes:
+
+- **Por qué no hay doble cobro:** la clienta nunca recibió el `checkout_url` de esa
+  orden, así que no pudo pagarla. La orden remota, si existe, vence sola al cumplirse
+  su `expiration_time` (igual a la retención).
+- **Qué pasa con la reserva:** vence con el proceso automático y la clienta puede
+  reservar de nuevo.
+- **Pendiente de decidir:** habilitar un intento nuevo con otra clave antes de ese
+  vencimiento es una regla de negocio que no está definida.
 
 ## 4. Cancelación de órdenes impagas
 
@@ -122,6 +158,8 @@ Comandos, desde `backend/` y `frontend/`:
 | Fecha | Comando | Resultado |
 | --- | --- | --- |
 | 01/12/2026 | Backend completo, tras la cancelación | 435 pruebas, 0 fallos, 0 errores |
+| 02/12/2026 | Backend completo, tras fijar la solicitud por intento | 442 pruebas, 0 fallos, 0 errores |
+| 02/12/2026 | `MercadoPagoCheckoutIdempotencyIntegrationTest` con el comportamiento anterior (rearmar la solicitud) | Falla la prueba de respuesta perdida: el reintento envía otro cuerpo |
 | 01/12/2026 | Frontend completo, tras la cédula | 425 pruebas, todas aprobadas; ESLint sin errores (1 aviso previo); tsc y build correctos |
 
 Pruebas por cambio:
@@ -130,6 +168,17 @@ Pruebas por cambio:
   opcionales y sin email, y `cancel` con 200, 409, 404 y 500.
   `BookingRequestServiceIntegrationTest` cubre la seña y el total con los datos
   del comprador.
+- **Solicitud fija:** `MercadoPagoCheckoutIdempotencyIntegrationTest` usa el cliente HTTP
+  real contra un Mercado Pago simulado y PostgreSQL de Testcontainers. Cubre:
+  - respuesta perdida y reintento con la misma clave y el mismo cuerpo, aunque
+    cambien el nombre, la cédula, el correo y la URL de retorno, desde otra
+    instancia del servicio y del cliente;
+  - un intento nuevo, después de un rechazo, con los datos actualizados;
+  - dos inicios simultáneos;
+  - fallo al guardar, sin ningún envío;
+  - intentos anteriores a la V19.
+
+  `MercadoPagoOrderRequestsTest` cubre el armado del cuerpo.
 - **Cancelación:** `BookingCancellationIntegrationTest` cubre:
   - una sola llamada después del commit;
   - el reintento con la misma clave;
@@ -195,7 +244,7 @@ de 3DS durante un pago, esta rama desplegada y la medición en el panel.
    de cambiarlos.
 5. Definir qué cuenta como compra (primera y última) y si se envía el teléfono.
 6. Decidir la migración al SDK Java.
-7. Desplegar las migraciones V17 y V18 junto con el backend. Ninguna variable
+7. Desplegar las migraciones V17, V18 y V19 junto con el backend. Ninguna variable
    nueva es obligatoria.
 
 ## 7. Fuentes oficiales (consultadas el 01/12/2026)

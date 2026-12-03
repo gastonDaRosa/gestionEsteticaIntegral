@@ -43,14 +43,15 @@ public class MercadoPagoCheckoutService {
     private final TransactionTemplate transactions;
     private final Clock agendaClock;
     private final AccessIdentityRepository identities;
+    private final MercadoPagoOrderRequests requests;
 
     @Value("${app.integrations.mercado-pago.currency:UYU}")
     private String currency;
 
+    /** requestBody es la solicitud guardada del intento; null solo en intentos anteriores a la V19. */
     private record Preparation(UUID bookingId, UUID localOrderId, UUID idempotencyKey,
-            String serviceName, BigDecimal amount, LocalDateTime heldUntil,
-            String externalOrderId, String checkoutUrl, Duration validity, boolean payable,
-            String itemDescription, String itemCode, MercadoPagoOrdersClient.Buyer buyer) {
+            BigDecimal amount, LocalDateTime heldUntil, String externalOrderId, String checkoutUrl,
+            boolean payable, String requestBody) {
         boolean ready() { return externalOrderId != null && checkoutUrl != null; }
         MercadoPagoCheckoutResponse checkout() {
             return new MercadoPagoCheckoutResponse(bookingId, externalOrderId, checkoutUrl, amount, heldUntil);
@@ -62,12 +63,12 @@ public class MercadoPagoCheckoutService {
         if (preparation.ready()) return preparation.checkout();
 
         if (!LocalDateTime.now(agendaClock).isBefore(preparation.heldUntil())) throw expired();
+        // Mismo cuerpo y misma clave en cada reintento: se usan los guardados, nunca se rearman.
+        String requestBody = preparation.requestBody() != null ? preparation.requestBody()
+                : Objects.requireNonNull(transactions.execute(status -> earlierAttemptRequest(preparation.localOrderId())));
         final MercadoPagoOrdersClient.CreatedOrder created;
         try {
-            created = client.create(new MercadoPagoOrdersClient.CreateOrder(
-                    preparation.bookingId(), preparation.idempotencyKey(),
-                    preparation.serviceName(), preparation.amount(), preparation.validity(),
-                    preparation.itemDescription(), preparation.itemCode(), preparation.buyer()));
+            created = client.create(new MercadoPagoOrdersClient.CreateOrder(preparation.idempotencyKey(), requestBody));
         } catch (RuntimeException exception) {
             transactions.executeWithoutResult(status -> {
                 var order = orders.lockById(preparation.localOrderId()).orElseThrow();
@@ -125,20 +126,44 @@ public class MercadoPagoCheckoutService {
         var order = new MercadoPagoOrder(booking, payment, UUID.randomUUID(),
                 history.isEmpty() ? currency : history.getFirst().getCurrency(), now);
         order.assignNumber(history.size() + 1);
+        // La solicitud se arma con los datos de este momento y queda guardada con la clave en este mismo
+        // commit, antes de llamar a Mercado Pago. Si no se puede guardar, no se envía nada.
+        order.fixRequestBody(requests.body(orderRequest(order)));
         orders.saveAndFlush(order);
         return from(order);
+    }
+
+    /** Lo que se cobra en el intento, con los datos actuales de la reserva y del cliente. */
+    private MercadoPagoOrdersClient.OrderRequest orderRequest(MercadoPagoOrder order) {
+        var booking = order.getBooking();
+        return new MercadoPagoOrdersClient.OrderRequest(booking.getId(), order.getConcept(), order.getAmount(),
+                Duration.between(order.getCreatedAt(), order.getExpiresAt()), description(order),
+                booking.getProfessionalService().getTreatmentService().getId().toString(), buyer(booking));
+    }
+
+    /**
+     * Intento creado antes de guardar la solicitud (V19). Solo se arma su primera solicitud si consta que nunca
+     * llegó a Mercado Pago (TECHNICAL_ERROR: falló antes de la llamada HTTP). Si quedó PREPARING u
+     * OUTCOME_UNKNOWN, pudo enviarse con otros datos: no se inventa ese contenido ni se cambia la clave.
+     */
+    private String earlierAttemptRequest(UUID localOrderId) {
+        var order = orders.lockById(localOrderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Orden de pago no encontrada"));
+        if (order.getRequestBody() != null) return order.getRequestBody();
+        if (order.getAttemptStatus() != OnlinePaymentAttemptStatus.TECHNICAL_ERROR)
+            throw new ConflictException("PAYMENT_ATTEMPT_UNRECOVERABLE",
+                    "No podemos retomar este pago de forma segura. Comunicate con la estética para resolverlo.");
+        order.fixRequestBody(requests.body(orderRequest(order)));
+        return order.getRequestBody();
     }
 
     private Preparation from(MercadoPagoOrder order) {
         var booking = order.getBooking();
         return new Preparation(booking.getId(), order.getId(), order.getIdempotencyKey(),
-                order.getConcept(), order.getAmount(), order.getExpiresAt(),
-                order.getExternalOrderId(), order.getCheckoutUrl(),
-                Duration.between(order.getCreatedAt(), order.getExpiresAt()),
+                order.getAmount(), order.getExpiresAt(), order.getExternalOrderId(), order.getCheckoutUrl(),
                 booking.getStatus() == BookingStatus.PENDING_PAYMENT && booking.getHeldUntil() != null
                     && LocalDateTime.now(agendaClock).isBefore(booking.getHeldUntil()),
-                description(order), booking.getProfessionalService().getTreatmentService().getId().toString(),
-                buyer(booking));
+                order.getRequestBody());
     }
 
     private static String description(MercadoPagoOrder order) {

@@ -14,8 +14,17 @@ public interface MercadoPagoOrdersClient {
     record Buyer(String email, String firstName, String lastName, String identityDocument,
             OffsetDateTime registeredAt) { }
 
-    record CreateOrder(UUID bookingId, UUID idempotencyKey, String serviceName,
-            BigDecimal amount, Duration validity, String itemDescription, String itemCode, Buyer buyer) { }
+    /** Lo que se pide cobrar en un intento. {@link MercadoPagoOrderRequests} lo convierte en el cuerpo JSON. */
+    record OrderRequest(UUID bookingId, String serviceName, BigDecimal amount, Duration validity,
+            String itemDescription, String itemCode, Buyer buyer) { }
+
+    /**
+     * Creación de una orden: la clave y el cuerpo JSON exacto que se guardaron con el intento. Todos los
+     * reintentos del intento envían los mismos dos valores.
+     */
+    record CreateOrder(UUID idempotencyKey, String requestBody) {
+        @Override public String toString() { return "CreateOrder[idempotencyKey=" + idempotencyKey + "]"; }
+    }
 
     record CreatedOrder(String id, String checkoutUrl) { }
 
@@ -32,6 +41,7 @@ public interface MercadoPagoOrdersClient {
         NOT_CANCELLED
     }
 
+    /** POST /v1/orders con el cuerpo recibido, sin modificarlo. */
     CreatedOrder create(CreateOrder command);
 
     /** POST /v1/orders/{id}/cancel. Solo procede en created o action_required. */

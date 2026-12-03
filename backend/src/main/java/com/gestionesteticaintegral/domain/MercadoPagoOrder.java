@@ -89,6 +89,26 @@ public class MercadoPagoOrder {
     @Column(name = "attempt_number", nullable = false, updatable = false)
     private int attemptNumber = 1;
 
+    /**
+     * Cuerpo JSON exacto de POST /v1/orders para este intento. Se fija una sola vez y se reutiliza en cada
+     * reintento con la misma clave. Null solo en intentos anteriores a la V19. No se expone en respuestas.
+     */
+    @Column(name = "request_body", columnDefinition = "text")
+    private String requestBody;
+
+    /** Fija la solicitud del intento; no se puede reemplazar una ya fijada. */
+    public void fixRequestBody(String body) {
+        if (body == null || body.isBlank()) throw new IllegalArgumentException("A request body is required");
+        if (requestBody != null) {
+            if (!requestBody.equals(body)) throw new IllegalStateException("The attempt request is already fixed");
+            return;
+        }
+        if (isReady()) throw new IllegalStateException("A linked attempt does not need a request body");
+        requestBody = body;
+    }
+
+    public String getRequestBody() { return requestBody; }
+
     // Cancelación remota de una orden impaga (reserva vencida o cancelada). Se ejecuta después del commit.
     static final int MAX_CANCEL_ATTEMPTS = 10;
 

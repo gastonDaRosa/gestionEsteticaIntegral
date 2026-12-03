@@ -1,0 +1,440 @@
+{
+  "date": "2026-11-29",
+  "timezone": "America/Montevideo",
+  "branch": "feature/trazabilidadTransferenciaRechazada",
+  "base_commit": "359a5f4",
+  "run": "full-backend-before-final-cash-assertions",
+  "command": "mvnw.cmd -o -B test",
+  "tests": 425.0,
+  "failures": 0.0,
+  "errors": 0.0,
+  "skipped": 0.0,
+  "classes": [
+    {
+      "class": "com.gestionesteticaintegral.bookings.controller.BookingControllerTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.AdminAgendaIntegrationTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.AgendaRulesTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.BookingCancellationIntegrationTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.BookingConfirmationServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.BookingPaymentPolicyTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.BookingRequestServiceIntegrationTest",
+      "tests": 61,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.CancellationPolicyTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.ClientRescheduleIntegrationTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.ReschedulePolicyTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.StaffAgendaServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.bookings.service.StaffBookingRegistrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.catalog.AdminProfessionalIntegrationTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.catalog.AdminServiceIntegrationTest",
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.catalog.PublicCatalogIntegrationTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.catalog.ServiceImageIntegrationTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.BookingDomainTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.ConfirmationSourceTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.FormDomainTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.FormVersionTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.LoginAttemptTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.MercadoPagoOrderTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.NotificationDomainTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.PaymentConditionsTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.PaymentDomainTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.ServiceBookingEligibilityTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.TreatmentServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.UserTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.domain.VoucherDomainTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.EsteticaApplicationTests",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.controller.AuthControllerTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.controller.ProfileControllerTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.dto.RegisterRequestValidationTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.AdminUsersIntegrationTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.AuthSessionServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.DemoUsersInitializerIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.DemoUsersInitializerTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.GoogleAuthServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.JwtServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.LocalAuthServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.LocalUserDetailsServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.LoginAttemptServiceTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.NewCustomerDataTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.ProfileServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.identity.service.RegistrationServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.integration.ClientPersistenceIntegrationTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.integration.GoogleAuthIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.integration.LoginAttemptIntegrationTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.AdminPaymentConditionsControllerTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.PaymentConditionsIntegrationTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.PaymentSettingsControllerTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.service.HttpMercadoPagoOrdersClientTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.service.MercadoPagoWebhookSignatureTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.service.TransferProofUploadIntegrationTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.service.TransferProofValidatorTest",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.TransferProofAdministrationIntegrationTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.payments.TransferReviewIntegrationTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.gestionesteticaintegral.shared.validation.NotCommonPasswordValidatorTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "final_cash_assertions": {
+    "test": "BookingRequestServiceIntegrationTest#cashApprovalIsAuditedOnceEvenIfRepeated",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": "mvnw.cmd -o -B -Dtest=BookingRequestServiceIntegrationTest#cashApprovalIsAuditedOnceEvenIfRepeated test"
+  },
+  "frontend": {
+    "tests": 419,
+    "files": 51,
+    "failures": 0,
+    "lint_errors": 0,
+    "lint_warnings": 1,
+    "typecheck": "passed",
+    "typescript": "5.6.3",
+    "build": "passed",
+    "node": "24.11.1"
+  },
+  "tested_changes_commit": "b19f7f6"
+}

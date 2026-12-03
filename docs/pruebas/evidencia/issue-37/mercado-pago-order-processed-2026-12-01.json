@@ -1,0 +1,45 @@
+{
+  "action": "order.processed",
+  "api_version": "v1",
+  "application_id": "4884953829031547",
+  "data": {
+    "currency_id": "UYU",
+    "external_reference": "b452f839-f7dc-45de-869f-603ee94552f2",
+    "id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+    "items": [
+      {
+        "quantity": 1
+      }
+    ],
+    "status": "processed",
+    "status_detail": "accredited",
+    "total_amount": "900.00",
+    "total_paid_amount": "900.00",
+    "transactions": {
+      "payments": [
+        {
+          "amount": "900",
+          "attempt_number": 1,
+          "id": "PAY01M8SC5MRTMBP4JBAHMCABMWP1",
+          "paid_amount": "900",
+          "payment_method": {
+            "id": "master",
+            "installments": 1,
+            "type": "credit_card"
+          },
+          "reference": {
+            "id": "191613624083"
+          },
+          "status": "processed",
+          "status_detail": "accredited"
+        }
+      ]
+    },
+    "type": "online",
+    "version": 1
+  },
+  "date_created": "2026-12-01T17:59:18.55454613Z",
+  "live_mode": false,
+  "type": "order",
+  "user_id": "3823648265"
+}

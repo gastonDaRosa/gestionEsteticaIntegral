@@ -166,3 +166,9 @@ comprobantes: el único endpoint multipart sigue siendo el de la clienta y pasa 
 | 4 | | | |
 | 5 | | | |
 | 6 | | | |
+
+## Evidencia complementaria centralizada en #37 — 01/12/2026
+
+Consultar el [registro visual de Azure dev](issue-37-validacion-desplegada.md) y su manifiesto. E03–E05 muestran errores de carga; E02 muestra un comprobante en revisión. No prueban por sí solas ausencia de efectos en backend.
+
+Los estados y pendientes anteriores describen la evidencia de su fecha. Esta adenda incorpora capturas parciales, conserva sus límites y no declara completada la aceptación ni modifica el estado remoto de la issue.

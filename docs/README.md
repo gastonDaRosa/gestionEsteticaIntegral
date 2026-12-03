@@ -9,6 +9,10 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Adenda del MER: estado de servicios (CU19)](arquitectura/MER-CU19-service-status.md)
 - [Adenda del MER: agenda (CU20)](arquitectura/MER-CU20-agenda.md)
 
+## Operación
+
+- [Procedimientos de operación administrativa: registrar, resolver, cancelar y reprogramar (issue #38)](operacion/procedimientos-administrativos.md)
+
 ## Funcionalidades
 
 - [Consultar la agenda (CU28, issue #32)](funcionalidades/cu28-consultar-agenda.md)
@@ -59,6 +63,6 @@ Estos documentos describen el alcance de su entrega original y pueden diferir de
 
 ## Dónde agregar documentación
 
-Usar `arquitectura/` para modelos y decisiones, `funcionalidades/` para alcance y API, `desarrollo/` para configuración local, `pruebas/` para guías y evidencias, y `entregas/` para documentos históricos de revisión. Mantener los enlaces relativos a cada archivo.
+Usar `arquitectura/` para modelos y decisiones, `operacion/` para procedimientos del personal, `funcionalidades/` para alcance y API, `desarrollo/` para configuración local, `pruebas/` para guías y evidencias, y `entregas/` para documentos históricos de revisión. Mantener los enlaces relativos a cada archivo.
 
 Las migraciones SQL ejecutables permanecen en `backend/src/main/resources/db/migration/`; no son documentación y Flyway las necesita en esa ruta.

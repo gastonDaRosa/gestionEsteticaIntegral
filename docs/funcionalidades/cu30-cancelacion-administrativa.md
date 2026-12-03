@@ -13,3 +13,7 @@ Los pagos acreditados de una reserva cancelada por la estética aparecen en **Pe
 ## Pruebas
 
 Verificar con una cuenta administradora y dos colaboradoras que únicamente la profesional asignada y la administradora puedan cancelar. Abrir dos sesiones sobre una misma reserva, acreditar un pago entre la consulta y la confirmación y verificar que el primer intento devuelve el resumen actualizado. Cancelar, comprobar que el turno desaparece de la semana y permanece en el historial, y solicitar nuevamente el mismo horario. Registrar una devolución y comprobar que sale de pendientes. Para una reserva con cuponera, verificar el movimiento según la elección y que no se repite al reenviar la solicitud.
+
+## Procedimiento operativo
+
+Pasos para el personal, efectos sobre pagos y retenciones y escenarios de demostración: [procedimientos de operación administrativa](../operacion/procedimientos-administrativos.md).

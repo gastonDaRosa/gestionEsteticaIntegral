@@ -24,3 +24,7 @@ La administradora puede registrar para cualquier profesional habilitado. El cola
 ## Verificación
 
 `StaffBookingRegistrationTest` cubre confirmación sin anticipo y con seña o pago total. `StaffBookingRegistrationDialog.test.jsx` cubre la confirmación del cobro y la recuperación ante un horario ocupado después de crear una ficha. `BookingRequestServiceIntegrationTest` cubre contactos duplicados, permisos, auditoría, reintentos y competencia entre CU02 y CU29 por un turno con PostgreSQL mediante Testcontainers. También comprueba que, si falla la auditoría, se revierten la reserva y el pago y se conserva la ficha que ya se había guardado.
+
+## Procedimiento operativo
+
+Pasos para el personal, efectos sobre pagos y retenciones y escenarios de demostración: [procedimientos de operación administrativa](../operacion/procedimientos-administrativos.md).

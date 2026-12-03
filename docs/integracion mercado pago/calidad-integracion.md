@@ -118,8 +118,8 @@ Recuperación segura del último caso, con los mecanismos existentes:
   su `expiration_time` (igual a la retención).
 - **Qué pasa con la reserva:** vence con el proceso automático y la clienta puede
   reservar de nuevo.
-- **Pendiente de decidir:** habilitar un intento nuevo con otra clave antes de ese
-  vencimiento es una regla de negocio que no está definida.
+- **Decisión del 02/12/2026:** se mantiene el bloqueo. No se habilita un intento nuevo
+  con otra clave antes de ese vencimiento.
 
 ## 4. Cancelación de órdenes impagas
 

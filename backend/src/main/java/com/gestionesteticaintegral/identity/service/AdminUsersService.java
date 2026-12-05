@@ -1,12 +1,6 @@
 package com.gestionesteticaintegral.identity.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -23,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.gestionesteticaintegral.domain.AccessIdentity;
-import com.gestionesteticaintegral.domain.AccountInvitation;
 import com.gestionesteticaintegral.domain.AuditLog;
 import com.gestionesteticaintegral.domain.AuthProvider;
 import com.gestionesteticaintegral.domain.Client;
@@ -53,6 +46,7 @@ public class AdminUsersService {
     private final PasswordEncoder encoder;
     private final JavaMailSender mail;
     private final EntityManager em;
+    private final InvitationTokenService tokens;
     @Value("${app.activation.base-url:http://localhost:5173/activar-cuenta}") private String activationUrl;
     @Value("${app.activation.from:no-reply@localhost}") private String from;
 
@@ -225,26 +219,17 @@ public class AdminUsersService {
     }
 
     private void sendInvitation(User u, String email, boolean enable, InvitationPurpose purpose) {
-        invitations.findByUserIdAndUsedAtIsNull(u.getId()).forEach(i -> i.usedAt = Instant.now());
-        byte[] bytes = new byte[32]; new SecureRandom().nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        var invitation = new AccountInvitation(u.getId(), email, hash(token), purpose, enable);
-        invitation.purpose = purpose;
-        invitations.save(invitation);
+        String token = tokens.issue(u, email, purpose, enable);
         var message = new SimpleMailMessage();
         message.setFrom(from); message.setTo(email); message.setSubject("Verificá tu acceso a Estética & Salud");
         message.setText("Creá tu contraseña usando este enlace de un solo uso, válido durante 24 horas:\n" + activationUrl + "#token=" + token);
         mail.send(message);
     }
 
-    static String hash(String token) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
-        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
-    }
     @Transactional
     public void activate(AdminUsersController.Activation request) {
         users.lockAccounts();
-        var invitation = invitations.findByTokenHash(hash(request.token()))
+        var invitation = invitations.findByTokenHash(InvitationTokenService.hash(request.token()))
                 .orElseThrow(() -> new BusinessRuleException("INVALID_INVITATION", "El enlace no es válido o venció"));
         rule(invitation.usedAt != null || !invitation.expiresAt.isAfter(Instant.now()), "El enlace no es válido o venció");
         rule(invitation.purpose == InvitationPurpose.PASSWORD_RESET, "El enlace no es válido o venció");

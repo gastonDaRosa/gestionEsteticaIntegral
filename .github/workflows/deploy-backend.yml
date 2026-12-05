@@ -47,7 +47,7 @@ jobs:
 
       # La etiqueta es el SHA del commit: siempre se sabe qué versión corre
       - name: Construir y subir la imagen
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: backend
           push: true

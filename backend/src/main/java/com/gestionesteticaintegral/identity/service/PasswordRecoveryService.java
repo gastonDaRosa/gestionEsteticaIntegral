@@ -131,7 +131,7 @@ public class PasswordRecoveryService {
         invitations.findByUserIdAndUsedAtIsNull(u.getId()).forEach(i -> i.usedAt = now);
 
         loginAttempts.reset(u.getEmailAccess());   // destraba el bloqueo por intentos fallidos (#98)
-        auditLogs.save(new AuditLog(u, "User:PASSWORD_RESET", u.getId(), null, null, now));   // nunca la contraseña
+        auditLogs.save(new AuditLog(u, "User:PASSWORD_RESET", u.getId(), null, "LOCAL_PASSWORD_CHANGED", now));
 
         send(u.getEmailAccess(),
                 "Hola:\n\n"

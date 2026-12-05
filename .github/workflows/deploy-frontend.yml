@@ -65,7 +65,7 @@ jobs:
       # ---------- Modo container: imagen nginx + WAF ----------
       - name: Login a GitHub Container Registry
         if: env.MODE == 'container'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

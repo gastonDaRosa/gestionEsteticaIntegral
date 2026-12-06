@@ -11,6 +11,7 @@ import SectionPage from './features/site/pages/SectionPage.jsx';
 import CatalogPage from './features/catalog/pages/CatalogPage.jsx';
 import CatalogDetailPage from './features/catalog/pages/CatalogDetailPage.jsx';
 import FaqPage from './features/site/pages/FaqPage.jsx';
+import PrivacyPage from './features/site/pages/PrivacyPage.jsx';
 import OrientationPage from './features/site/pages/OrientationPage.jsx';
 import LoginPage from './features/auth/pages/LoginPage.jsx';
 import RegisterPage from './features/auth/pages/RegisterPage.jsx';
@@ -132,6 +133,7 @@ export default function App() {
         <Route path="packs" element={<CatalogPage kind="pack" />} />
         <Route path="packs/:id" element={<CatalogDetailPage kind="pack" />} />
         <Route path="preguntas-frecuentes" element={<FaqPage />} />
+        <Route path="privacidad" element={<PrivacyPage />} />
         <Route path="orientacion" element={<OrientationPage />} />
         <Route
           path="ingresar"

@@ -713,3 +713,9 @@ fieldset:disabled .payment-option { cursor: default; }
   .client-account-page .site-footer { display: none; }
   .client-account-page #main-content { padding-bottom: calc(var(--bottom-nav-height) + 1.5rem); }
 }
+
+/* Textos legales (política de privacidad): lectura cómoda, ancho de línea acotado. */
+.client-legal { max-width: 46rem; line-height: 1.6; }
+.client-legal h2 { margin: 2rem 0 0.5rem; font-size: 1.125rem; }
+.client-legal p { margin: 0 0 0.75rem; }
+.client-legal ul { display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding-left: 1.25rem; }

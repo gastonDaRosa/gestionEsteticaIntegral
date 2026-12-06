@@ -100,6 +100,8 @@
 .notice--error { background: var(--color-error-bg); color: var(--color-error-text); }
 .notice--warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .notice--success { background: var(--color-success-bg); color: var(--color-success-text); }
+.client-verify-banner { padding-top: 1rem; }
+.client-verify-banner__status:empty { display: none; }
 
 /* ---------- Estado de la reserva ---------- */
 .status-chip {

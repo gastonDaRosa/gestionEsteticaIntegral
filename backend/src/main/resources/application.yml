@@ -69,6 +69,8 @@ app:
     from: ${ACTIVATION_FROM:no-reply@localhost}
   recovery:
     base-url: ${RECOVERY_BASE_URL:http://localhost:5173/restablecer-contrasena}
+  email-verification:
+    base-url: ${EMAIL_VERIFICATION_BASE_URL:http://localhost:5173/verificar-correo}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   security:

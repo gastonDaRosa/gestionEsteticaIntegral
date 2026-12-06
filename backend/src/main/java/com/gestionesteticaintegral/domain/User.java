@@ -77,6 +77,10 @@ public class User {
     @Column(name = "last_access_at")
     private Instant lastAccessAt;
 
+    /** Cuándo se comprobó que la persona recibe mails en emailAccess. Null = sin verificar. */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     protected User() {
         // Required by JPA.
     }
@@ -115,12 +119,27 @@ public class User {
         String nextEmail = normalizeEmail(emailAccess);
         String nextPhone = normalizePhone(phone);
         requireContact(nextEmail, nextPhone);
+        if (!Objects.equals(this.emailAccess, nextEmail)) emailVerifiedAt = null;   // el correo nuevo no está verificado
         this.emailAccess = nextEmail;
         this.phone = nextPhone;
     }
 
     public void changeStatus(UserStatus status) {
         this.status = Objects.requireNonNull(status, "Status is required");
+    }
+
+    /** Marca el correo actual como verificado. Si ya lo estaba, conserva la fecha original. */
+    public void markEmailVerified(Instant verifiedAt) {
+        if (emailAccess != null && emailVerifiedAt == null)
+            emailVerifiedAt = Objects.requireNonNull(verifiedAt, "Verification time is required");
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
     }
 
     public void recordSuccessfulAccess(Instant accessedAt) {

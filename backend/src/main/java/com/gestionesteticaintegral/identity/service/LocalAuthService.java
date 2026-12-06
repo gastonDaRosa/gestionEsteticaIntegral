@@ -28,6 +28,7 @@ public class LocalAuthService {
     private final UserRepository userRepository;
     private final LoginAttemptService loginAttemptService;
     private final TransactionTemplate transactionTemplate;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -37,6 +38,7 @@ public class LocalAuthService {
                 request.privacyPolicyVersion());
 
         User user = registrationService.registerLocal(customer, passwordEncoder.encode(request.password()));
+        emailVerificationService.sendFor(user);   // no bloquea: la cuenta ya puede usarse
 
         return authSessionService.start(user, true);
     }

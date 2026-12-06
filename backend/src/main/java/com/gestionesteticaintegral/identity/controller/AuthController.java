@@ -9,11 +9,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
+import com.gestionesteticaintegral.identity.dto.EmailVerificationRequest;
 import com.gestionesteticaintegral.identity.dto.GoogleAuthRequest;
 import com.gestionesteticaintegral.identity.dto.LoginRequest;
 import com.gestionesteticaintegral.identity.dto.PasswordRecoveryRequest;
 import com.gestionesteticaintegral.identity.dto.PasswordResetRequest;
 import com.gestionesteticaintegral.identity.dto.RegisterRequest;
+import com.gestionesteticaintegral.identity.service.EmailVerificationService;
 import com.gestionesteticaintegral.identity.service.GoogleAuthService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
 import com.gestionesteticaintegral.identity.service.PasswordRecoveryService;
@@ -29,6 +31,7 @@ public class AuthController {
     private final GoogleAuthService googleAuthService;
     private final LocalAuthService localAuthService;
     private final PasswordRecoveryService passwordRecoveryService;
+    private final EmailVerificationService emailVerificationService;
     @PostMapping("/google")
     public ResponseEntity<AuthResponse> authenticateWithGoogle(@Valid @RequestBody GoogleAuthRequest request) {
         AuthResponse response = googleAuthService.authenticate(request);
@@ -50,6 +53,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void requestPasswordRecovery(@Valid @RequestBody PasswordRecoveryRequest request) {
         passwordRecoveryService.request(request.email());
+    }
+
+    @PostMapping("/email-verification/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailVerification(@Valid @RequestBody EmailVerificationRequest request) {
+        emailVerificationService.confirm(request.token());
     }
 
     @PostMapping("/password-recovery/confirm")

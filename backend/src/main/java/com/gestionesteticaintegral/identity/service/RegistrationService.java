@@ -1,5 +1,6 @@
 package com.gestionesteticaintegral.identity.service;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class RegistrationService {
     @Transactional
     public User registerWithGoogle(String googleSubject, NewCustomerData customer) {
         User user = createCustomer(customer);
+        user.markEmailVerified(Instant.now());   // GoogleAuthService ya exigió email_verified
         accessIdentityRepository.save(AccessIdentity.forGoogle(user, googleSubject));
         // TODO: guardar DataConsent con privacyPolicyVersion cuando exista la entidad
         // (Ley 18.331)

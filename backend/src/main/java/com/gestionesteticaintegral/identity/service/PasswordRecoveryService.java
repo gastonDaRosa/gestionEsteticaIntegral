@@ -124,6 +124,7 @@ public class PasswordRecoveryService {
             throw new BusinessRuleException("PASSWORD_CONTAINS_EMAIL", "La contraseña no puede contener tu email");
 
         identity.changePasswordHash(encoder.encode(password));
+        u.markEmailVerified(Instant.now());   // abrió el enlace que llegó a ese correo
 
         // Este enlace y cualquier otro pendiente del usuario dejan de servir
         Instant now = Instant.now();

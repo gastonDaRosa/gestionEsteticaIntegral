@@ -49,6 +49,8 @@ class LocalAuthServiceTest {
     private LoginAttemptService loginAttemptService;
     @Mock
     private TransactionTemplate transactionTemplate;
+    @Mock
+    private EmailVerificationService emailVerificationService;
 
     @InjectMocks
     private LocalAuthService localAuthService;
@@ -71,6 +73,7 @@ class LocalAuthServiceTest {
         assertSame(expected, response);
         // El servicio de registro nunca recibe la contraseña en texto plano
         verify(registrationService, never()).registerLocal(any(), eq("tulipan-rojo-2026"));
+        verify(emailVerificationService).sendFor(user);
     }
 
     @Test
@@ -80,6 +83,7 @@ class LocalAuthServiceTest {
 
         assertThrows(PhoneAlreadyRegisteredException.class, () -> localAuthService.register(request));
         verify(authSessionService, never()).start(any(), anyBoolean());
+        verify(emailVerificationService, never()).sendFor(any());
     }
 
     @Test

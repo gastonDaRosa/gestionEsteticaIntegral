@@ -12,7 +12,7 @@ import { roleFromToken } from '../../../auth/tokenRole.js';
 //   una contraseña confunde.
 const PAGES_WITHOUT_ONE_TAP = [
   '/ingresar', '/registrarse',
-  '/recuperar-acceso', '/restablecer-contrasena', '/activar-cuenta',
+  '/recuperar-acceso', '/restablecer-contrasena', '/activar-cuenta', '/verificar-correo',
 ];
 
 /**

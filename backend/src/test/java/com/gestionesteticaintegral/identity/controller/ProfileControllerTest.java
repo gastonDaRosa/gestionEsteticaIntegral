@@ -24,6 +24,7 @@ import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.domain.User;
 import com.gestionesteticaintegral.domain.UserStatus;
 import com.gestionesteticaintegral.identity.dto.ProfileResponse;
+import com.gestionesteticaintegral.identity.service.EmailVerificationService;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.identity.service.ProfileService;
 import com.gestionesteticaintegral.repository.UserRepository;
@@ -46,6 +47,8 @@ class ProfileControllerTest {
 
     @MockitoBean
     private ProfileService profileService;
+    @MockitoBean
+    private EmailVerificationService emailVerificationService;
     // SecurityConfig los necesita para JwtAuthenticationFilter
     @MockitoBean
     private JwtService jwtService;

@@ -30,6 +30,8 @@ app:
     from: ${ACTIVATION_FROM}
   recovery:
     base-url: ${RECOVERY_BASE_URL}
+  email-verification:
+    base-url: ${EMAIL_VERIFICATION_BASE_URL}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
   security:

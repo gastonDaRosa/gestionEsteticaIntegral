@@ -653,6 +653,7 @@ resource backend 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'ACTIVATION_FROM', value: activationFrom }
             { name: 'ACTIVATION_BASE_URL', value: '${frontendUrl}/activar-cuenta' }
             { name: 'RECOVERY_BASE_URL', value: '${frontendUrl}/restablecer-contrasena' }
+            { name: 'EMAIL_VERIFICATION_BASE_URL', value: '${frontendUrl}/verificar-correo' }
             { name: 'CORS_ALLOWED_ORIGINS', value: frontendUrl }
             { name: 'MP_ACCESS_TOKEN', secretRef: 'mp-access-token' }
             { name: 'MP_WEBHOOK_SECRET', secretRef: 'mp-webhook-token' }

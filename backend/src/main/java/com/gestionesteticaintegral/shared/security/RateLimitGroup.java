@@ -6,7 +6,7 @@ import java.util.Optional;
 public enum RateLimitGroup {
     /** Login local y con Google: cada intento calcula BCrypt o valida un token de Google. */
     LOGIN,
-    /** Registro y activación de cuentas: crean usuarios y disparan correos. */
+    /** Registro, activación y reenvío de la verificación del correo: crean usuarios o disparan correos. */
     ACCOUNTS,
     /** Pedido y confirmación de recuperación de contraseña: disparan correos. */
     PASSWORD_RECOVERY,
@@ -27,7 +27,8 @@ public enum RateLimitGroup {
             if (path.equals(AUTH + "login") || path.equals(AUTH + "google")) {
                 return Optional.of(LOGIN);
             }
-            if (path.equals(AUTH + "register") || path.equals(AUTH + "activate")) {
+            if (path.equals(AUTH + "register") || path.equals(AUTH + "activate")
+                    || path.equals("/api/v1/users/me/email-verification")) {
                 return Optional.of(ACCOUNTS);
             }
             if (path.equals(AUTH + "password-recovery") || path.startsWith(AUTH + "password-recovery/")) {

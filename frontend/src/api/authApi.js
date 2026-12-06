@@ -62,3 +62,15 @@ export async function confirmPasswordRecovery(token, password) {
     body: JSON.stringify({ token, password }),
   });
 }
+
+/**
+ * Confirma el correo con el token del enlace (un solo uso, vence en 24 horas).
+ * @param {string} token
+ * @returns {Promise<void>}
+ */
+export async function confirmEmailVerification(token) {
+  await apiFetch('/auth/email-verification/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}

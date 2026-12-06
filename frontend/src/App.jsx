@@ -22,6 +22,7 @@ import RescheduleBookingPage from './features/booking/pages/RescheduleBookingPag
 import ActivateAccountPage from './features/auth/pages/ActivateAccountPage.jsx';
 import RecoverAccessPage from './features/auth/pages/RecoverAccessPage.jsx';
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx';
+import VerifyEmailPage from './features/auth/pages/VerifyEmailPage.jsx';
 
 // El panel administrativo va en archivos aparte: quien entra a reservar no descarga su código
 // ni sus estilos. Se bajan recién al abrir una ruta /admin.
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="recuperar-acceso" element={<RecoverAccessPage />} />
         <Route path="restablecer-contrasena" element={<ResetPasswordPage />} />
+        <Route path="verificar-correo" element={<VerifyEmailPage />} />
         <Route path="reservar" element={<BookingPage />} />
         <Route path="reservas/:bookingId/pago/retorno/:result" element={isAuthenticated
           ? <MercadoPagoReturnPage />

@@ -3,6 +3,7 @@ import usePageNavigation from '../../hooks/usePageNavigation.js';
 import Header from './navigation/Header.jsx';
 import Footer from './navigation/Footer.jsx';
 import GoogleOneTap from '../auth/components/GoogleOneTap.jsx';
+import EmailVerificationBanner from '../auth/components/EmailVerificationBanner.jsx';
 import ErrorBoundary from '../../components/ui/ErrorBoundary.jsx';
 import ClientBottomNav from './navigation/ClientBottomNav.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -23,6 +24,7 @@ export default function PublicLayout() {
       <GoogleOneTap />
       <Header />
       <main id="main-content" ref={main} tabIndex={-1}>
+        <EmailVerificationBanner />
         <ErrorBoundary inline>
           <Outlet />
         </ErrorBoundary>

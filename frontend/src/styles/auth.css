@@ -89,3 +89,14 @@
 .auth-page .auth-form,
 .auth-page .register-form { margin-bottom: 0; }
 .auth-page .auth-switch { margin-top: 1.5rem; }
+
+/* CU07: enlace a recuperar el acceso, debajo de la contraseña. Área de toque de 44 px. */
+.client-forgot-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -0.5rem;
+  color: var(--color-primary);
+  font-size: 0.9375rem;
+}

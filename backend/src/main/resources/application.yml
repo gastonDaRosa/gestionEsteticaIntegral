@@ -78,6 +78,21 @@ app:
     login-attempts:
       max-failures: ${LOGIN_MAX_FAILURES:5}
       lock-duration: ${LOGIN_LOCK_DURATION:15m}
+    # Issue #136: requests por IP en cada período (Bucket4j en memoria). Al superarlo, 429 con Retry-After.
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      login:
+        capacity: 10
+        period: 1m
+      accounts:
+        capacity: 5
+        period: 1h
+      password-recovery:
+        capacity: 5
+        period: 1h
+      api:
+        capacity: 300
+        period: 1m
   business-rules:
     # Días calendario en America/Montevideo. 1: admite mañana, nunca hoy; 2: corte al iniciar el día anterior.
     minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}

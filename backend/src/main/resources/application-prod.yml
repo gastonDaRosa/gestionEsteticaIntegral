@@ -13,7 +13,10 @@ spring:
         format_sql: false
 
 server:
-  forward-headers-strategy: framework
+  # Tomcat toma la IP real y el https de X-Forwarded-For / X-Forwarded-Proto solo cuando la
+  # conexión viene de un proxy interno (el ingress de Azure, IP privada). Con "framework" se
+  # confiaba en cualquier header, y un cliente podía inventar su IP y saltearse el límite (#136).
+  forward-headers-strategy: native
 
 logging:
   level:

@@ -44,7 +44,7 @@ Decisiones:
 ## Limitaciones aceptadas
 
 - **Bloqueo intencional de cuentas ajenas.** Quien conozca el email de una clienta puede bloquearle el login 15 minutos. La duración corta limita el daño; el login con Google no se ve afectado.
-- **Sin límite por IP.** Un atacante puede probar pocas contraseñas sobre muchos emails. Se resuelve mejor con un limitador por IP (por ejemplo Bucket4j o el proxy inverso), en un issue aparte.
+- **Límite por IP.** Un atacante puede probar pocas contraseñas sobre muchos emails. Lo resuelve el límite por IP del issue #136 (ver `issue-136-limite-por-ip.md`).
 - **Diferencia de tiempo de respuesta.** Durante el bloqueo no se calcula BCrypt, así que la respuesta es algo más rápida. Igualarla requiere verificar contra un hash ficticio; no se consideró necesario para el alcance actual.
 - **Escritura en la base por cada fallo.** Bajo un ataque grande, Postgres recibe una escritura por intento. Para mucho tráfico el contador iría en Redis con vencimiento automático (TTL); para la escala del proyecto alcanza con Postgres.
 - **Reintento ante clave duplicada.** En Postgres lo más limpio sería un `INSERT ... ON CONFLICT DO UPDATE`. No se usó porque, al implementarlo, las pruebas corrían en H2, que no lo soporta. Ahora que corren con Testcontainers sobre Postgres se puede reemplazar.

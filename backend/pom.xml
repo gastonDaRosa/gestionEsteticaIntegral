@@ -90,6 +90,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Issue #136: límite de requests por IP (baldes de fichas en memoria). -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>8.23.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
         <!-- Monitoreo y Desarrollo -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

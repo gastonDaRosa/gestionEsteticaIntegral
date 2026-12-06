@@ -2,6 +2,7 @@ package com.gestionesteticaintegral.shared.config;
 
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,11 +25,14 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 
 import tools.jackson.databind.ObjectMapper;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.security.JwtAuthenticationFilter;
+import com.gestionesteticaintegral.shared.security.RateLimitFilter;
+import com.gestionesteticaintegral.shared.security.RateLimiter;
 
 /**
  * Configuración base de seguridad y CORS (RF01 / RNF01).
@@ -44,7 +48,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
-            UserRepository users, ObjectMapper mapper) throws Exception {
+            UserRepository users, ObjectMapper mapper, ObjectProvider<RateLimiter> rateLimiter) throws Exception {
         AuthenticationEntryPoint entryPoint = (request, response, exception) -> {
             response.setStatus(401);
             response.setContentType("application/problem+json");
@@ -85,6 +89,11 @@ public class SecurityConfig {
                                 "/actuator/health/**")
                         .permitAll()
                         .anyRequest().authenticated());
+
+        // Issue #136: después de CORS (el 429 lleva los headers que el navegador necesita para leerlo)
+        // y antes de autenticar. Sin el bean (rate-limit desactivado o tests de controller) no se agrega.
+        rateLimiter.ifAvailable(limiter ->
+                http.addFilterAfter(new RateLimitFilter(limiter, mapper), CorsFilter.class));
 
         return http.build();
     }

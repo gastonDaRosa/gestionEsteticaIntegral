@@ -121,7 +121,7 @@ class AdminUsersIntegrationTest {
         String second = deliveredToken();
         assertThatThrownBy(() -> service.activate(new AdminUsersController.Activation(first, "Secure!Random789")))
                 .isInstanceOf(BusinessRuleException.class);
-        invitations.findByTokenHash(AdminUsersService.hash(second)).orElseThrow().expiresAt = java.time.Instant.now()
+        invitations.findByTokenHash(InvitationTokenService.hash(second)).orElseThrow().expiresAt = java.time.Instant.now()
                 .minusSeconds(1);
         assertThatThrownBy(() -> service.activate(new AdminUsersController.Activation(second, "Secure!Random789")))
                 .isInstanceOf(BusinessRuleException.class);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { loginDestination } from '../../../auth/bookingReturnPath.js';
 import { loginWithPassword } from '../../../api/authApi.js';
 import { useAuth } from '../../../auth/AuthContext.jsx';
@@ -89,6 +89,7 @@ export default function LocalLoginForm({ returnTo }) {
         onChange={update}
         error={errors.password}
       />
+      <Link to="/recuperar-acceso" className="client-forgot-link">¿Olvidaste tu contraseña?</Link>
       {errors.form && (
         <p className="form-error" role="alert">
           {errors.form}

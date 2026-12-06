@@ -5,9 +5,15 @@ import { useAuth } from '../../../auth/AuthContext.jsx';
 import { homePathForRole } from '../../../auth/bookingReturnPath.js';
 import { roleFromToken } from '../../../auth/tokenRole.js';
 
-// Páginas que ya muestran el botón de Google. Google admite una sola configuración activa por
-// página: si el aviso y el botón conviven, el último en inicializarse se queda con el ingreso.
-const PAGES_WITH_GOOGLE_BUTTON = ['/ingresar', '/registrarse'];
+// Páginas sin aviso de Google:
+// - las que ya muestran el botón: Google admite una sola configuración activa por página y,
+//   si el aviso y el botón conviven, el último en inicializarse se queda con el ingreso;
+// - las de recuperación y activación: ofrecer "entrá con Google" a quien está eligiendo
+//   una contraseña confunde.
+const PAGES_WITHOUT_ONE_TAP = [
+  '/ingresar', '/registrarse',
+  '/recuperar-acceso', '/restablecer-contrasena', '/activar-cuenta',
+];
 
 /**
  * Aviso de Google en la esquina de la página para quien ya tiene sesión de Google en el navegador.
@@ -19,7 +25,7 @@ export default function GoogleOneTap() {
   const location = useLocation();
 
   useGoogleOneTapLogin({
-    disabled: isAuthenticated || PAGES_WITH_GOOGLE_BUTTON.includes(location.pathname),
+    disabled: isAuthenticated || PAGES_WITHOUT_ONE_TAP.includes(location.pathname),
     use_fedcm_for_prompt: true,
     onSuccess: async ({ credential }) => {
       try {

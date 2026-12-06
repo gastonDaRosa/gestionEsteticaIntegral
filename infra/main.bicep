@@ -135,10 +135,23 @@ param jwtSecret string
 @description('Client ID de Google para el login con Google.')
 param googleClientId string
 
-@description('Servidor SMTP para mails de activación.')
+@description('Servidor SMTP para mails de activación y recuperación de acceso (ej. smtp.gmail.com).')
 param smtpHost string = 'localhost'
 
-@description('Remitente de los mails de activación.')
+@description('Puerto SMTP. Gmail: 587 con STARTTLS.')
+param smtpPort int = 587
+
+@description('Usuario SMTP (para Gmail, la dirección completa de la cuenta). Vacío = sin autenticación.')
+param smtpUsername string = ''
+
+@secure()
+@description('Contraseña SMTP (para Gmail, la contraseña de aplicación). Vacío = no se crea el secreto.')
+param smtpPassword string = ''
+
+@description('Activa STARTTLS en la conexión SMTP. Obligatorio para Gmail en el puerto 587.')
+param smtpStartTls bool = true
+
+@description('Remitente de los mails de activación y recuperación. Para Gmail, la misma cuenta de smtpUsername.')
 param activationFrom string = 'no-reply@localhost'
 
 @description('URL pública del frontend. Vacío = se usa el endpoint del sitio estático de la Storage Account.')
@@ -535,6 +548,30 @@ var actuatorProbes = [
 
 var usePrivateRegistry = !empty(ghcrPassword)
 
+// Con contraseña SMTP se guarda como secreto y se activa la autenticación.
+// Sin contraseña no se crea el secreto: Container Apps no acepta secretos vacíos.
+var useSmtpAuth = !empty(smtpPassword)
+
+var smtpSecrets = useSmtpAuth
+  ? [
+      {
+        name: 'smtp-password'
+        value: smtpPassword
+      }
+    ]
+  : []
+
+var smtpEnv = concat(
+  [
+    { name: 'SMTP_HOST', value: smtpHost }
+    { name: 'SMTP_PORT', value: string(smtpPort) }
+    { name: 'SMTP_USERNAME', value: smtpUsername }
+    { name: 'SMTP_AUTH', value: useSmtpAuth ? 'true' : 'false' }
+    { name: 'SMTP_STARTTLS', value: smtpStartTls ? 'true' : 'false' }
+  ],
+  useSmtpAuth ? [{ name: 'SMTP_PASSWORD', secretRef: 'smtp-password' }] : []
+)
+
 var baseSecrets = [
   {
     name: 'jwt-secret'
@@ -594,7 +631,7 @@ resource backend 'Microsoft.App/containerApps@2026-01-01' = {
             }
           ]
         : []
-      secrets: concat(baseSecrets, registrySecrets)
+      secrets: concat(baseSecrets, registrySecrets, smtpSecrets)
     }
     template: {
       containers: [
@@ -605,7 +642,7 @@ resource backend 'Microsoft.App/containerApps@2026-01-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: [
+          env: concat(smtpEnv, [
             { name: 'SPRING_PROFILES_ACTIVE', value: 'prod' }
             { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
             { name: 'POSTGRES_HOST', value: postgres.properties.fullyQualifiedDomainName }
@@ -613,7 +650,6 @@ resource backend 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'POSTGRES_USER', value: postgresAdminLogin }
             { name: 'POSTGRES_PASSWORD', secretRef: 'postgres-password' }
             { name: 'GOOGLE_CLIENT_ID', value: googleClientId }
-            { name: 'SMTP_HOST', value: smtpHost }
             { name: 'ACTIVATION_FROM', value: activationFrom }
             { name: 'ACTIVATION_BASE_URL', value: '${frontendUrl}/activar-cuenta' }
             { name: 'RECOVERY_BASE_URL', value: '${frontendUrl}/restablecer-contrasena' }
@@ -625,7 +661,7 @@ resource backend 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'MP_RETURN_BASE_URL', value: frontendUrl }
             { name: 'MP_CURRENCY', value: mpCurrency }
             { name: 'MP_API_BASE_URL', value: mpApiBaseUrl }
-          ]
+          ])
           probes: backendActuatorProbes ? actuatorProbes : tcpProbes
           volumeMounts: [
             {

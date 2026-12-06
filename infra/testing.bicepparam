@@ -29,8 +29,14 @@ param ghcrUsername = 'pablogallardoORT'
 param ghcrPassword = readEnvironmentVariable('GHCR_PASSWORD')
 param jwtSecret = readEnvironmentVariable('JWT_SECRET')
 param googleClientId = '153310270605-62sqdq1aafogps55ureep9lnm2rhqlsi.apps.googleusercontent.com'
-param smtpHost = 'localhost'
-param activationFrom = 'no-reply@localhost'
+// Mail: Gmail con contraseña de aplicación. Sin SMTP_PASSWORD queda sin autenticación
+// y los mails no salen (sirve para levantar el ambiente sin mail).
+param smtpHost = 'smtp.gmail.com'
+param smtpPort = 587
+param smtpUsername = readEnvironmentVariable('SMTP_USERNAME', '')
+param smtpPassword = readEnvironmentVariable('SMTP_PASSWORD', '')
+param smtpStartTls = true
+param activationFrom = readEnvironmentVariable('SMTP_USERNAME', 'no-reply@localhost')
 
 // --- Front: nginx + WAF en contenedor, backend interno --------------------------
 param frontendMode = 'container'

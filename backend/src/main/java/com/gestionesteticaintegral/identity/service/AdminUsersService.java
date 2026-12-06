@@ -1,22 +1,38 @@
 package com.gestionesteticaintegral.identity.service;
 
 import java.time.Instant;
-import java.util.*;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.security.NoSuchAlgorithmException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.data.domain.*;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import com.gestionesteticaintegral.domain.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.gestionesteticaintegral.domain.AccessIdentity;
+import com.gestionesteticaintegral.domain.AuditLog;
+import com.gestionesteticaintegral.domain.AuthProvider;
+import com.gestionesteticaintegral.domain.Client;
+import com.gestionesteticaintegral.domain.InvitationPurpose;
+import com.gestionesteticaintegral.domain.RegistrationSource;
+import com.gestionesteticaintegral.domain.Role;
+import com.gestionesteticaintegral.domain.User;
+import com.gestionesteticaintegral.domain.UserStatus;
 import com.gestionesteticaintegral.identity.controller.AdminUsersController;
-import com.gestionesteticaintegral.repository.*;
-import com.gestionesteticaintegral.shared.exception.*;
+import com.gestionesteticaintegral.repository.AccessIdentityRepository;
+import com.gestionesteticaintegral.repository.AccountInvitationRepository;
+import com.gestionesteticaintegral.repository.ClientRepository;
+import com.gestionesteticaintegral.repository.UserRepository;
+import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
+import com.gestionesteticaintegral.shared.exception.ResourceNotFoundException;
+
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +46,7 @@ public class AdminUsersService {
     private final PasswordEncoder encoder;
     private final JavaMailSender mail;
     private final EntityManager em;
+    private final InvitationTokenService tokens;
     @Value("${app.activation.base-url:http://localhost:5173/activar-cuenta}") private String activationUrl;
     @Value("${app.activation.from:no-reply@localhost}") private String from;
 
@@ -185,7 +202,7 @@ public class AdminUsersService {
     }
 
     private void invite(User u, boolean enable) {
-        sendInvitation(u, u.getEmailAccess(), enable, false);
+        sendInvitation(u, u.getEmailAccess(), enable, InvitationPurpose.INVITATION);
     }
 
     @Transactional
@@ -197,41 +214,34 @@ public class AdminUsersService {
         email = email.trim().toLowerCase(Locale.ROOT);
         rule(email.equals(u.getEmailAccess()), "El correo debe ser diferente al actual");
         unique(email, null, id);
-        sendInvitation(u, email, false, true);
+        sendInvitation(u, email, false, InvitationPurpose.EMAIL_CHANGE);
         audit(actor, u, snapshot(u), "REQUEST_EMAIL_CHANGE");
     }
 
-    private void sendInvitation(User u, String email, boolean enable, boolean emailChange) {
-        invitations.findByUserIdAndUsedAtIsNull(u.getId()).forEach(i -> i.usedAt = Instant.now());
-        byte[] bytes = new byte[32]; new SecureRandom().nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        var invitation = new AccountInvitation(u.getId(), email, hash(token), enable);
-        invitation.emailChange = emailChange;
-        invitations.save(invitation);
+    private void sendInvitation(User u, String email, boolean enable, InvitationPurpose purpose) {
+        String token = tokens.issue(u, email, purpose, enable);
         var message = new SimpleMailMessage();
         message.setFrom(from); message.setTo(email); message.setSubject("Verificá tu acceso a Estética & Salud");
         message.setText("Creá tu contraseña usando este enlace de un solo uso, válido durante 24 horas:\n" + activationUrl + "#token=" + token);
         mail.send(message);
     }
 
-    static String hash(String token) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
-        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
-    }
-
     @Transactional
     public void activate(AdminUsersController.Activation request) {
         users.lockAccounts();
-        var invitation = invitations.findByTokenHash(hash(request.token()))
+        var invitation = invitations.findByTokenHash(InvitationTokenService.hash(request.token()))
                 .orElseThrow(() -> new BusinessRuleException("INVALID_INVITATION", "El enlace no es válido o venció"));
         rule(invitation.usedAt != null || !invitation.expiresAt.isAfter(Instant.now()), "El enlace no es válido o venció");
+        rule(invitation.purpose == InvitationPurpose.PASSWORD_RESET, "El enlace no es válido o venció");
         User u = require(invitation.userId);
-        if (!invitation.emailChange) rule(hasAccess(u) || !invitation.email.equals(u.getEmailAccess()), "La cuenta ya tiene acceso o cambió su correo");
+        if (invitation.purpose == InvitationPurpose.INVITATION)
+            rule(hasAccess(u) || !invitation.email.equals(u.getEmailAccess()), "La cuenta ya tiene acceso o cambió su correo");
         unique(invitation.email, null, u.getId());
         String emailPart = invitation.email.split("@")[0].toLowerCase(Locale.ROOT);
         rule(emailPart.length() >= 4 && request.password().toLowerCase(Locale.ROOT).contains(emailPart), "La contraseña no puede contener tu email");
         String before = snapshot(u);
-        if (invitation.emailChange) {
+        boolean emailChange = invitation.purpose == InvitationPurpose.EMAIL_CHANGE;
+        if (emailChange) {
             var identity = identities.findByProviderAndProviderSubject(AuthProvider.LOCAL, u.getEmailAccess())
                     .orElseThrow(() -> new BusinessRuleException("NO_LOCAL_ACCESS", "La cuenta no tiene acceso local"));
             identity.changeLocalEmail(invitation.email);
@@ -240,6 +250,6 @@ public class AdminUsersService {
         } else identities.save(AccessIdentity.forLocal(u, u.getEmailAccess(), encoder.encode(request.password())));
         invitation.usedAt = Instant.now();
         if (invitation.enableOnActivation) u.changeStatus(UserStatus.ACTIVE);
-        audit(u.getId(), u, before, invitation.emailChange ? "VERIFY_EMAIL_CHANGE" : "ACTIVATE");
+        audit(u.getId(), u, before, emailChange ? "VERIFY_EMAIL_CHANGE" : "ACTIVATE");
     }
 }

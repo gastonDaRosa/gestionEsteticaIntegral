@@ -67,6 +67,8 @@ app:
   activation:
     base-url: ${ACTIVATION_BASE_URL:http://localhost:5173/activar-cuenta}
     from: ${ACTIVATION_FROM:no-reply@localhost}
+  recovery:
+    base-url: ${RECOVERY_BASE_URL:http://localhost:5173/restablecer-contrasena}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   security:

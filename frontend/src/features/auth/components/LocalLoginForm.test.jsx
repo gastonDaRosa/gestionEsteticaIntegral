@@ -139,3 +139,9 @@ it('lleva al personal al panel cuando ingresa desde el login público', async ()
   fill(); submit();
   expect(await screen.findByRole('heading', { name: 'Panel' })).toBeTruthy();
 });
+
+it('ofrece recuperar el acceso debajo de la contraseña (CU07)', () => {
+  renderForm();
+  expect(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).getAttribute('href'))
+    .toBe('/recuperar-acceso');
+});

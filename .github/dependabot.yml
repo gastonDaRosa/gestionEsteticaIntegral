@@ -1,6 +1,8 @@
-# Dependabot abre PRs contra dev cuando salen versiones nuevas de las
-# dependencias y de las imágenes base (parches de seguridad de nginx, Java, etc.).
-# Una vez por mes y agrupado, para no llenar el repo de PRs.
+# Las actualizaciones de versión están apagadas (open-pull-requests-limit: 0)
+# hasta la entrega final: cambiar versiones a mitad del proyecto trae más riesgo
+# que beneficio. Las actualizaciones de seguridad no dependen de este límite y
+# siguen llegando si "Dependabot security updates" está activo en Settings.
+# Para volver a recibir PRs de versión, subir el límite (por ejemplo a 3).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,7 +10,7 @@ updates:
     target-branch: dev
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     groups:
       frontend:
         patterns: ["*"]
@@ -19,7 +21,7 @@ updates:
     target-branch: dev
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     groups:
       backend:
         patterns: ["*"]
@@ -30,11 +32,11 @@ updates:
     target-branch: dev
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
 
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
       interval: monthly
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0

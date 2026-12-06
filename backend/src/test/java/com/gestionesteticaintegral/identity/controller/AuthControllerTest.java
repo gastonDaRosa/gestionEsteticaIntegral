@@ -24,6 +24,7 @@ import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredExce
 import com.gestionesteticaintegral.identity.service.GoogleAuthService;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
+import com.gestionesteticaintegral.identity.service.PasswordRecoveryService;
 import com.gestionesteticaintegral.repository.UserRepository;
 import com.gestionesteticaintegral.shared.config.SecurityConfig;
 import com.gestionesteticaintegral.shared.exception.UnauthorizedException;
@@ -52,6 +53,8 @@ class AuthControllerTest {
     private GoogleAuthService googleAuthService;
     @MockitoBean
     private LocalAuthService localAuthService;
+    @MockitoBean
+    private PasswordRecoveryService passwordRecoveryService;
     // SecurityConfig los necesita para JwtAuthenticationFilter
     @MockitoBean
     private JwtService jwtService;

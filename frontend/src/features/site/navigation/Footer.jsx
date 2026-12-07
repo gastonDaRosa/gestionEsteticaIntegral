@@ -14,6 +14,7 @@ export default function Footer() {
           <h2>Enlaces útiles</h2>
           <div className="footer-links">
             {visitorLinks.map((link) => <Link key={link.to} to={link.to}>{link.label}</Link>)}
+            <Link to="/privacidad">Política de privacidad</Link>
           </div>
         </nav>
       </div>

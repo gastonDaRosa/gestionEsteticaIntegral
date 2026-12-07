@@ -39,6 +39,8 @@ export MP_ACCESS_TOKEN='...'
 export MP_WEBHOOK_SECRET='...'
 export BACKEND_IMAGE_TAG='<sha que está corriendo>'   # opcional, por defecto latest
 export GHCR_PASSWORD='...'                              # opcional, solo si la imagen es privada
+export SMTP_USERNAME='cuenta@gmail.com'                 # opcional, cuenta de Gmail que manda los mails
+export SMTP_PASSWORD='...'                              # opcional, contraseña de aplicación de esa cuenta
 
 az group create -n gestion-estetica-integral -l canadacentral   # solo la primera vez
 az deployment group what-if -g gestion-estetica-integral -p main.bicepparam   # ver qué cambiaría

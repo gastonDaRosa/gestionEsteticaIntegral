@@ -232,7 +232,9 @@ public class AdminUsersService {
         var invitation = invitations.findByTokenHash(InvitationTokenService.hash(request.token()))
                 .orElseThrow(() -> new BusinessRuleException("INVALID_INVITATION", "El enlace no es válido o venció"));
         rule(invitation.usedAt != null || !invitation.expiresAt.isAfter(Instant.now()), "El enlace no es válido o venció");
-        rule(invitation.purpose == InvitationPurpose.PASSWORD_RESET, "El enlace no es válido o venció");
+        // Solo invitaciones y cambios de correo: los demás enlaces tienen su propio endpoint
+        rule(invitation.purpose != InvitationPurpose.INVITATION && invitation.purpose != InvitationPurpose.EMAIL_CHANGE,
+                "El enlace no es válido o venció");
         User u = require(invitation.userId);
         if (invitation.purpose == InvitationPurpose.INVITATION)
             rule(hasAccess(u) || !invitation.email.equals(u.getEmailAccess()), "La cuenta ya tiene acceso o cambió su correo");
@@ -249,6 +251,7 @@ public class AdminUsersService {
             u.updateContact(invitation.email, u.getPhone());
         } else identities.save(AccessIdentity.forLocal(u, u.getEmailAccess(), encoder.encode(request.password())));
         invitation.usedAt = Instant.now();
+        u.markEmailVerified(invitation.usedAt);   // abrió el enlace que llegó a ese correo
         if (invitation.enableOnActivation) u.changeStatus(UserStatus.ACTIVE);
         audit(u.getId(), u, before, emailChange ? "VERIFY_EMAIL_CHANGE" : "ACTIVATE");
     }

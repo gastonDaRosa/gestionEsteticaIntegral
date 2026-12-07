@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.gestionesteticaintegral.identity.dto.AuthResponse;
 import com.gestionesteticaintegral.identity.exception.ConsentRequiredException;
 import com.gestionesteticaintegral.identity.exception.EmailAlreadyRegisteredException;
+import com.gestionesteticaintegral.identity.service.EmailVerificationService;
 import com.gestionesteticaintegral.identity.service.GoogleAuthService;
 import com.gestionesteticaintegral.identity.service.JwtService;
 import com.gestionesteticaintegral.identity.service.LocalAuthService;
@@ -55,6 +56,8 @@ class AuthControllerTest {
     private LocalAuthService localAuthService;
     @MockitoBean
     private PasswordRecoveryService passwordRecoveryService;
+    @MockitoBean
+    private EmailVerificationService emailVerificationService;
     // SecurityConfig los necesita para JwtAuthenticationFilter
     @MockitoBean
     private JwtService jwtService;

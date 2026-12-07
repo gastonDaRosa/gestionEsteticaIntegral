@@ -9,7 +9,7 @@ Cada IP tiene un balde de fichas por grupo de endpoints. Cada request gasta una 
 | Grupo | Endpoints | Límite por IP |
 | --- | --- | --- |
 | `LOGIN` | `POST /api/v1/auth/login`, `POST /api/v1/auth/google` | 10 por minuto |
-| `ACCOUNTS` | `POST /api/v1/auth/register`, `POST /api/v1/auth/activate` | 5 por hora |
+| `ACCOUNTS` | `POST /api/v1/auth/register`, `POST /api/v1/auth/activate`, `POST /api/v1/users/me/email-verification` | 5 por hora |
 | `PASSWORD_RECOVERY` | `POST /api/v1/auth/password-recovery` y `/confirm` | 5 por hora |
 | `API` | Resto de `/api/**` | 300 por minuto |
 

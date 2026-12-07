@@ -55,6 +55,9 @@ function readStoredToken() {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(readStoredToken);
   const [profile, setProfile] = useState(readProfile);
+  // Sube para pedir el perfil otra vez sin esperar los 30 s (por ejemplo, después de verificar el correo)
+  const [profileVersion, setProfileVersion] = useState(0);
+  const refreshProfile = useCallback(() => setProfileVersion((current) => current + 1), []);
 
   // profileSource: el ID token de Google (string) o, en el registro con contraseña, { firstName }
   const startSession = useCallback((authResponse, profileSource) => {
@@ -100,7 +103,7 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     let active = true;
-    function refreshProfile() {
+    function loadProfile() {
       getProfile()
         .then((nextProfile) => {
           if (!active) return;
@@ -118,15 +121,15 @@ export function AuthProvider({ children }) {
           // Otros errores (red, 500): se mantiene el perfil guardado
         });
     }
-    refreshProfile();
-    const refreshTimer = window.setInterval(refreshProfile, 30000);
-    window.addEventListener('focus', refreshProfile);
+    loadProfile();
+    const refreshTimer = window.setInterval(loadProfile, 30000);
+    window.addEventListener('focus', loadProfile);
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
-      window.removeEventListener('focus', refreshProfile);
+      window.removeEventListener('focus', loadProfile);
     };
-  }, [token, endSession]);
+  }, [token, endSession, profileVersion]);
 
   const value = useMemo(
     () => ({
@@ -136,8 +139,9 @@ export function AuthProvider({ children }) {
       profile,
       startSession,
       endSession,
+      refreshProfile,
     }),
-    [token, profile, startSession, endSession]
+    [token, profile, startSession, endSession, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

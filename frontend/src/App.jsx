@@ -11,6 +11,7 @@ import SectionPage from './features/site/pages/SectionPage.jsx';
 import CatalogPage from './features/catalog/pages/CatalogPage.jsx';
 import CatalogDetailPage from './features/catalog/pages/CatalogDetailPage.jsx';
 import FaqPage from './features/site/pages/FaqPage.jsx';
+import PrivacyPage from './features/site/pages/PrivacyPage.jsx';
 import OrientationPage from './features/site/pages/OrientationPage.jsx';
 import LoginPage from './features/auth/pages/LoginPage.jsx';
 import RegisterPage from './features/auth/pages/RegisterPage.jsx';
@@ -22,6 +23,7 @@ import RescheduleBookingPage from './features/booking/pages/RescheduleBookingPag
 import ActivateAccountPage from './features/auth/pages/ActivateAccountPage.jsx';
 import RecoverAccessPage from './features/auth/pages/RecoverAccessPage.jsx';
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx';
+import VerifyEmailPage from './features/auth/pages/VerifyEmailPage.jsx';
 
 // El panel administrativo va en archivos aparte: quien entra a reservar no descarga su código
 // ni sus estilos. Se bajan recién al abrir una ruta /admin.
@@ -77,6 +79,7 @@ export default function App() {
         <Route path="activar-cuenta" element={<ActivateAccountPage />} />
         <Route path="recuperar-acceso" element={<RecoverAccessPage />} />
         <Route path="restablecer-contrasena" element={<ResetPasswordPage />} />
+        <Route path="verificar-correo" element={<VerifyEmailPage />} />
         <Route path="reservar" element={<BookingPage />} />
         <Route path="reservas/:bookingId/pago/retorno/:result" element={isAuthenticated
           ? <MercadoPagoReturnPage />
@@ -130,6 +133,7 @@ export default function App() {
         <Route path="packs" element={<CatalogPage kind="pack" />} />
         <Route path="packs/:id" element={<CatalogDetailPage kind="pack" />} />
         <Route path="preguntas-frecuentes" element={<FaqPage />} />
+        <Route path="privacidad" element={<PrivacyPage />} />
         <Route path="orientacion" element={<OrientationPage />} />
         <Route
           path="ingresar"

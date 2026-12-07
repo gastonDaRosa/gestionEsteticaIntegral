@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import Button from '../../../components/ui/Button.jsx';
 import Icon from '../../../components/ui/Icon.jsx';
@@ -19,6 +19,17 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const accountMenu = useRef(null);
+
+  // El menú de la cuenta es un <details>: el navegador lo abre y lo cierra solo con el círculo.
+  // Se cierra también al tocar o hacer clic en cualquier otra parte de la página.
+  useEffect(() => {
+    function closeOnOutsidePointer(event) {
+      const menu = accountMenu.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
+  }, []);
 
   function closeAccountMenu(event) {
     event.currentTarget.closest('details').open = false;

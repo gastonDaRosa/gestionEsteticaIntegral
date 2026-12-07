@@ -51,6 +51,8 @@ public class GoogleAuthService {
                 .findByProviderAndProviderSubject(AuthProvider.GOOGLE, googleSubject);
         if (identity.isPresent()) {
             identity.get().recordUse(Instant.now());
+            User user = identity.get().getUser();
+            if (email.equals(user.getEmailAccess())) user.markEmailVerified(Instant.now());
             return authSessionService.start(identity.get().getUser(), false);
         }
 

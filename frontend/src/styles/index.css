@@ -198,9 +198,11 @@ h2 {
   border-radius: 50%;
 }
 .header-register {
-  font-size: 0.75rem;
-  padding-inline: 0;
+  font-size: 0.8125rem;
 }
+/* El botón "Registrarse" necesita aire a los costados; el menú de cuenta es solo el círculo. */
+a.header-register { padding-inline: 1rem; white-space: nowrap; }
+.account-menu.header-register { padding-inline: 0; }
 .menu-toggle {
   display: grid;
   place-items: center;

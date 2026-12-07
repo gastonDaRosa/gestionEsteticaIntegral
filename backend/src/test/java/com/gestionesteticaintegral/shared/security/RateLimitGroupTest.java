@@ -12,6 +12,7 @@ class RateLimitGroupTest {
         assertThat(RateLimitGroup.of("POST", "/api/v1/auth/google")).contains(RateLimitGroup.LOGIN);
         assertThat(RateLimitGroup.of("POST", "/api/v1/auth/register")).contains(RateLimitGroup.ACCOUNTS);
         assertThat(RateLimitGroup.of("POST", "/api/v1/auth/activate")).contains(RateLimitGroup.ACCOUNTS);
+        assertThat(RateLimitGroup.of("POST", "/api/v1/users/me/email-verification")).contains(RateLimitGroup.ACCOUNTS);
         assertThat(RateLimitGroup.of("POST", "/api/v1/auth/password-recovery"))
                 .contains(RateLimitGroup.PASSWORD_RECOVERY);
         assertThat(RateLimitGroup.of("POST", "/api/v1/auth/password-recovery/confirm"))

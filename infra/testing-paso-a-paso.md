@@ -272,7 +272,8 @@ la identity de testing si falla testing).
 
 ## Pendientes conocidos
 
-- **Mail:** sigue con `smtpHost = localhost`, igual que dev.
+- **Mail:** usa Gmail (`smtp.gmail.com:587`). Sin `SMTP_USERNAME` y `SMTP_PASSWORD` el
+  ambiente levanta igual, pero los mails de invitación y recuperación no salen.
 - **Dominio propio (opcional):** se agrega en `estetica-web-testing` → *Custom domains*,
   con un CNAME y un TXT `asuid`. El certificado administrado es gratis. Después hay que
   actualizar Google y Mercado Pago con el dominio nuevo.

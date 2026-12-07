@@ -313,3 +313,28 @@ it('la tarjeta avisa cuando nadie hace el servicio y no lo muestra a colaborador
   expect(listProfessionals).not.toHaveBeenCalled();
   expect(screen.queryByText('Nadie lo hace todavía.')).toBeNull();
 });
+
+it('da formato a la descripción con la barra y muestra la vista previa', async () => {
+  listServices.mockResolvedValue([{ ...service, description: 'Limpieza profunda' }]);
+  updateService.mockResolvedValue(service);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Facial' }));
+  const field = screen.getByLabelText('Descripción');
+  field.setSelectionRange(0, 8);
+  const toolbar = screen.getByRole('group', { name: 'Formato de la descripción' });
+  fireEvent.click(within(toolbar).getByRole('button', { name: 'Negrita' }));
+  expect(field.value).toBe('**Limpieza** profunda');
+  fireEvent.keyDown(field, { key: 'i', ctrlKey: true });
+  expect(field.value).toBe('***Limpieza*** profunda');
+  fireEvent.click(within(toolbar).getByRole('button', { name: 'Lista con viñetas' }));
+  expect(field.value).toBe('- ***Limpieza*** profunda');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+  const preview = screen.getByRole('region', { name: 'Vista previa' });
+  expect(within(preview).getByRole('listitem').querySelector('strong em').textContent).toBe('Limpieza');
+  expect(within(toolbar).getByRole('button', { name: 'Negrita' }).disabled).toBe(true);
+
+  fireEvent.submit(screen.getByRole('form', { name: 'Editar servicio' }));
+  await waitFor(() => expect(updateService).toHaveBeenCalledWith('service-1',
+    expect.objectContaining({ description: '- ***Limpieza*** profunda' })));
+});

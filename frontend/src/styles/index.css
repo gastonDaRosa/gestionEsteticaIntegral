@@ -463,6 +463,13 @@ a.header-register { padding-inline: 1rem; white-space: nowrap; }
 .mono { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
 
 /* Ayuda con "i": la burbuja es absoluta para no alterar el diseño al aparecer. */
+/* Texto con formato mínimo (RichText): párrafos, negrita, cursiva y listas. Lo usan el sitio y el panel. */
+.rich-text { display: grid; gap: 0.5rem; overflow-wrap: anywhere; }
+.rich-text :is(ul, ol) { display: grid; gap: 0.25rem; margin: 0; padding-left: 1.4rem; }
+.rich-text li { padding-left: 0.15rem; }
+.rich-text li::marker { color: var(--color-primary); font-weight: 700; }
+.rich-text strong { color: var(--color-text); font-weight: 700; }
+
 .info-tip { position: relative; display: inline-flex; vertical-align: middle; }
 .info-tip__button {
   display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; padding: 0;

@@ -19,6 +19,7 @@ import '../../../styles/admin-services.css';
 import Toast from '../components/Toast.jsx';
 import ServiceStaffDialog from '../components/ServiceStaffDialog.jsx';
 import ServicePhotosDialog from '../components/ServicePhotosDialog.jsx';
+import RichTextEditor from '../components/RichTextEditor.jsx';
 import { apiAssetUrl } from '../../../api/httpClient.js';
 import { listProfessionals } from '../../../api/professionalsApi.js';
 import { professionalsFor } from '../professionalAvailability.js';
@@ -113,9 +114,17 @@ function ServiceForm({ service, defaults, onSave, onCancel, saving, error, field
           </div>
           <div className="service-field service-field--wide">
             <label htmlFor="service-description">Descripción</label>
-            <textarea id="service-description" name="description" maxLength={4000} rows={3}
-              defaultValue={values?.description || ''} aria-invalid={Boolean(fieldErrors.description)} />
-            {fieldErrors.description && <span className="service-error">{fieldErrors.description}</span>}
+            <RichTextEditor id="service-description" name="description" maxLength={4000}
+              defaultValue={values?.description || ''} invalid={Boolean(fieldErrors.description)}
+              describedBy={[fieldErrors.description ? 'error-description' : null, 'hint-description']
+                .filter(Boolean).join(' ')}
+              toolbarLabel="Formato de la descripción" onEdit={() => setDirty(true)} />
+            <small id="hint-description" className="service-hint">
+              Seleccioná el texto y tocá un botón para resaltarlo o armar una lista.
+            </small>
+            {fieldErrors.description && <span id="error-description" className="service-error">
+              {fieldErrors.description}
+            </span>}
           </div>
         </fieldset>
 

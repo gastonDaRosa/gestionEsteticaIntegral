@@ -1,5 +1,6 @@
 import { formatMoneyShort } from '../../utils/money.js';
 import { normalizeSearch } from '../../utils/text.js';
+import { plainText } from '../../utils/richText.js';
 
 const PALETTES = 4;
 
@@ -25,5 +26,5 @@ export function filterServices(services, query) {
   const wanted = normalizeSearch(query);
   if (!wanted) return services;
   return services.filter((service) =>
-    normalizeSearch(`${service.name} ${service.description || ''}`).includes(wanted));
+    normalizeSearch(`${service.name} ${plainText(service.description)}`).includes(wanted));
 }

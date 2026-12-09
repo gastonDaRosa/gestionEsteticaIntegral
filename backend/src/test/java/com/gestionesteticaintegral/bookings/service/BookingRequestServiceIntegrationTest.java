@@ -1673,6 +1673,11 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.CONFIRMED);
 
+        // Issue #37: aceptar la solicitud de efectivo no acredita dinero ni crea un cobro.
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(created.bookingId())).isEmpty();
+        var detail = bookingQueries.mineById(ownerOf(fixture), created.bookingId());
+        assertThat(detail.paymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(detail.paymentStatus()).isNull();
         // CU46 paso 6: la confirmación queda registrada una sola vez (A3, RN6)
         assertThat(auditLogs.findByEntityId(created.bookingId())).singleElement().satisfies(log -> {
             assertThat(log.getEntity()).isEqualTo("Booking:CONFIRM");

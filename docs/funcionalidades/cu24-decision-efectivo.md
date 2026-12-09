@@ -34,3 +34,7 @@ cliente que puede volver a reservar con otro medio de pago.
 del horario, auditoría y la carrera entre aprobar y rechazar sobre
 PostgreSQL con Testcontainers. `AdminPanelPages.test.jsx` cubre
 confirmación, motivo opcional y actualización de la bandeja.
+
+## Procedimiento operativo
+
+Pasos para el personal, efectos sobre pagos y retenciones y escenarios de demostración: [procedimientos de operación administrativa](../operacion/procedimientos-administrativos.md).

@@ -330,3 +330,54 @@
 .service-photo--add button:hover:not(:disabled) { background: var(--catalog-lavender); }
 .service-photos__status:empty { display: none; }
 .service-photos__status { margin: 0; color: var(--color-muted); font-size: 0.875rem; }
+
+/* Editor de la descripción: barra de formato pegada al cuadro de texto, como una sola pieza. */
+.admin-rich-editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: #faf9fc;
+  overflow: hidden;
+}
+.admin-rich-editor:focus-within { border-color: var(--color-primary); outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.admin-rich-editor__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+.admin-rich-editor__formats { display: flex; gap: 0.125rem; }
+.admin-rich-editor__button,
+.admin-rich-editor__preview-toggle {
+  min-height: 44px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.admin-rich-editor__button { display: inline-grid; place-items: center; width: 44px; font-size: 1.0625rem; }
+.admin-rich-editor__button b { font-weight: 800; }
+.admin-rich-editor__button i { font-family: var(--font-display); font-size: 1.125rem; }
+.admin-rich-editor__preview-toggle { padding: 0 0.75rem; color: var(--color-primary-hover); font-size: 0.875rem; font-weight: 700; }
+.admin-rich-editor__preview-toggle[aria-pressed='true'] { background: var(--color-primary-container); color: var(--color-panel); }
+:is(.admin-rich-editor__button, .admin-rich-editor__preview-toggle):hover:not(:disabled) { background: var(--color-primary-light); color: var(--color-panel); }
+.admin-rich-editor__button:disabled { opacity: 0.4; cursor: not-allowed; }
+.admin-rich-editor :is(button):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+/* El cuadro de texto va sin borde propio: el borde y el foco los muestra el contenedor. */
+.admin-dialog .service-field .admin-rich-editor textarea {
+  display: block;
+  min-block-size: calc(4lh + 1.5rem);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.admin-dialog .service-field .admin-rich-editor textarea:focus-visible { outline: none; }
+.admin-dialog .service-field .admin-rich-editor textarea[hidden] { display: none; }
+.admin-rich-editor__preview { min-height: calc(4lh + 1.5rem); padding: 0.75rem 0.875rem; background: var(--color-surface); }
+.admin-rich-editor__empty { color: var(--color-muted); }
+/* Un error del servidor en el campo se ve en el contenedor, no solo en el texto. */
+.admin-rich-editor:has(textarea[aria-invalid='true']) { border-color: var(--color-error); }

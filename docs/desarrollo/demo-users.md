@@ -46,6 +46,12 @@ Desactivar el inicializador no elimina las cuentas. La contraseña elegida sigue
 
 Estas cuentas son fixtures para una base local, no el mecanismo de alta inicial del administrador de producción. Para comprobar el CU06 completo, ingresar con el administrador demo y crear otras cuentas mediante invitación y activación por correo.
 
+## Profesional Leniza en dev
+
+El despliegue de `dev` habilita `SEED_LENIZA_DEMO` junto con la precarga del cat?logo. El inicializador busca la cuenta ADMIN existente `leniza@demo.example` y conserva su correo, contrase?a y rol. Si falta, escribe un aviso en el log y vuelve a buscarla en el pr?ximo arranque.
+
+Crea la ficha profesional **Leniza** si hace falta, publica los borradores de V16 y agrega las asignaciones faltantes para todos los servicios publicados con los horarios del centro. Las asignaciones existentes conservan su configuraci?n. Para probar reservas, verific? el horario del centro.
+
 ## Pruebas con correo real
 
 Las cuentas demo usan direcciones reservadas `example.test`: sirven para iniciar sesión, pero no son buzones reales ni recibirán mensajes enviados por Gmail. Para probar invitaciones o un cambio de correo, usar una dirección real propia como destinatario.

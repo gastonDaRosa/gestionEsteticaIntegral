@@ -2,7 +2,13 @@ package com.gestionesteticaintegral.domain;
 
 import java.time.Instant;
 import java.util.UUID;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "account_invitations")
@@ -14,10 +20,14 @@ public class AccountInvitation {
     public Instant usedAt;
     public boolean enableOnActivation;
     public String email;
-    public boolean emailChange;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    public InvitationPurpose purpose;
     protected AccountInvitation() {}
-    public AccountInvitation(UUID userId, String email, String hash, boolean enable) {
+    public AccountInvitation(UUID userId, String email, String hash, InvitationPurpose purpose, boolean enable) {
         this.userId = userId; this.email = email; tokenHash = hash;
-        expiresAt = Instant.now().plusSeconds(86400); enableOnActivation = enable;
+        this.purpose = purpose;
+        expiresAt = Instant.now().plus(purpose.validity());
+        enableOnActivation = enable;
     }
 }

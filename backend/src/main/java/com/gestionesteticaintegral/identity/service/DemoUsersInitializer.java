@@ -1,6 +1,7 @@
 package com.gestionesteticaintegral.identity.service;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -75,6 +76,7 @@ public class DemoUsersInitializer implements ApplicationRunner {
                     : User.createAdministrativeUser(demo.email(), null, demo.role());
             user.setDisplayName(demo.name());
             user.setPermissions(demo.permissions());
+            user.markEmailVerified(Instant.now());   // direcciones example.test: no hay mail que verificar
             users.save(user);
             identities.save(AccessIdentity.forLocal(user, demo.email(), encoder.encode(password)));
             if (demo.role() == Role.CUSTOMER) {

@@ -29,8 +29,14 @@ param ghcrUsername = 'pablogallardoORT'
 param ghcrPassword = readEnvironmentVariable('GHCR_PASSWORD')
 param jwtSecret = readEnvironmentVariable('JWT_SECRET')
 param googleClientId = '153310270605-62sqdq1aafogps55ureep9lnm2rhqlsi.apps.googleusercontent.com'
-param smtpHost = 'localhost'
-param activationFrom = 'no-reply@localhost'
+// Mail: Gmail con contraseña de aplicación. Sin SMTP_PASSWORD queda sin autenticación
+// y los mails no salen (sirve para levantar el ambiente sin mail).
+param smtpHost = 'smtp.gmail.com'
+param smtpPort = 587
+param smtpUsername = readEnvironmentVariable('SMTP_USERNAME', '')
+param smtpPassword = readEnvironmentVariable('SMTP_PASSWORD', '')
+param smtpStartTls = true
+param activationFrom = readEnvironmentVariable('SMTP_USERNAME', 'no-reply@localhost')
 
 // --- Front: nginx + WAF en contenedor, backend interno --------------------------
 param frontendMode = 'container'
@@ -50,12 +56,12 @@ param postgresMaintenanceDay = 0
 param postgresMaintenanceHourUtc = 7
 
 // --- Mercado Pago ------------------------------------------------------------
-// Por ahora la misma app de prueba que dev. Para cobrar de verdad: credenciales
-// de producción de la app de Leniza (token, webhook secret, app id y seller id).
+// App de prueba propia de testing (cada app de MP tiene un solo webhook, el de dev
+// apunta a dev). Para cobrar de verdad: credenciales de producción de la app de Leniza.
 param mpAccessToken = readEnvironmentVariable('MP_ACCESS_TOKEN')
 param mpWebhookSecret = readEnvironmentVariable('MP_WEBHOOK_SECRET')
-param mpApplicationId = '4884953829031547'
-param mpSellerUserId = '3823648265'
+param mpApplicationId = readEnvironmentVariable('MP_APPLICATION_ID')
+param mpSellerUserId = readEnvironmentVariable('MP_SELLER_USER_ID')
 param mpCurrency = 'UYU'
 
 // --- GitHub Actions (OIDC) ---------------------------------------------------

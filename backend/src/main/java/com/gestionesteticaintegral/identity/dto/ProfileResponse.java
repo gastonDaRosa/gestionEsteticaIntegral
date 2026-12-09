@@ -11,9 +11,10 @@ public record ProfileResponse(
         String lastName,
         String email,
         String role,
-        java.util.Set<User.Permission> permissions) {
+        java.util.Set<User.Permission> permissions,
+        boolean emailVerified) {
     public ProfileResponse(UUID id, String firstName, String lastName, String email, String role) {
-        this(id, firstName, lastName, email, role, java.util.Set.of());
+        this(id, firstName, lastName, email, role, java.util.Set.of(), true);
     }
 
     public static ProfileResponse from(User user, Client client) {
@@ -25,6 +26,6 @@ public record ProfileResponse(
                 firstName,
                 lastName,
                 user.getEmailAccess(),
-                user.getRole().name(), user.getPermissions());
+                user.getRole().name(), user.getPermissions(), user.isEmailVerified());
     }
 }

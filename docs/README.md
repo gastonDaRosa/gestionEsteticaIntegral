@@ -9,6 +9,10 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Adenda del MER: estado de servicios (CU19)](arquitectura/MER-CU19-service-status.md)
 - [Adenda del MER: agenda (CU20)](arquitectura/MER-CU20-agenda.md)
 
+## Operación
+
+- [Procedimientos de operación administrativa: registrar, resolver, cancelar y reprogramar (issue #38)](operacion/procedimientos-administrativos.md)
+
 ## Funcionalidades
 
 - [Consultar la agenda (CU28, issue #32)](funcionalidades/cu28-consultar-agenda.md)
@@ -39,6 +43,7 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 
 - [Guía de interfaz del frontend: qué revisar antes de agregar una pantalla, botón o formulario](guia-ui-frontend.md)
 - [Migraciones con Flyway](desarrollo/migraciones-flyway.md)
+- [Precarga del catálogo y limpieza de servicios de prueba](desarrollo/precarga-servicios.md)
 - [Usuarios demo](desarrollo/demo-users.md)
 - [Guía de pruebas](pruebas/testing.md)
 - [Mercado Pago: calidad de la integración](<integracion mercado pago/calidad-integracion.md>)
@@ -46,6 +51,8 @@ La documentación se centraliza en esta carpeta. El [README principal](../README
 - [Comprobantes en Azure: persistencia y descarga (issue #24)](pruebas/issue-24-comprobantes-azure.md)
 - [Carga de comprobantes de transferencia (issue #25)](pruebas/issue-25-carga-comprobantes.md)
 - [Revisión y trazabilidad de transferencias (issue #26)](pruebas/issue-26-revision-transferencias.md)
+- [Regresión local del Sprint 3 (issue #37)](pruebas/issue-37-regresion-local.md)
+- [Informe final de evidencias de QA en Azure dev (issue #37)](pruebas/issue-37-validacion-desplegada.md)
 - [Validación de la entrega inicial del frontend](pruebas/issue-6-validation.md)
 
 ## Entregas históricas
@@ -57,6 +64,6 @@ Estos documentos describen el alcance de su entrega original y pueden diferir de
 
 ## Dónde agregar documentación
 
-Usar `arquitectura/` para modelos y decisiones, `funcionalidades/` para alcance y API, `desarrollo/` para configuración local, `pruebas/` para guías y evidencias, y `entregas/` para documentos históricos de revisión. Mantener los enlaces relativos a cada archivo.
+Usar `arquitectura/` para modelos y decisiones, `operacion/` para procedimientos del personal, `funcionalidades/` para alcance y API, `desarrollo/` para configuración local, `pruebas/` para guías y evidencias, y `entregas/` para documentos históricos de revisión. Mantener los enlaces relativos a cada archivo.
 
 Las migraciones SQL ejecutables permanecen en `backend/src/main/resources/db/migration/`; no son documentación y Flyway las necesita en esa ruta.

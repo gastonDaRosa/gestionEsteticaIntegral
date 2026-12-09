@@ -29,3 +29,7 @@ del profesional asignado, el cambio sobre la misma reserva y la
 liberación del horario anterior con PostgreSQL mediante Testcontainers.
 `BookingRescheduleDialog.test.jsx` verifica la revisión del destino y
 el envío de la confirmación desde la agenda.
+
+## Procedimiento operativo
+
+Pasos para el personal, efectos sobre pagos y retenciones y escenarios de demostración: [procedimientos de operación administrativa](../operacion/procedimientos-administrativos.md).

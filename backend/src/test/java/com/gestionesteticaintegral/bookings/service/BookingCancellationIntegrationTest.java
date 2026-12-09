@@ -234,6 +234,48 @@ class BookingCancellationIntegrationTest {
         assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
     }
 
+    /** Issue #37: consulta del proveedor iniciada antes de cancelar; acreditación aplicada después. */
+    @Test void cancellationWhileProviderVerificationIsInFlightPreservesTheAccreditedPayment() throws Exception {
+        var fixture = fixture(LocalDateTime.of(2036, 4, 20, 10, 0));
+        var bookingId = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.FULL, null))
+                .bookingId();
+        var orderId = "ORDTST-" + bookingId;
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                orderId, "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(fixture.userId(), bookingId);
+        var verifying = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        when(mercadoPagoClient.get(orderId)).thenAnswer(invocation -> {
+            verifying.countDown();
+            if (!release.await(30, java.util.concurrent.TimeUnit.SECONDS))
+                throw new IllegalStateException("QA37 provider verification was not released");
+            return new MercadoPagoOrdersClient.OrderSnapshot(orderId, bookingId.toString(), "UYU",
+                    new BigDecimal("1000.00"), new BigDecimal("1000.00"),
+                    "processed", "accredited", "seller-test-123", "application-test-456");
+        });
+        var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            var payment = executor.submit(() -> mercadoPagoWebhooks.process(orderId));
+            assertThat(verifying.await(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            cancellations.cancelOwn(fixture.userId(), bookingId);
+            release.countDown();
+            assertThat(payment.get(30, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+        var details = cancellations.cancelOwn(fixture.userId(), bookingId).booking();
+        assertThat(details.status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(bookingId)).hasSize(1);
+        assertThat(auditLogs.findByEntityId(bookingId)).noneMatch(log -> "Booking:CONFIRM".equals(log.getEntity()));
+        assertThat(mercadoPagoWebhooks.process(orderId)).isEqualTo(MercadoPagoWebhookService.Outcome.IGNORED);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(bookingId)).hasSize(1);
+        assertThat(cancellations.cancelOwn(fixture.userId(), bookingId).booking().status())
+                .isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+    }
     @Test void httpEndpointCancelsAndMapsErrors() throws Exception {
         var fixture = fixture(LocalDateTime.of(2036, 3, 17, 10, 0));
         var bookingId = book(fixture);

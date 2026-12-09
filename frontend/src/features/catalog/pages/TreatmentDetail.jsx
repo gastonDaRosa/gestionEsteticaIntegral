@@ -13,6 +13,7 @@ import StickyActionBar from '../../../components/ui/StickyActionBar.jsx';
 import ServiceThumb from '../components/ServiceThumb.jsx';
 import ServiceGallery from '../components/ServiceGallery.jsx';
 import { serviceFacts } from '../serviceDisplay.js';
+import RichText from '../../../components/ui/RichText.jsx';
 
 // Cantidad de días visibles en la tira y hasta dónde se puede reservar.
 export const DAYS_PER_PAGE = 7;
@@ -146,7 +147,7 @@ export default function TreatmentDetail({ id }) {
           <p className="treatment-header__facts">{serviceFacts(service)}</p>
         </div>
       </header>
-      {service.description && <p className="treatment-description">{service.description}</p>}
+      {service.description && <RichText className="treatment-description" text={service.description} />}
       {service.conditions && <details className="treatment-conditions">
         <summary>Condiciones del servicio</summary>
         <p>{service.conditions}</p>

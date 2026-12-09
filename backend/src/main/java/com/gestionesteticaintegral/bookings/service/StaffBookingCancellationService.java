@@ -26,6 +26,7 @@ import com.gestionesteticaintegral.domain.Payment;
 import com.gestionesteticaintegral.domain.Role;
 import com.gestionesteticaintegral.notifications.service.BookingCancellationNoticeService;
 import com.gestionesteticaintegral.payments.dto.TransferProofSummary;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCancellationRequests;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
 import com.gestionesteticaintegral.repository.PaymentProofRepository;
@@ -49,6 +50,7 @@ public class StaffBookingCancellationService {
     private final BookingCancellationNoticeService notices;
     private final VoucherBookingCancellationService vouchers;
     private final Clock agendaClock;
+    private final MercadoPagoCancellationRequests mercadoPagoCancellations;
 
     @Transactional(readOnly = true)
     public Preview preview(UUID userId, Role role, UUID bookingId) {
@@ -74,6 +76,7 @@ public class StaffBookingCancellationService {
 
         var actor = users.findById(userId).orElseThrow(() -> new AccessDeniedException("Usuario no autorizado"));
         booking.cancelByBusiness(now, request.reason().strip());
+        mercadoPagoCancellations.requestFor(bookingId, now);
         vouchers.apply(booking, reservations, request.voucherEffect(), now);
         auditLogs.save(new AuditLog(actor, "Booking:CANCEL_BY_BUSINESS", bookingId,
                 current.booking().status() + "; horario=" + current.booking().startsAt() + "/"

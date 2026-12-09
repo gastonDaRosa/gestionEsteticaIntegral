@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestionesteticaintegral.domain.AuditLog;
 import com.gestionesteticaintegral.domain.BookingStatus;
+import com.gestionesteticaintegral.payments.service.MercadoPagoCancellationRequests;
 import com.gestionesteticaintegral.repository.AuditLogRepository;
 import com.gestionesteticaintegral.repository.BookingRepository;
 
@@ -27,6 +28,7 @@ public class BookingHoldExpirationService {
     private final BookingRepository bookings;
     private final Clock agendaClock;
     private final TransactionTemplate transactions;
+    private final MercadoPagoCancellationRequests mercadoPagoCancellations;
 
     public int expireDueHolds() {
         var now = LocalDateTime.now(agendaClock);
@@ -49,6 +51,7 @@ public class BookingHoldExpirationService {
         }
         var previous = booking.getStatus().name();
         booking.expire(now);
+        mercadoPagoCancellations.requestFor(booking.getId(), now);
 
         auditLogs.save(new AuditLog(null, "Booking:EXPIRE", booking.getId(),
                 previous, booking.getStatus().name(), agendaClock.instant()));

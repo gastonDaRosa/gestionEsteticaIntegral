@@ -51,14 +51,17 @@ class HttpMercadoPagoOrdersClientTest {
         server.start();
         var client = new HttpMercadoPagoOrdersClient(
                 "http://127.0.0.1:" + server.getAddress().getPort(),
-                "synthetic-token", "http://localhost:5173");
+                "synthetic-token");
 
-        var created = client.create(new MercadoPagoOrdersClient.CreateOrder(bookingId,
-                idempotencyKey, "Tratamiento", new BigDecimal("1250.00"),
-                Duration.ofSeconds(7199).plusMillis(500)));
+        var body = MercadoPagoOrderRequestsTest.requests("http://localhost:5173").body(new MercadoPagoOrdersClient.OrderRequest(
+                bookingId, "Tratamiento", new BigDecimal("1250.00"), Duration.ofSeconds(7199).plusMillis(500),
+                "Pago total – Tratamiento", "service-1", null));
+        var created = client.create(new MercadoPagoOrdersClient.CreateOrder(idempotencyKey, body));
         assertThat(created.id()).isEqualTo("ORDTST123");
         assertThat(created.checkoutUrl()).startsWith("https://www.mercadopago.com.uy/");
         assertThat(sentKey.get()).isEqualTo(idempotencyKey.toString());
+        // El cliente HTTP envía el texto recibido sin rearmarlo.
+        assertThat(requestBody.get()).isEqualTo(body);
         assertThat(requestBody.get()).contains("\"type\":\"online\"",
                 "\"processing_mode\":\"manual\"", "\"capture_mode\":\"automatic\"",
                 "\"total_amount\":\"1250.00\"", "\"external_reference\":\"" + bookingId + "\"",
@@ -72,6 +75,33 @@ class HttpMercadoPagoOrdersClientTest {
         assertThat(verified.status()).isEqualTo("processed");
         assertThat(verified.sellerUserId()).isEqualTo("seller-test-123");
         assertThat(verified.applicationId()).isEqualTo("application-test-456");
+    }
+
+    @Test void cancelsWithTheIdempotencyKeyAndLeavesConflictsToTheStatusCheck() throws Exception {
+        var path = new AtomicReference<String>();
+        var key = new AtomicReference<String>();
+        var answer = new java.util.concurrent.atomic.AtomicInteger(200);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/orders/ORDTST5/cancel", exchange -> {
+            path.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+            key.set(exchange.getRequestHeaders().getFirst("X-Idempotency-Key"));
+            respond(exchange, answer.get(), "{\"status\":\"canceled\"}");
+        });
+        server.start();
+        var client = new HttpMercadoPagoOrdersClient("http://127.0.0.1:" + server.getAddress().getPort(),
+                "synthetic-token");
+        var idempotencyKey = UUID.randomUUID();
+
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.CANCELLED);
+        assertThat(path.get()).isEqualTo("POST /v1/orders/ORDTST5/cancel");
+        assertThat(key.get()).isEqualTo(idempotencyKey.toString());
+        answer.set(409);
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        answer.set(404);
+        assertThat(client.cancel("ORDTST5", idempotencyKey)).isEqualTo(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        answer.set(500);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.cancel("ORDTST5", idempotencyKey))
+                .isInstanceOf(MercadoPagoCommunicationException.class);
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange,

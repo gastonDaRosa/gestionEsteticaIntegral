@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
   createBookingClient, listBookingOfferings, listBookingStarts, previewStaffBooking,
   registerStaffBooking, searchBookingClients,
@@ -12,7 +12,7 @@ import { addDays, businessDate, longAppointment } from '../../../utils/dates.js'
 import { formatMoney } from '../../../utils/money.js';
 import Dialog from './Dialog.jsx';
 
-const blankClient = { firstName: '', lastName: '', phone: '', email: '' };
+const blankClient = { firstName: '', lastName: '', phone: '', email: '', identityDocument: '' };
 const STEPS = { SEARCH: 1, CREATE: 1, SLOT: 2, REVIEW: 3 };
 const STEP_NAMES = { SEARCH: 'Cliente', CREATE: 'Cliente nuevo', SLOT: 'Día y hora', REVIEW: 'Confirmar' };
 // Misma tira de días que la reserva de la clienta y la reprogramación: una semana por página, desde hoy.
@@ -66,11 +66,15 @@ function SlotChooser({ offering, selected, onSelect, disabled }) {
  * Registrar una reserva en nombre de un cliente (CU29), por ejemplo cuando llama o pasa por el local.
  * Tres pasos: elegir o crear el cliente, elegir servicio, día y hora, y revisar el resumen.
  */
+/** Espera a que se deje de escribir para no buscar en cada tecla (igual que Usuarios). */
+const SEARCH_DELAY_MS = 300;
+const MIN_SEARCH_LENGTH = 2;
+
 export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRefresh }) {
   const formId = useId();
   const [step, setStep] = useState('SEARCH');
   const [query, setQuery] = useState('');
-  const [matches, setMatches] = useState(null);
+  const [term, setTerm] = useState('');
   const [form, setForm] = useState(blankClient);
   const [client, setClient] = useState(null);
   const [newClient, setNewClient] = useState(false);
@@ -85,6 +89,18 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
   const [error, setError] = useState('');
 
   const offerings = useApi(listBookingOfferings, { enabled: step === 'SLOT' });
+  // Busca mientras se escribe; el botón Buscar sigue disponible y busca sin esperar.
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(query.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const loadClients = useCallback((signal) => searchBookingClients(term, signal), [term]);
+  const clientSearch = useApi(loadClients,
+    { enabled: step === 'SEARCH' && term.length >= MIN_SEARCH_LENGTH, keepData: true });
+  const matches = step === 'SEARCH' && term.length >= MIN_SEARCH_LENGTH && query.trim().length >= MIN_SEARCH_LENGTH
+    ? clientSearch.data : null;
+  const searchError = step === 'SEARCH' && term.length >= MIN_SEARCH_LENGTH && clientSearch.error
+    ? clientSearch.error.message || 'No pudimos buscar clientes. Reintentá.' : '';
   const offering = offerings.data?.find((item) => item.id === offeringId);
   const startsAt = slot?.startsAt ?? '';
   const requiresCash = Number(preview?.requiredPayment) > 0;
@@ -104,12 +120,16 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
   async function submit(event) {
     event.preventDefault();
     if (busy || !canSubmit) return;
+    if (step === 'SEARCH') {
+      setError('');
+      if (term === query.trim()) clientSearch.reload();
+      else setTerm(query.trim());
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      if (step === 'SEARCH') {
-        setMatches(await searchBookingClients(query.trim()));
-      } else if (step === 'CREATE') {
+      if (step === 'CREATE') {
         selectClient(await createBookingClient(Object.fromEntries(
           Object.entries(form).map(([key, value]) => [key, value.trim() || null]),
         )), true);
@@ -128,7 +148,7 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
     } catch (cause) {
       if (cause.code === 'CLIENT_ALREADY_EXISTS') {
         setQuery(form.email.trim() || form.phone.trim());
-        setMatches(null);
+        setTerm(form.email.trim() || form.phone.trim());
         setStep('SEARCH');
       }
       if (['SLOT_UNAVAILABLE', 'SLOT_RESTRICTED', 'AGENDA_NOT_CONFIGURED', 'PAYMENT_CONDITIONS_CHANGED'].includes(cause.code)) {
@@ -148,7 +168,7 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
     }
   }
 
-  const canSubmit = step === 'SEARCH' ? query.trim().length >= 2
+  const canSubmit = step === 'SEARCH' ? query.trim().length >= MIN_SEARCH_LENGTH
     : step === 'CREATE' ? Boolean(form.firstName.trim() && (form.phone.trim() || form.email.trim()))
     : step === 'SLOT' ? Boolean(offeringId && startsAt)
     : !requiresCash || cashReceived;
@@ -160,17 +180,18 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
       {step !== 'SEARCH' && <button type="button" className="button button--secondary" disabled={busy}
         onClick={() => go(step === 'REVIEW' ? 'SLOT' : 'SEARCH')}>Volver</button>}
       <button type="submit" form={formId} className="button button--primary" disabled={!canSubmit || busy}>
-        {busy ? (step === 'SEARCH' ? 'Buscando…' : 'Guardando…') : labels[step]}
+        {step === 'SEARCH' && clientSearch.loading && term.length >= MIN_SEARCH_LENGTH ? 'Buscando…'
+          : busy ? 'Guardando…' : labels[step]}
       </button>
     </>}>
-    {error && <p role="alert" className="admin-alert">{error}</p>}
+    {(error || searchError) && <p role="alert" className="admin-alert">{error || searchError}</p>}
     {newClient && (step === 'SLOT' || step === 'REVIEW') &&
       <p role="status" className="admin-muted">El cliente ya está guardado. La reserva se registra al confirmar.</p>}
     <form id={formId} onSubmit={submit} className="staff-booking-form">
       {step === 'SEARCH' && <>
         <label className="admin-field">Buscar cliente por nombre, teléfono o correo
           <input type="search" data-autofocus value={query} maxLength={254} disabled={busy} autoComplete="off"
-            onChange={(event) => { setQuery(event.target.value); setMatches(null); setError(''); }} />
+            onChange={(event) => { setQuery(event.target.value); setError(''); }} />
         </label>
         {matches && <>
           {matches.length === 0 && <p className="admin-muted">No encontramos a nadie con esos datos.</p>}
@@ -196,6 +217,13 @@ export default function StaffBookingRegistrationDialog({ onClose, onSaved, onRef
               autoComplete={autoComplete} data-autofocus={key === 'firstName' || undefined}
               onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
           </label>)}
+          <label className="admin-field">
+            <span>Cédula de identidad <small>Opcional</small></span>
+            <input inputMode="numeric" maxLength={11} value={form.identityDocument} disabled={busy} autoComplete="off"
+              pattern="[0-9][0-9.\s\-]{5,9}[0-9]" placeholder="1.234.567-8"
+              title="Ingresá la cédula con 7 u 8 números, por ejemplo 1.234.567-8"
+              onChange={(event) => setForm({ ...form, identityDocument: event.target.value })} />
+          </label>
         </div>
       </>}
       {step === 'SLOT' && <>

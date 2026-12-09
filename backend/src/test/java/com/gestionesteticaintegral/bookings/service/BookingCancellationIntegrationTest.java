@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -98,6 +101,9 @@ class BookingCancellationIntegrationTest {
     @Autowired MercadoPagoCheckoutService mercadoPagoCheckouts;
     @Autowired MercadoPagoWebhookService mercadoPagoWebhooks;
     @MockitoBean MercadoPagoOrdersClient mercadoPagoClient;
+    @Autowired com.gestionesteticaintegral.payments.service.MercadoPagoOrderCancellationService orderCancellations;
+    @Autowired com.gestionesteticaintegral.repository.MercadoPagoOrderRepository mercadoPagoOrders;
+    @Autowired BookingHoldExpirationService holdExpirations;
     @MockitoBean(name = "googleIdTokenDecoder") JwtDecoder googleDecoder;
 
     private record Fixture(UUID clientId, UUID userId, UUID offeringId, LocalDateTime startsAt) { }
@@ -343,6 +349,137 @@ class BookingCancellationIntegrationTest {
         assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         assertThat(refunds.pending()).noneMatch(item -> item.paymentId().equals(paymentId));
         assertThat(resolutions.findAll()).filteredOn(item -> item.getPayment().getId().equals(paymentId)).hasSize(1);
+    }
+
+    // ---------------------------------------------------------------- cancelación de órdenes impagas
+
+    private record Online(Fixture fixture, UUID bookingId, String orderId) { }
+
+    /** Reserva por Mercado Pago con su orden remota creada (simulada). */
+    private Online onlineBooking(LocalDateTime start) {
+        var fixture = fixture(start);
+        var bookingId = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.FULL, null)).bookingId();
+        var orderId = "ORDTST-" + bookingId;
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                orderId, "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(fixture.userId(), bookingId);
+        return new Online(fixture, bookingId, orderId);
+    }
+
+    private com.gestionesteticaintegral.domain.MercadoPagoOrder order(String orderId) {
+        return transactions.execute(status -> {
+            entities.clear();
+            return mercadoPagoOrders.findByExternalOrderId(orderId).orElseThrow();
+        });
+    }
+
+    private void remoteStatus(Online online, String status, String detail) {
+        when(mercadoPagoClient.get(online.orderId())).thenReturn(new MercadoPagoOrdersClient.OrderSnapshot(
+                online.orderId(), online.bookingId().toString(), "UYU", new BigDecimal("1000.00"),
+                "processed".equals(status) ? new BigDecimal("1000.00") : BigDecimal.ZERO,
+                status, detail, "seller-test-123", "application-test-456"));
+    }
+
+    @Test void clientCancellationCancelsTheUnpaidOrderOnceAfterTheCommit() {
+        var online = onlineBooking(LocalDateTime.of(2036, 4, 20, 10, 0));
+        cancellations.cancelOwn(online.fixture().userId(), online.bookingId());
+        var requested = order(online.orderId());
+        assertThat(requested.getCancelRequestedAt()).isNotNull();
+        assertThat(requested.getCancelFinishedAt()).isNull();
+        // El pedido queda guardado con la cancelación; Mercado Pago recién se llama después del commit.
+        verify(mercadoPagoClient, times(0)).cancel(any(), any());
+
+        when(mercadoPagoClient.cancel(eq(online.orderId()), any())).thenReturn(MercadoPagoOrdersClient.CancelResult.CANCELLED);
+        remoteStatus(online, "canceled", "canceled");
+        orderCancellations.process(requested.getId());
+        orderCancellations.process(requested.getId());
+
+        verify(mercadoPagoClient, times(1)).cancel(online.orderId(), requested.getCancelIdempotencyKey());
+        var finished = order(online.orderId());
+        assertThat(finished.getCancelResult()).isEqualTo("CANCELLED");
+        assertThat(finished.getAttemptStatus()).isEqualTo(com.gestionesteticaintegral.domain.OnlinePaymentAttemptStatus.CANCELLED);
+        assertThat(load(online.bookingId()).getStatus()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(payments.findByBookingIdOrderByCreatedAtDesc(online.bookingId())).singleElement()
+                .satisfies(payment -> assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REJECTED));
+    }
+
+    @Test void expirationRequestsItAndAFailureRetriesWithTheSameKey() {
+        var online = onlineBooking(LocalDateTime.of(2036, 4, 21, 10, 0));
+        transactions.executeWithoutResult(status -> org.springframework.test.util.ReflectionTestUtils.setField(
+                entities.find(Booking.class, online.bookingId()), "heldUntil", LocalDateTime.now(agendaClock).minusMinutes(1)));
+        holdExpirations.expireDueHolds();
+        assertThat(load(online.bookingId()).getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        var requested = order(online.orderId());
+        assertThat(requested.getCancelRequestedAt()).isNotNull();
+
+        when(mercadoPagoClient.cancel(eq(online.orderId()), any()))
+                .thenThrow(new com.gestionesteticaintegral.payments.service.MercadoPagoCommunicationException("Falla temporal"))
+                .thenReturn(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        orderCancellations.process(requested.getId());
+        var failed = order(online.orderId());
+        assertThat(failed.getCancelFinishedAt()).isNull();
+        assertThat(failed.getCancelAttempts()).isEqualTo(1);
+        assertThat(failed.getCancelLastError()).isNotBlank();
+        assertThat(failed.getCancelNextAttemptAt()).isAfter(LocalDateTime.now(agendaClock));
+        // No vuelve a llamar antes de tiempo.
+        orderCancellations.process(requested.getId());
+        verify(mercadoPagoClient, times(1)).cancel(any(), any());
+
+        transactions.executeWithoutResult(status -> org.springframework.test.util.ReflectionTestUtils.setField(
+                mercadoPagoOrders.findById(requested.getId()).orElseThrow(), "cancelNextAttemptAt",
+                LocalDateTime.now(agendaClock).minusSeconds(1)));
+        remoteStatus(online, "canceled", "canceled");
+        orderCancellations.processDue();
+
+        var keys = org.mockito.ArgumentCaptor.forClass(UUID.class);
+        verify(mercadoPagoClient, times(2)).cancel(eq(online.orderId()), keys.capture());
+        assertThat(keys.getAllValues()).containsOnly(requested.getCancelIdempotencyKey());
+        var finished = order(online.orderId());
+        assertThat(finished.getCancelResult()).isEqualTo("NOT_CANCELLED");
+        assertThat(finished.getAttemptStatus()).isEqualTo(com.gestionesteticaintegral.domain.OnlinePaymentAttemptStatus.CANCELLED);
+    }
+
+    @Test void aPaymentAccreditedWhileCancellingKeepsItsEconomicResolution() {
+        var online = onlineBooking(LocalDateTime.of(2036, 4, 22, 10, 0));
+        cancellations.cancelOwn(online.fixture().userId(), online.bookingId());
+        // Mercado Pago ya acreditó el pago: rechaza la cancelación y el GET lo confirma.
+        when(mercadoPagoClient.cancel(eq(online.orderId()), any())).thenReturn(MercadoPagoOrdersClient.CancelResult.NOT_CANCELLED);
+        remoteStatus(online, "processed", "accredited");
+        orderCancellations.processDue();
+
+        assertThat(order(online.orderId()).getCancelResult()).isEqualTo("NOT_CANCELLED");
+        var details = cancellations.cancelOwn(online.fixture().userId(), online.bookingId()).booking();
+        assertThat(details.status()).isEqualTo(BookingStatus.CANCELLED_BY_CLIENT);
+        assertThat(details.paymentStatus()).isEqualTo(PaymentStatus.APPROVED_BUT_BLOCKED);
+    }
+
+    @Test void anOrderCreatedWhileTheBookingIsCancelledIsAlsoCancelled() {
+        var fixture = fixture(LocalDateTime.of(2036, 4, 23, 10, 0));
+        var bookingId = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.FULL, null)).bookingId();
+        var orderId = "ORDTST-RACE-" + bookingId;
+        // La clienta cancela mientras se crea la orden remota (antes de vincularla localmente).
+        when(mercadoPagoClient.create(any())).thenAnswer(invocation -> {
+            cancellations.cancelOwn(fixture.userId(), bookingId);
+            return new MercadoPagoOrdersClient.CreatedOrder(orderId, "https://www.mercadopago.com.uy/checkout/test");
+        });
+        assertThatThrownBy(() -> mercadoPagoCheckouts.start(fixture.userId(), bookingId))
+                .hasMessageContaining("venció");
+        assertThat(order(orderId).getCancelRequestedAt()).isNotNull();
+    }
+
+    @Test void staffCancellationAlsoRequestsTheOrderCancellation() {
+        var online = onlineBooking(LocalDateTime.of(2036, 4, 24, 10, 0));
+        var administrator = transactions.execute(status -> {
+            var user = User.createAdministrativeUser("admin-" + UUID.randomUUID() + "@example.test", null, Role.ADMIN);
+            entities.persist(user);
+            return user.getId();
+        });
+        var token = staffCancellations.preview(administrator, Role.ADMIN, online.bookingId()).reviewToken();
+        assertThat(staffCancellations.cancel(administrator, Role.ADMIN, online.bookingId(),
+                new StaffBookingCancellation.Request(token, "La profesional no puede atender", null)).cancelled()).isTrue();
+        assertThat(order(online.orderId()).getCancelRequestedAt()).isNotNull();
     }
 
     private UUID book(Fixture fixture) {

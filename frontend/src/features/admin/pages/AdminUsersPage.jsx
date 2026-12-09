@@ -36,6 +36,7 @@ const empty = {
   permissions: [],
   clientId: '',
   verification: '',
+  identityDocument: '',
 };
 
 // Tope de páginas que se recorren al buscar: el backend pagina de a 20 y no filtra por texto.
@@ -72,7 +73,7 @@ function accessInfo(user) {
 
 /** Alta y edición en un modal: los datos de la cuenta y, al editar, el cambio verificado de correo. */
 function UserForm({ user, isSelf, busy, error, onSave, onEmailChange, onCancel }) {
-  const [draft, setDraft] = useState(() => user ? { ...user, phone: user.phone || '', verification: '' } : { ...empty });
+  const [draft, setDraft] = useState(() => user ? { ...user, phone: user.phone || '', identityDocument: user.identityDocument || '', verification: '' } : { ...empty });
   const [clientSearch, setClientSearch] = useState('');
   const [candidates, setCandidates] = useState([]);
   const [searchError, setSearchError] = useState('');
@@ -83,7 +84,7 @@ function UserForm({ user, isSelf, busy, error, onSave, onEmailChange, onCancel }
   const title = editing ? 'Editar usuario' : 'Nuevo usuario';
   const selectingClient = !editing && draft.role === 'CUSTOMER';
   const dirty = newEmail.trim() !== '' || JSON.stringify(draft)
-    !== JSON.stringify(user ? { ...user, phone: user.phone || '', verification: '' } : empty);
+    !== JSON.stringify(user ? { ...user, phone: user.phone || '', identityDocument: user.identityDocument || '', verification: '' } : empty);
 
   useEffect(() => {
     if (!selectingClient) return undefined;
@@ -100,7 +101,10 @@ function UserForm({ user, isSelf, busy, error, onSave, onEmailChange, onCancel }
 
   function submit(event) {
     event.preventDefault();
-    onSave({ ...draft, phone: draft.phone || null, clientId: editing ? null : draft.clientId || null });
+    onSave({
+      ...draft, phone: draft.phone || null, clientId: editing ? null : draft.clientId || null,
+      identityDocument: draft.role === 'CUSTOMER' ? draft.identityDocument.trim() || null : null,
+    });
   }
 
   async function sendEmailChange() {
@@ -154,6 +158,14 @@ function UserForm({ user, isSelf, busy, error, onSave, onEmailChange, onCancel }
             <input type="tel" pattern="\+?[0-9]{8,15}" value={draft.phone || ''} placeholder="099123456"
               onChange={(event) => change('phone', event.target.value)} />
           </label>
+          {draft.role === 'CUSTOMER' && (
+            <label className="admin-field">Cédula de identidad <small>Opcional</small>
+              <input inputMode="numeric" maxLength={11} value={draft.identityDocument} autoComplete="off"
+                pattern="[0-9][0-9.\s\-]{5,9}[0-9]" placeholder="1.234.567-8"
+                title="Ingresá la cédula con 7 u 8 números, por ejemplo 1.234.567-8"
+                onChange={(event) => change('identityDocument', event.target.value)} />
+            </label>
+          )}
           <label className="admin-field">Rol
             <select value={draft.role} disabled={isSelf}
               onChange={(event) => setDraft((current) => ({

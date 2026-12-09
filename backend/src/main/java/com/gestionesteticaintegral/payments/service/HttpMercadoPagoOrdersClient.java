@@ -2,7 +2,6 @@ package com.gestionesteticaintegral.payments.service;
 
 import java.time.Duration;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -19,18 +18,15 @@ import com.gestionesteticaintegral.shared.exception.BusinessRuleException;
 public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
     private final RestClient http;
     private final String accessToken;
-    private final String returnBaseUrl;
 
     public HttpMercadoPagoOrdersClient(
             @Value("${app.integrations.mercado-pago.api-base-url}") String apiBaseUrl,
-            @Value("${app.integrations.mercado-pago.access-token}") String accessToken,
-            @Value("${app.integrations.mercado-pago.return-base-url}") String returnBaseUrl) {
+            @Value("${app.integrations.mercado-pago.access-token}") String accessToken) {
         var requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
         this.http = RestClient.builder().baseUrl(apiBaseUrl).requestFactory(requestFactory).build();
         this.accessToken = accessToken;
-        this.returnBaseUrl = returnBaseUrl.replaceAll("/+$", "");
     }
 
     @Override
@@ -39,36 +35,16 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
             throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
                     "Mercado Pago no está configurado para recibir pagos");
         }
-        if (command.amount() == null || command.amount().signum() <= 0
-                || command.validity() == null || command.validity().isZero()
-                || command.validity().isNegative()) {
-            throw new IllegalArgumentException("A positive amount and validity are required");
-        }
-        String baseReturn = returnBaseUrl + "/reservas/" + command.bookingId() + "/pago/retorno/";
-        var online = Map.of(
-                "success_url", baseReturn + "aprobado",
-                "failure_url", baseReturn + "rechazado",
-                "pending_url", baseReturn + "pendiente",
-                "auto_return", "all");
-        var payload = Map.of(
-                "type", "online",
-                "processing_mode", "manual",
-                "capture_mode", "automatic",
-                "total_amount", command.amount().setScale(2).toPlainString(),
-                "external_reference", command.bookingId().toString(),
-                "expiration_time", Duration.ofSeconds(Math.max(1, command.validity().toSeconds())).toString(),
-                "items", List.of(Map.of(
-                        "title", command.serviceName(),
-                        "quantity", 1,
-                        "unit_price", command.amount().setScale(2).toPlainString())),
-                "config", Map.of("online", online));
+        if (command.idempotencyKey() == null || command.requestBody() == null || command.requestBody().isBlank())
+            throw new IllegalArgumentException("The stored idempotency key and request body are required");
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = http.post().uri("/v1/orders")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("Authorization", "Bearer " + accessToken)
                     .header("X-Idempotency-Key", command.idempotencyKey().toString())
-                    .body(payload)
+                    // Se envía el texto guardado tal cual: el mismo cuerpo en cada reintento.
+                    .body(command.requestBody())
                     .retrieve().body(Map.class);
             if (response == null || !(response.get("id") instanceof String id)
                     || !(response.get("checkout_url") instanceof String checkoutUrl)
@@ -79,6 +55,28 @@ public class HttpMercadoPagoOrdersClient implements MercadoPagoOrdersClient {
         } catch (RestClientException exception) {
             throw new MercadoPagoCommunicationException(
                     "No fue posible iniciar el pago en Mercado Pago", exception);
+        }
+    }
+
+    @Override
+    public CancelResult cancel(String orderId, java.util.UUID idempotencyKey) {
+        if (!isConfigured()) {
+            throw new BusinessRuleException("MERCADO_PAGO_NOT_CONFIGURED",
+                    "Mercado Pago no está configurado para cancelar órdenes");
+        }
+        if (orderId == null || !orderId.matches("[A-Za-z0-9_-]{1,150}") || idempotencyKey == null)
+            throw new IllegalArgumentException("Invalid Mercado Pago order ID or idempotency key");
+        try {
+            int status = http.post().uri("/v1/orders/{id}/cancel", orderId)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .header("X-Idempotency-Key", idempotencyKey.toString())
+                    .exchange((request, response) -> response.getStatusCode().value());
+            if (status >= 200 && status < 300) return CancelResult.CANCELLED;
+            // 409 order_already_canceled / cannot_cancel_order y 404: el estado real se verifica con GET.
+            if (status == 409 || status == 404) return CancelResult.NOT_CANCELLED;
+            throw new MercadoPagoCommunicationException("Mercado Pago respondió " + status + " al cancelar la orden");
+        } catch (RestClientException exception) {
+            throw new MercadoPagoCommunicationException("No fue posible cancelar la orden en Mercado Pago", exception);
         }
     }
 

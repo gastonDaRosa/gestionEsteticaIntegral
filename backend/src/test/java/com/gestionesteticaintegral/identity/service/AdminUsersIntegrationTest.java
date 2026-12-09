@@ -86,7 +86,7 @@ class AdminUsersIntegrationTest {
     }
 
     AdminUsersController.Edit edit(String email, Role role, Set<User.Permission> permissions) {
-        return new AdminUsersController.Edit("Cuenta de prueba", email, null, role, permissions, null, null);
+        return new AdminUsersController.Edit("Cuenta de prueba", email, null, role, permissions, null, null, null);
     }
 
     String deliveredToken() {
@@ -127,12 +127,42 @@ class AdminUsersIntegrationTest {
                 .isInstanceOf(BusinessRuleException.class);
     }
 
+    AdminUsersController.Edit customer(String email, String identityDocument) {
+        return new AdminUsersController.Edit("Clienta con cédula", email, null, Role.CUSTOMER, Set.of(), null, null,
+                identityDocument);
+    }
+
+    @Test
+    void storesTheOptionalIdentityDocumentOnlyForClientsWithoutUniquenessRules() {
+        var account = service.create(admin.getId(), customer("ci13@example.test", "1.234.567-8"));
+        assertThat(account.identityDocument()).isEqualTo("12345678");
+        var other = service.create(admin.getId(), customer("ci13b@example.test", "1234567-8"));
+        assertThat(other.identityDocument()).isEqualTo("12345678");
+
+        assertThat(service.update(admin.getId(), account.id(), customer(account.email(), " 765 4321 ")).identityDocument())
+                .isEqualTo("7654321");
+        for (var invalid : java.util.List.of("12-34", "abc12345", "123456789", "1/234/567")) {
+            assertThatThrownBy(() -> service.update(admin.getId(), account.id(), customer(account.email(), invalid)))
+                    .isInstanceOfSatisfying(BusinessRuleException.class,
+                            error -> assertThat(error.getCode()).isEqualTo("INVALID_IDENTITY_DOCUMENT"));
+        }
+        assertThat(service.get(account.id()).identityDocument()).isEqualTo("7654321");
+        assertThat(service.update(admin.getId(), account.id(), customer(account.email(), "")).identityDocument()).isNull();
+
+        var collaborator = service.create(admin.getId(), edit("ci13c@example.test", Role.COLLABORATOR, Set.of()));
+        var withDocument = new AdminUsersController.Edit("Colaboradora", collaborator.email(), null, Role.COLLABORATOR,
+                Set.of(), null, null, "12345678");
+        assertThatThrownBy(() -> service.update(admin.getId(), collaborator.id(), withDocument))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(service.get(collaborator.id()).identityDocument()).isNull();
+    }
+
     @Test
     void preservesClientWhenAssociatingAndChangingRole() {
         User existing = users.saveAndFlush(User.registerCustomer(null, "099123456"));
         Client client = clients.saveAndFlush(new Client(existing, "Ana", "Pérez", RegistrationSource.ADMINISTRATIVE));
         var request = new AdminUsersController.Edit("Ana Pérez", "linked13@example.test", "099123456", Role.CUSTOMER,
-                Set.of(), client.getId(), "Identidad verificada presencialmente por la titular");
+                Set.of(), client.getId(), "Identidad verificada presencialmente por la titular", null);
         var account = service.create(admin.getId(), request);
         assertThat(account.id()).isEqualTo(existing.getId());
         assertThat(account.clientId()).isEqualTo(client.getId());
@@ -148,7 +178,7 @@ class AdminUsersIntegrationTest {
                 () -> service.create(admin.getId(), edit(existing.getEmailAccess(), Role.CUSTOMER, Set.of())))
                 .isInstanceOf(BusinessRuleException.class);
         var request = new AdminUsersController.Edit("Ana", existing.getEmailAccess(), null, Role.CUSTOMER, Set.of(),
-                client.getId(), "");
+                client.getId(), "", null);
         assertThatThrownBy(() -> service.create(admin.getId(), request)).isInstanceOf(BusinessRuleException.class);
     }
 

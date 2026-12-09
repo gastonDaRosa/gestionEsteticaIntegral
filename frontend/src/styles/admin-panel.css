@@ -927,6 +927,19 @@ button.agenda-slot:hover { filter: brightness(0.97); }
 .agenda-day-strip button[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary); }
 .agenda-day-strip button[aria-pressed='true'] :is(span, strong) { color: #fff; }
 .agenda-day-strip button[aria-pressed='true'] small { background: #fff; }
+/* Jornada Especial en la tira del celular: mismo malva que la columna de la computadora y tag JE.
+   Hoy conserva el subrayado; el día elegido, el relleno violeta con un anillo malva. */
+.agenda-day-strip button { position: relative; }
+.agenda-day-strip button.is-special { border-color: var(--color-special); background: var(--color-special-bg); }
+.agenda-day-strip button.is-special[aria-pressed='true'] {
+  border-color: var(--color-primary); background: var(--color-primary); box-shadow: 0 0 0 2px var(--color-special);
+}
+.agenda-day-strip__special {
+  position: absolute; top: -0.4rem; right: -0.2rem;
+  padding: 0 0.3rem; border-radius: 999px;
+  background: var(--color-special-strong); color: #fff;
+  font-size: 0.6rem; font-weight: 700; line-height: 1.4;
+}
 @media (max-width: 1099px) {
   .week-grid .week-day:not(.week-day--focus) { display: none; }
 }

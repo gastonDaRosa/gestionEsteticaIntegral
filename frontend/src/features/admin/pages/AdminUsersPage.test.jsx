@@ -171,3 +171,25 @@ it('searches by name, email or phone across every page, ignoring accents', async
   fireEvent.change(screen.getByLabelText('Buscar usuarios'), { target: { value: 'nadie' } });
   expect(await screen.findByText('No encontramos usuarios para “nadie”.')).toBeTruthy();
 });
+it('saves the optional identity document only for clients, and lets it be cleared', async () => {
+  api.listUsers.mockResolvedValue({ content: [{ ...account, role: 'CUSTOMER', identityDocument: '12345678' }], last: true });
+  api.saveUser.mockResolvedValue({});
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Editar/ }));
+  const field = screen.getByLabelText(/Cédula de identidad/);
+  expect(field).toHaveValue('12345678');
+  fireEvent.change(field, { target: { value: '1.234.567-8' } });
+  fireEvent.submit(screen.getByRole('form'));
+  await waitFor(() => expect(api.saveUser).toHaveBeenLastCalledWith(
+    expect.objectContaining({ identityDocument: '1.234.567-8' }), 'user13'));
+
+  fireEvent.click(await screen.findByRole('button', { name: /Editar/ }));
+  fireEvent.change(screen.getByLabelText(/Cédula de identidad/), { target: { value: '  ' } });
+  fireEvent.submit(screen.getByRole('form'));
+  await waitFor(() => expect(api.saveUser).toHaveBeenLastCalledWith(
+    expect.objectContaining({ identityDocument: null }), 'user13'));
+
+  fireEvent.click(await screen.findByRole('button', { name: /Editar/ }));
+  fireEvent.change(screen.getByLabelText('Rol'), { target: { value: 'COLLABORATOR' } });
+  expect(screen.queryByLabelText(/Cédula de identidad/)).toBeNull();
+});

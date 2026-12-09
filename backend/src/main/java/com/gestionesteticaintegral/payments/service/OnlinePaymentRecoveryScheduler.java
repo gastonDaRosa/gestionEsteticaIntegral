@@ -12,9 +12,11 @@ import lombok.extern.slf4j.Slf4j;
 public class OnlinePaymentRecoveryScheduler {
     private final OnlinePaymentContinuationService continuations;
     private final OnlinePaymentNotificationService notifications;
+    private final MercadoPagoOrderCancellationService cancellations;
     @Scheduled(fixedDelayString = "${app.payments.processing.interval-ms:5000}", initialDelayString = "${app.payments.processing.initial-delay-ms:10000}")
     public void recover() {
         try { continuations.processDue(); } catch (RuntimeException exception) { log.warn("No se pudo recuperar continuaciones CU45", exception); }
         try { notifications.processDue(); } catch (RuntimeException exception) { log.warn("No se pudo recuperar avisos CU45", exception); }
+        try { cancellations.processDue(); } catch (RuntimeException exception) { log.warn("No se pudo cancelar órdenes impagas de Mercado Pago", exception); }
     }
 }

@@ -27,4 +27,8 @@ public interface MercadoPagoOrderRepository extends JpaRepository<MercadoPagoOrd
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from MercadoPagoOrder o where o.id = :id")
     Optional<MercadoPagoOrder> lockById(UUID id);
+
+    @Query("select o.id from MercadoPagoOrder o where o.cancelRequestedAt is not null and o.cancelFinishedAt is null "
+            + "and o.cancelNextAttemptAt <= :now order by o.cancelNextAttemptAt")
+    java.util.List<UUID> dueCancellations(java.time.LocalDateTime now, org.springframework.data.domain.Pageable page);
 }

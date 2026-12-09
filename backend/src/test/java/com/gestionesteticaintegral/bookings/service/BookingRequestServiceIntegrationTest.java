@@ -165,15 +165,45 @@ class BookingRequestServiceIntegrationTest {
         });
     }
 
+    @Test void staffCreatesClientsWithAnOptionalIdentityDocument() throws Exception {
+        var adminToken = transactions.execute(status -> jwt.generateToken(entities.find(User.class, registrationAdmin())));
+        String email = "ci-" + UUID.randomUUID() + "@example.test";
+        var body = "{\"firstName\":\"Carla\",\"lastName\":\"Pérez\",\"email\":\"" + email
+                + "\",\"identityDocument\":\"1.234.567-8\"}";
+        mvc.perform(post("/api/v1/staff/booking-clients").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        String stored = transactions.execute(status -> entities.createQuery(
+                "select c.identityDocument from Client c where c.user.emailAccess = :email", String.class)
+                .setParameter("email", email).getSingleResult());
+        assertThat(stored).isEqualTo("12345678");
+
+        String other = "ci-" + UUID.randomUUID() + "@example.test";
+        mvc.perform(post("/api/v1/staff/booking-clients").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Ana\",\"email\":\"" + other + "\",\"identityDocument\":\"12-34\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_IDENTITY_DOCUMENT"));
+        Long rejected = transactions.execute(status -> entities.createQuery(
+                "select count(u) from User u where u.emailAccess = :email", Long.class)
+                .setParameter("email", other).getSingleResult());
+        assertThat(rejected).isZero();
+
+        var withoutDocument = bookingClients.create(new BookingClient.NewClient("Sin", "Cédula", null,
+                "ci-" + UUID.randomUUID() + "@example.test", null));
+        String missing = transactions.execute(status -> entities.find(Client.class, withoutDocument.id()).getIdentityDocument());
+        assertThat(missing).isNull();
+    }
+
     @Test void staffRegistersWithoutWebAccountAndRetriesWithoutDuplicatingPaymentOrAudit() throws Exception {
         var fixture = fixture(LocalDateTime.of(2035, 8, 8, 10, 0));
         UUID actor = registrationAdmin();
         var localPhone = "09" + java.util.concurrent.ThreadLocalRandom.current().nextInt(1_000_000, 10_000_000);
         var phone = "598" + localPhone.substring(1);
-        var data = new BookingClient.NewClient("Verónica", "Prueba", localPhone, null);
+        var data = new BookingClient.NewClient("Verónica", "Prueba", localPhone, null, null);
         var client = bookingClients.create(data);
         assertThat(bookingClients.search(phone)).extracting(BookingClient::id).contains(client.id());
-        var duplicate = new BookingClient.NewClient("Verónica", "Prueba", "+" + phone, null);
+        var duplicate = new BookingClient.NewClient("Verónica", "Prueba", "+" + phone, null, null);
         assertThatThrownBy(() -> bookingClients.create(duplicate)).isInstanceOfSatisfying(ConflictException.class,
                 error -> assertThat(error.getCode()).isEqualTo("CLIENT_ALREADY_EXISTS"));
         var customerToken = transactions.execute(status ->
@@ -222,7 +252,7 @@ class BookingRequestServiceIntegrationTest {
         var fixture = fixture(LocalDateTime.of(2035, 8, 10, 10, 0));
         UUID actor = registrationAdmin();
         var client = bookingClients.create(new BookingClient.NewClient("Ana", null, null,
-                "client-" + UUID.randomUUID() + "@example.test"));
+                "client-" + UUID.randomUUID() + "@example.test", null));
         var preview = manualBookings.preview(actor, client.id(), fixture.offeringId(), fixture.startsAt());
         var request = new StaffBookingRegistration.Request(client.id(), fixture.offeringId(), fixture.startsAt(),
                 preview.conditionsVersion(), UUID.randomUUID(), true);
@@ -310,8 +340,8 @@ class BookingRequestServiceIntegrationTest {
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.PENDING_PAYMENT);
         verify(mercadoPagoClient, times(1)).create(argThat(order ->
-                order.amount().compareTo(new BigDecimal("1000.00")) == 0
-                        && order.bookingId().equals(created.bookingId())));
+                order.requestBody().contains("\"total_amount\":\"1000.00\"")
+                        && order.requestBody().contains("\"external_reference\":\"" + created.bookingId() + "\"")));
     }
 
     @Test void mercadoPagoCheckoutChargesOnlyTheChosenDeposit() {
@@ -320,7 +350,7 @@ class BookingRequestServiceIntegrationTest {
         var created = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
                 fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.DEPOSIT, policy.version()));
         String orderId = prepareCheckout(fixture, created.bookingId());
-        verify(mercadoPagoClient).create(argThat(order -> order.amount().compareTo(new BigDecimal("200")) == 0));
+        verify(mercadoPagoClient).create(argThat(order -> order.requestBody().contains("\"total_amount\":\"200.00\"")));
         transactions.executeWithoutResult(status -> {
             var order = mercadoPagoOrders.findFirstByBookingIdOrderByAttemptNumberDesc(created.bookingId()).orElseThrow();
             assertThat(order.getPayment().getPurpose()).isEqualTo(com.gestionesteticaintegral.domain.PaymentPurpose.DEPOSIT);
@@ -331,6 +361,55 @@ class BookingRequestServiceIntegrationTest {
         assertThat(mercadoPagoWebhooks.process(orderId)).isEqualTo(MercadoPagoWebhookService.Outcome.APPLIED);
         assertThat(bookings.findById(created.bookingId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(payments.findByBookingIdOrderByCreatedAtDesc(created.bookingId())).hasSize(1);
+    }
+
+    @Test void mercadoPagoReceivesTheBuyerAndWhatIsChargedInEachAttempt() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 11, 10, 0));
+        var policy = paymentConditions.get(fixture.treatmentId());
+        var registeredAt = transactions.execute(status -> {
+            var client = entities.find(Client.class, fixture.clientId());
+            client.changeIdentityDocument("12345678");
+            var identity = com.gestionesteticaintegral.domain.AccessIdentity.forLocal(client.getUser(),
+                    client.getUser().getEmailAccess(), "synthetic-hash");
+            entities.persist(identity);
+            entities.flush();
+            return identity.getCreatedAt();
+        });
+        UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        var deposit = requests.request(new BookingRequestCommand(fixture.clientId(), fixture.offeringId(),
+                fixture.startsAt(), PaymentMethod.MERCADO_PAGO, UUID.randomUUID(), PaymentChoice.DEPOSIT, policy.version()));
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                "ORDTST-BUYER", "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(owner, deposit.bookingId());
+
+        var sent = org.mockito.ArgumentCaptor.forClass(MercadoPagoOrdersClient.CreateOrder.class);
+        verify(mercadoPagoClient).create(sent.capture());
+        var body = sent.getValue().requestBody();
+        String email = transactions.execute(status ->
+                entities.find(Client.class, fixture.clientId()).getUser().getEmailAccess());
+        String registered = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+                .format(registeredAt.atZone(agendaClock.getZone()));
+        assertThat(body).contains("\"description\":\"Seña – Tratamiento de prueba\"", "\"total_amount\":\"200.00\"",
+                "\"external_code\":\"" + fixture.treatmentId() + "\"", "\"email\":\"" + email + "\"",
+                "\"first_name\":\"Cliente\"", "\"number\":\"12345678\"",
+                "\"payer.registration_date\":\"" + registered + "\"");
+        // Lo enviado es exactamente lo guardado con el intento.
+        String stored = transactions.execute(status -> mercadoPagoOrders
+                .findFirstByBookingIdOrderByAttemptNumberDesc(deposit.bookingId()).orElseThrow().getRequestBody());
+        assertThat(stored).isEqualTo(body);
+        assertThat(MercadoPagoCheckoutService.describe(com.gestionesteticaintegral.domain.PaymentPurpose.FULL, "Facial"))
+                .isEqualTo("Pago total – Facial");
+    }
+
+    @Test void mercadoPagoBuyerWithoutWebAccessHasNoRegistrationDate() {
+        var fixture = fixture(LocalDateTime.of(2035, 7, 12, 10, 0));
+        var created = requests.request(command(fixture, PaymentMethod.MERCADO_PAGO, UUID.randomUUID()));
+        UUID owner = transactions.execute(status -> entities.find(Client.class, fixture.clientId()).getUser().getId());
+        when(mercadoPagoClient.create(any())).thenReturn(new MercadoPagoOrdersClient.CreatedOrder(
+                "ORDTST-NOACCESS", "https://www.mercadopago.com.uy/checkout/test"));
+        mercadoPagoCheckouts.start(owner, created.bookingId());
+        verify(mercadoPagoClient).create(argThat(order -> order.requestBody().contains("\"description\":\"Pago total – Tratamiento de prueba\"")
+                && !order.requestBody().contains("registration_date") && !order.requestBody().contains("identification")));
     }
 
     @Test void failedRemoteCreationCanRetryWithoutAnotherLocalPayment() {

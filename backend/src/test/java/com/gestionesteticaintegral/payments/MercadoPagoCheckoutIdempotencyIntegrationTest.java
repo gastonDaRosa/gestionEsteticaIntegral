@@ -268,7 +268,7 @@ class MercadoPagoCheckoutIdempotencyIntegrationTest {
 
     record Online(UUID clientId, UUID userId, UUID bookingId) { }
 
-    /** Simula un intento anterior a la V19: sin solicitud guardada y, si se indica, con otro estado. */
+    /** Simula un intento anterior a la V21: sin solicitud guardada y, si se indica, con otro estado. */
     MercadoPagoOrder asEarlierAttempt(UUID bookingId, OnlinePaymentAttemptStatus status) {
         jdbc.update("update mercado_pago_orders set request_body = null"
                 + (status == null ? "" : ", attempt_status = '" + status.name() + "'") + " where booking_id = ?", bookingId);

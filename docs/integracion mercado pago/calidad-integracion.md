@@ -38,7 +38,7 @@ recomendación y 20 buenas prácticas**, que no se completan por suposición.
 | 3DS "Liability shift" | Requisito | Sin confirmar | Pendiente | Prueba acepta `config.online.transaction_security` (`on_fraud_risk`, `required`) y lo guarda en la orden. Eso no demuestra que el checkout lo aplique: falta observarlo en un pago |
 | Nombre del pagador (`payer.first_name`) | Recomendación | Sí | Implementado | Ficha del cliente |
 | Apellido del comprador (`payer.last_name`) | Recomendación | Sí | Implementado | Se envía si existe |
-| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V17). `GET /v1/identification_types` para Uruguay devuelve `CI` (numérica, 7 a 8) y `Otro` (5 a 20), igual que la validación local. Prueba rechaza otros tipos con 400 |
+| Identificación del comprador (`payer.identification`) | Recomendación | Sí | Implementado | Cédula opcional (V19). `GET /v1/identification_types` para Uruguay devuelve `CI` (numérica, 7 a 8) y `Otro` (5 a 20), igual que la validación local. Prueba rechaza otros tipos con 400 |
 | Fecha de registro (`additional_info.payer.registration_date`) | Recomendación | Sí | Implementado | Primer acceso al sitio (`access_identities.created_at`). Se omite si el cliente no tiene acceso |
 | Categoría (`items.category_id`) | Recomendación | Sí | Pendiente | `/item_categories` no tiene una categoría de estética. Propuesta: `services` ("General services"). Prueba no valida el valor (acepta uno inexistente) |
 | Descripción del ítem (`items.description`) | Recomendación | Sí | Implementado | "Seña – servicio" o "Pago total – servicio", según el pago cobrado |
@@ -87,7 +87,7 @@ Reglas:
 - **Cuándo se fija:** al crear un intento, `MercadoPagoOrderRequests` arma el cuerpo
   JSON con los datos de ese momento: comprador, ítem, importe, referencia,
   vencimiento y URLs de retorno.
-- **Dónde se guarda:** en `mercado_pago_orders.request_body` (migración V19), junto
+- **Dónde se guarda:** en `mercado_pago_orders.request_body` (migración V21), junto
   con la clave idempotente y en el mismo commit que crea el intento. Mercado Pago
   recién se llama después. Si no se puede guardar, no se envía nada.
 - **Reintentos:** reenvían ese texto tal cual, con la misma clave. Un timeout o un
@@ -103,7 +103,7 @@ Reglas:
   expone en respuestas ni en logs, y el `toString` de la creación omite el cuerpo.
   Contiene solo los datos personales que se envían a Mercado Pago.
 
-**Intentos anteriores a la V19** (sin solicitud guardada):
+**Intentos anteriores a la V21** (sin solicitud guardada):
 
 | Estado del intento | Tratamiento |
 | --- | --- |
@@ -127,7 +127,7 @@ Al vencer una reserva, o al cancelarla la clienta o la estética:
 
 1. **Pedido.** En la misma transacción que cambia la reserva, sus órdenes con
    orden remota y un intento activo quedan con un pedido de cancelación y una clave
-   idempotente fija (migración V18).
+   idempotente fija (migración V20).
 2. **Llamada.** Después del commit, el scheduler de pagos llama a
    `POST /v1/orders/{id}/cancel` con esa clave. Cada orden se reserva un minuto
    para no llamarla dos veces.
@@ -176,7 +176,7 @@ Pruebas por cambio:
   - un intento nuevo, después de un rechazo, con los datos actualizados;
   - dos inicios simultáneos;
   - fallo al guardar, sin ningún envío;
-  - intentos anteriores a la V19.
+  - intentos anteriores a la V21.
 
   `MercadoPagoOrderRequestsTest` cubre el armado del cuerpo.
 - **Cancelación:** `BookingCancellationIntegrationTest` cubre:
@@ -244,7 +244,7 @@ de 3DS durante un pago, esta rama desplegada y la medición en el panel.
    de cambiarlos.
 5. Definir qué cuenta como compra (primera y última) y si se envía el teléfono.
 6. Decidir la migración al SDK Java.
-7. Desplegar las migraciones V17, V18 y V19 junto con el backend. Ninguna variable
+7. Desplegar las migraciones V19, V20 y V21 junto con el backend. Ninguna variable
    nueva es obligatoria.
 
 ## 7. Fuentes oficiales (consultadas el 01/12/2026)
@@ -266,3 +266,47 @@ SDK: `https://github.com/mercadopago/sdk-java` (README y CHANGELOG).
 Las tablas detalladas de campos de la referencia no se pudieron expandir, así que
 los límites por campo no están confirmados. El listado `item_categories` respondió
 403 sin credencial.
+
+## Compatibilidad de migraciones con dev — 08/12/2026
+
+Después del merge local `aecfe9e`, se conserva sin cambios el SQL de V1–V18
+procedente de dev `59798de`. Las migraciones de esta integración se renumeraron
+sin modificar su contenido:
+
+| Migración de Mercado Pago | Versión anterior en esta rama | Versión final |
+| --- | --- | --- |
+| Documento del cliente | V17 | V19 |
+| Cancelación de órdenes | V18 | V20 |
+| Solicitud original para reintentos | V19 | V21 |
+
+V17 (`invitation_purpose`) y V18 (`email_verification`) pertenecen a dev.
+No se debe ejecutar `repair` para sustituirlas por las anteriores de Mercado Pago.
+Una base que ya aplicó la numeración antigua de esta rama requiere revisar su
+historial y esquema por separado; este cambio no adapta esas bases ni autoriza
+borrarlas. No se consultó ni modificó la base de Azure.
+
+Validación ejecutada con Java 25 y PostgreSQL 16.15 mediante Testcontainers,
+en bases descartables:
+
+- Instalación vacía: se aplicaron las 21 migraciones y Flyway validó sus checksums.
+- Actualización desde V18: se aplicaron únicamente V19–V21; se conservaron todas
+  las filas anteriores de `flyway_schema_history` y un dato testigo de la prueba.
+- Se comprobó la existencia de las columnas de dev y Mercado Pago. Una segunda
+  ejecución no aplicó migraciones adicionales.
+- Pruebas de idempotencia del checkout: 5 casos aprobados, con arranque del
+  contexto de Spring y validación del esquema por Hibernate.
+- Total: 7 pruebas, sin fallos, errores ni omisiones. No equivale a una prueba
+  contra Mercado Pago real ni a una validación del despliegue de Azure.
+
+Comando ejecutado desde `backend` (perfil test, proveedor externo deshabilitado
+mediante una URL local sin servicio y rutas de archivos bajo `target`):
+
+```powershell
+./mvnw.cmd clean test '-Dtest=MercadoPagoMigrationIntegrationTest,MercadoPagoCheckoutIdempotencyIntegrationTest' '-Dspring.profiles.active=test'
+```
+
+Usar `clean` en la primera compilación tras renumerar evita que permanezcan los
+SQL antiguos en `target/classes`. Los informes están en `target/surefire-reports`.
+También se verificaron `git status`, `git log`, `git diff --check` y la igualdad
+con dev de V1–V18 mediante `git diff`. Los únicos cambios de SQL fueron los tres
+renombres; las referencias en documentación y comentarios se actualizaron.

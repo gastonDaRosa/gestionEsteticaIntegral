@@ -91,7 +91,7 @@ public class MercadoPagoOrder {
 
     /**
      * Cuerpo JSON exacto de POST /v1/orders para este intento. Se fija una sola vez y se reutiliza en cada
-     * reintento con la misma clave. Null solo en intentos anteriores a la V19. No se expone en respuestas.
+     * reintento con la misma clave. Null solo en intentos anteriores a la V21. No se expone en respuestas.
      */
     @Column(name = "request_body", columnDefinition = "text")
     private String requestBody;

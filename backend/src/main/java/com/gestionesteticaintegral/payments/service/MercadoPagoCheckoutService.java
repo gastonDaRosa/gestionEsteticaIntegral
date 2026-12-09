@@ -48,7 +48,7 @@ public class MercadoPagoCheckoutService {
     @Value("${app.integrations.mercado-pago.currency:UYU}")
     private String currency;
 
-    /** requestBody es la solicitud guardada del intento; null solo en intentos anteriores a la V19. */
+    /** requestBody es la solicitud guardada del intento; null solo en intentos anteriores a la V21. */
     private record Preparation(UUID bookingId, UUID localOrderId, UUID idempotencyKey,
             BigDecimal amount, LocalDateTime heldUntil, String externalOrderId, String checkoutUrl,
             boolean payable, String requestBody) {
@@ -142,7 +142,7 @@ public class MercadoPagoCheckoutService {
     }
 
     /**
-     * Intento creado antes de guardar la solicitud (V19). Solo se arma su primera solicitud si consta que nunca
+     * Intento creado antes de guardar la solicitud (V21). Solo se arma su primera solicitud si consta que nunca
      * llegó a Mercado Pago (TECHNICAL_ERROR: falló antes de la llamada HTTP). Si quedó PREPARING u
      * OUTCOME_UNKNOWN, pudo enviarse con otros datos: no se inventa ese contenido ni se cambia la clave.
      */

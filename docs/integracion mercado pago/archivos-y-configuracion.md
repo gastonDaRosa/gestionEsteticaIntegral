@@ -44,7 +44,7 @@ El ambiente compartido usa el frontend `https://esteticafront.z9.web.core.window
 
 También se ajustaron `BookingRequestService.java`, `GlobalExceptionHandler.java` y `frontend/src/App.jsx` para admitir el medio, manejar errores y registrar la ruta de retorno. Los tests de `backend/src/test` y `frontend/src` cubren creación, firma, notificación, vencimiento, estados y retorno. La guía del ambiente compartido está en [despliegue-azure-dev.md](despliegue-azure-dev.md), la guía reproducible en [guia-pruebas-equipo.md](guia-pruebas-equipo.md) y el detalle local en [mercado-pago-webhook-pruebas.md](mercado-pago-webhook-pruebas.md).
 
-Los datos del comprador y del ítem que se envían, la cancelación de órdenes impagas (migraciones V17 y V18) y el estado frente al panel de calidad están en [calidad-integracion.md](calidad-integracion.md).
+Los datos del comprador y del ítem que se envían, la cancelación de órdenes impagas (migraciones V19 y V20) y el estado frente al panel de calidad están en [calidad-integracion.md](calidad-integracion.md).
 
 La recuperación duradera, los avisos y la revisión de discrepancias se describen en
 [CU45](../funcionalidades/cu45-confirmacion-pago-en-linea.md). La migración V10

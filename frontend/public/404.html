@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <title>Redirigiendo…</title>
+  </head>
+  <body>
+    <p>Redirigiendo a la aplicación…</p>
+    <script>
+      (function redirectToSpaEntry() {
+        var requestedPath = window.location.pathname + window.location.search + window.location.hash;
+        if (requestedPath === '/' || requestedPath === '/404.html') return;
+        var entry = new URL('/', window.location.origin);
+        entry.searchParams.set('__spa_path', requestedPath);
+        window.location.replace(entry.pathname + entry.search);
+      }());
+    </script>
+  </body>
+</html>

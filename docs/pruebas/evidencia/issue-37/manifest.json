@@ -1,0 +1,243 @@
+{
+  "recorded_on": "2026-12-01",
+  "timezone": "America/Montevideo",
+  "environment": "Azure dev",
+  "environment_source": "Azure dev confirmado por el usuario; E08 muestra esteticafront.z9.web.core.windows.net como origen de descarga",
+  "capture_timestamp": "No registrado; no deducir de la fecha de la reserva",
+  "dev_head_observed": "82cfea5ac8ce83dca140b74f033645feef61d4bc",
+  "latest_successful_deployment_sha": "cf9169440e0818901f6d61ff50944f23e1854df7",
+  "runtime_revision": "No consultada; correspondencia temporal exacta pendiente",
+  "frontend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427913",
+  "backend_workflow": "https://github.com/pablogallardoORT/gestion-estetica-integral/actions/runs/46548427540",
+  "scope": "19 capturas: comprobantes, Mercado Pago, efectivo, intento blob no concluyente y descarga API sin sesion denegada con HTTP 401. Excluidas las dos originales de reserva administrativa.",
+  "evidence": [
+    {
+      "id": "E01",
+      "file": "capturas/01-agenda-turno-confirmado-ver-comprobante.png",
+      "scenario": "Acceso al comprobante desde Agenda",
+      "issues": [
+        "24",
+        "26"
+      ],
+      "booking_display_reference": "724FC96D",
+      "sha256": "0becbe8c79e755462726b2fe45cae6421c20241e7befe3c6bb158adb713fd48c",
+      "bytes": 47012
+    },
+    {
+      "id": "E02",
+      "file": "capturas/02-historial-visor-y-descarga-comprobante.png",
+      "scenario": "Visor de comprobante en revision desde el historial",
+      "issues": [
+        "24",
+        "25",
+        "26"
+      ],
+      "booking_display_reference": "F94F0D3A",
+      "sha256": "b84f7a1fd643e1c732d5244c3631752af36e23847fff5f94bd1416ba6311b98e",
+      "bytes": 62302
+    },
+    {
+      "id": "E03",
+      "file": "capturas/03-rechazo-archivo-danado-o-incompleto.png",
+      "scenario": "Mensaje de archivo danado o incompleto",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "5b35e70155f7558feb996bb0d8866b19fa4d40ccb1cc2c04c268a478dc8cc783",
+      "bytes": 33844
+    },
+    {
+      "id": "E04",
+      "file": "capturas/04-rechazo-contenido-no-admitido-falso-pdf.png",
+      "scenario": "Mensaje de formato no admitido para falso.pdf",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "62143c8a07e7289f9f0ab4b068d0444e82bd46176de55056ae97d8dba985177f",
+      "bytes": 31623
+    },
+    {
+      "id": "E05",
+      "file": "capturas/05-rechazo-archivo-mayor-a-10-MB.png",
+      "scenario": "Mensaje de archivo mayor al limite indicado de 10 MB",
+      "issues": [
+        "25"
+      ],
+      "booking_display_reference": "3F8DD04A",
+      "sha256": "ae96c82e6df86a75bf161a986cf422ab0bed9606e72fae7e713d3aa2596be687",
+      "bytes": 35164
+    },
+    {
+      "id": "E06",
+      "file": "capturas/06-rechazo-responsable-motivo-y-estados.png",
+      "scenario": "Responsable, motivo y estados del rechazo",
+      "issues": [
+        "26"
+      ],
+      "booking_display_reference": "F94F0D3A",
+      "sha256": "c24082a0f15a4aca9a6294b252f7b22e1f28e64a93738c2a3b848dfa16e94902",
+      "bytes": 48523
+    },
+    {
+      "id": "E07",
+      "file": "capturas/07-agenda-comprobante-aceptado-abierto.png",
+      "scenario": "Comprobante aceptado abierto desde Agenda",
+      "issues": [
+        "24"
+      ],
+      "booking_display_reference": null,
+      "booking_association": "El usuario informa que corresponde a una reserva previa; la referencia no es visible en esta imagen",
+      "sha256": "76c60ec1386da5060333930d4a07fc82f39bc3511931ffca563fec10e237c2a3",
+      "bytes": 66396
+    },
+    {
+      "id": "E08",
+      "file": "capturas/08-descarga-azure-comprobante-abierto.png",
+      "scenario": "Descarga desde Azure y archivo abierto",
+      "issues": [
+        "24"
+      ],
+      "booking_display_reference": null,
+      "booking_association": "El usuario informa que corresponde a una reserva previa; la referencia no es visible en esta imagen",
+      "sha256": "1f69e9fbb8894f3afbc16d8930e44a3fad724a69ae160703a0a49f9a963ab337",
+      "bytes": 90988
+    },
+    {
+      "id": "E09",
+      "file": "capturas/09-mp-detalle-orden-acreditada.png",
+      "scenario": "Detalle de orden de prueba acreditada",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "principal",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "a802929b889456a79b55dcea643bcbe48899ad4bd81191ac680a2ee51341e2bc",
+      "bytes": 94251
+    },
+    {
+      "id": "E10",
+      "file": "capturas/10-mp-listado-pagos-de-prueba.png",
+      "scenario": "Listado de pagos de prueba procesados",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "complementaria",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "7e2dc1cec310f9215fcbd0b2b724d55684a5640ebdcaf2704dbe2f08363e8cb8",
+      "bytes": 69644
+    },
+    {
+      "id": "E11",
+      "file": "capturas/11-mp-webhook-entregado-http-200.png",
+      "scenario": "Notificacion order.processed entregada al backend con HTTP 200",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "principal",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "cfe73f7ce9fabfae25180cfcce00519c3d227584cb4d0fcdd10aea87d5695cb0",
+      "bytes": 100929
+    },
+    {
+      "id": "E12",
+      "file": "capturas/12-mp-historial-webhooks-entregados.png",
+      "scenario": "Listado de notificaciones con diez entregas exitosas en el rango visible",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "priority": "complementaria",
+      "order_id": "ORDTST01M8SC0NH9S2GJM3CBK3SZ51G5",
+      "sha256": "e519c2d2db01f1cb87265df8ea6e04ffb17f990640e5c51a4fed408da8784c4d",
+      "bytes": 105509
+    },
+    {
+      "id": "E13",
+      "file": "capturas/13-mp-reserva-confirmada-pago-aprobado.png",
+      "scenario": "Agenda muestra pago aprobado por Mercado Pago y turno confirmado",
+      "issues": [
+        "37"
+      ],
+      "case": "MP01",
+      "booking_display_reference": "B452F839",
+      "external_reference": "b452f839-f7dc-45de-869f-603ee94552f2",
+      "association_basis": "Codigo abreviado visible coincide con el prefijo del external_reference del evento MP01",
+      "sha256": "6447bd79b5bffe93066ae79b3ce2515cb261fb236115d86ce9713c51fcd07e1b",
+      "bytes": 58649
+    },
+    {
+      "id": "E14",
+      "file": "capturas/14-efectivo-solicitud-rechazada-y-agenda.png",
+      "scenario": "Solicitud en efectivo rechazada y agenda; no es rechazo de transferencia",
+      "issues": [
+        "37"
+      ],
+      "sha256": "a70afe565be20007e1cf2214930be94585dc758ac6859382e0b78c64fdbb8312",
+      "bytes": 100387
+    },
+    {
+      "id": "E15",
+      "file": "capturas/15-agenda-reservas-confirmadas.png",
+      "scenario": "Agenda con turnos confirmados; captura complementaria sin estado de pago",
+      "issues": [
+        "37"
+      ],
+      "sha256": "eef24bc41e1ba462e97de78572ca651d6383ac1e367978558855009285fdbc06",
+      "bytes": 52213
+    },
+    {
+      "id": "E16",
+      "file": "capturas/16-efectivo-admin-confirmado-cliente-pendiente.png",
+      "scenario": "Reserva 94A35D2B confirmada en ADMIN y aun pendiente en cliente",
+      "issues": [
+        "37"
+      ],
+      "sha256": "1d3c243c5935ccb471b9059c600fc2d6051c34dd84be61c49adf0d5110894943",
+      "bytes": 111356,
+      "booking_display_reference": "94A35D2B"
+    },
+    {
+      "id": "E17",
+      "file": "capturas/17-efectivo-confirmado-sin-cobro-admin-cliente.png",
+      "scenario": "Reserva 94A35D2B confirmada en ambas vistas y efectivo por cobrar al asistir",
+      "issues": [
+        "37"
+      ],
+      "sha256": "41f75893fe3139ad4f1f184b143f56f4887bc8fa6df2890149b909dec99d878d",
+      "bytes": 115512,
+      "booking_display_reference": "94A35D2B"
+    },
+    {
+      "id": "E18",
+      "file": "capturas/18-enlace-blob-no-prueba-autorizacion.png",
+      "scenario": "ERR_FILE_NOT_FOUND sobre blob; no acredita denegacion del servidor",
+      "issues": [
+        "37"
+      ],
+      "sha256": "e91b8b569e68f4fa7b61eaca784370ede7be9981cf060037d71facf0fdf0d139",
+      "bytes": 18021,
+      "acceptance_result": "No concluyente: no se solicito el endpoint protegido"
+    },
+    {
+      "id": "E19",
+      "file": "capturas/19-descarga-api-sin-sesion-http-401.png",
+      "scenario": "GET al endpoint de descarga sin sesion responde 401 Unauthorized",
+      "issues": [
+        "24",
+        "37"
+      ],
+      "case": "P02",
+      "proof_id": "66a16d20-2780-4bdb-86f9-018cf7a67771",
+      "http_status": 401,
+      "response_content_type": "application/problem+json",
+      "response_date_utc": "2026-12-01T19:36:12Z",
+      "sha256": "123813bbd86120ebdb98ec3e1caac24ea9481531ffe0a9d81b094f7854b49467",
+      "bytes": 60792
+    }
+  ]
+}

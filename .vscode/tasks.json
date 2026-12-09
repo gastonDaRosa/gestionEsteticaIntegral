@@ -1,0 +1,99 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
+      "type": "shell",
+      "command": "docker compose -f docker/docker-compose.yml up -d --wait",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Docker: Detener Infraestructura",
+      "type": "shell",
+      "command": "docker compose -f docker/docker-compose.yml down",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Ejecutar Spring Boot (dev)",
+      "type": "shell",
+      "command": "mvn spring-boot:run -Dspring-boot.run.profiles=dev",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Ejecutar Pruebas Unitarias (JUnit + Mockito)",
+      "type": "shell",
+      "command": "mvn test",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: Instalar Dependencias (npm install)",
+      "type": "shell",
+      "command": "npm install",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: Iniciar Servidor Vite (Port 5173)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^x^" },
+        "background": { "beginsPattern": "VITE", "endsPattern": "Local:" }
+      }
+    },
+    {
+      "label": "Frontend: Ejecutar Análisis Estático (ESLint)",
+      "type": "shell",
+      "command": "npm run lint",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "group": "test",
+      "problemMatcher": ["$eslint-stylish"]
+    },
+    {
+      "label": "Frontend: Detener Vite",
+      "type": "shell",
+      "command": "echo ${input:terminateVite}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Full Stack: Docker + Vite",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Docker: Levantar Infraestructura (PostgreSQL + n8n)",
+        "Frontend: Iniciar Servidor Vite (Port 5173)"
+      ],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "terminateVite",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "Frontend: Iniciar Servidor Vite (Port 5173)"
+    }
+  ]
+}

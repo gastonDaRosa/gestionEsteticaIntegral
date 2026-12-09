@@ -1,0 +1,62 @@
+﻿@import './admin-catalog.css';
+
+.agenda-page { display: grid; gap: 1.25rem; }
+.agenda-page fieldset {
+  min-width: 0; margin: 0; padding: 1.25rem;
+  border: 0; border-radius: var(--radius); background: var(--catalog-lavender);
+}
+.agenda-page legend {
+  padding: .25rem .6rem; border-radius: .4rem;
+  background: var(--catalog-lavender); font-size: 1.1rem; font-weight: 700;
+}
+.agenda-page label {
+  display: flex; flex-direction: column; gap: .4rem;
+  margin-block: .75rem; font-size: .875rem; font-weight: 600;
+}
+.agenda-page input[type='checkbox'] { min-height: 24px; width: 24px; margin: 0; accent-color: #6750a4; }
+.agenda-page .agenda-check, .agenda-editor > label:has(input[type='checkbox']) { flex-direction: row; align-items: center; }
+.agenda-day {
+  margin-block: .75rem; padding: 1rem; background: white;
+  border: 1px solid var(--catalog-border); border-radius: .75rem;
+}
+.agenda-day h3 { margin-bottom: .5rem; }
+.agenda-day > p { margin-bottom: .75rem; color: var(--color-muted); font-size: .875rem; }
+.agenda-fields, .agenda-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.agenda-fields > label { flex: 1 1 8rem; min-width: 0; }
+.agenda-actions { margin-top: 1.25rem; }
+.agenda-actions > .button--primary { flex: 1; }
+.agenda-list { display: grid; gap: .75rem; list-style: none; padding: 0; margin-block: 1rem; }
+.agenda-list li {
+  display: grid; gap: .65rem; padding: 1rem;
+  border: 1px solid var(--catalog-border); border-radius: .75rem; background: white; overflow-wrap: anywhere;
+}
+.agenda-list li > strong {
+  padding: .5rem .65rem; border: 1px solid #b4a1d7;
+  border-radius: .4rem; background: #f7f3fc;
+}
+.agenda-editor, .agenda-confirm {
+  display: grid; gap: .75rem; padding: 1.25rem;
+  border: 1px solid var(--catalog-border); border-radius: var(--radius);
+  background: white; overflow-wrap: anywhere;
+}
+.agenda-confirm { background: var(--catalog-lavender); border-color: transparent; }
+.agenda-page .agenda-error {
+  padding: 1rem; border: 1px solid #e8bcc6; border-radius: .75rem; color: #8c1934; background: #fff5f7;
+}
+.agenda-page > [role='status'] {
+  padding: 1rem; border: 1px solid var(--catalog-border); border-radius: .75rem; background: white;
+}
+@media (min-width: 768px) {
+  .agenda-week, .agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .agenda-week .agenda-day { margin: 0; }
+}
+
+/* Jornada Especial: cada jornada en una sola fila (título, fecha y horario, acciones). */
+.agenda-page .agenda-list--special { grid-template-columns: minmax(0, 1fr); }
+.agenda-list--special li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; }
+.agenda-list--special li > strong {
+  flex: none; padding: 0.3rem 0.6rem; font-size: 0.875rem;
+  border-color: var(--color-special); background: var(--color-special-bg); color: var(--color-special-strong);
+}
+.agenda-page .agenda-list--special li > p { margin: 0; flex: 1 1 auto; }
+.agenda-list--special .admin-actions { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }

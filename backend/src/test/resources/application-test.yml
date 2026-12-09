@@ -1,0 +1,16 @@
+# La base de datos de los tests la provee Testcontainers (ver TestcontainersConfiguration):
+# Postgres 16 real, esquema aplicado por Flyway y validado por Hibernate.
+app:
+  payments:
+    processing:
+      enabled: false
+  business-rules:
+    hold-expiration-enabled: false
+  security:
+    google-client-id: test-client-id
+    # Valores sintéticos exclusivos de pruebas, independientes del entorno local.
+    jwt-secret: synthetic_test_secret_at_least_32_bytes_long
+    jwt-expiration-ms: 3600000
+    # Todos los tests llaman desde 127.0.0.1: el límite por IP se prueba aparte (RateLimitIntegrationTest).
+    rate-limit:
+      enabled: false

@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Backend: Spring Boot API (Port 8080)",
+      "request": "launch",
+      "mainClass": "com.gestionesteticaintegral.EsteticaApplication",
+      "projectName": "gestion-estetica-integral-backend",
+      "cwd": "${workspaceFolder}/backend",
+      "args": "--spring.profiles.active=dev",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "type": "java",
+      "name": "Full Stack: Backend + Frontend",
+      "request": "launch",
+      "mainClass": "com.gestionesteticaintegral.EsteticaApplication",
+      "projectName": "gestion-estetica-integral-backend",
+      "cwd": "${workspaceFolder}/backend",
+      "args": "--spring.profiles.active=dev",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "internalConsole",
+      "preLaunchTask": "Full Stack: Docker + Vite",
+      "postDebugTask": "Frontend: Detener Vite",
+      "serverReadyAction": {
+        "pattern": "Started EsteticaApplication",
+        "uriFormat": "http://localhost:5173",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

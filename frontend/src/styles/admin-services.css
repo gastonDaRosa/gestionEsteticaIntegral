@@ -1,0 +1,383 @@
+@import './admin-catalog.css';
+
+/* Tarjetas de datos y paneles lavanda siguiendo los mockups de CU19. */
+.service-status {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--color-primary-light);
+  font-size: 0.875rem;
+}
+.service-status--published {
+  background: #e2f2e8;
+  color: #205b37;
+}
+.service-status--inactive {
+  background: #eee;
+  color: #4b4b4b;
+}
+.services-admin {
+  display: grid;
+  gap: 1.5rem;
+}
+.service-toolbar,
+.service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.service-toolbar {
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: white;
+}
+.service-form,
+.service-card,
+.service-feedback {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 1.5rem;
+  border-radius: var(--radius);
+}
+.service-form {
+  display: grid;
+  gap: 1rem;
+  background: var(--catalog-lavender);
+  border-color: transparent;
+}
+.service-form fieldset {
+  border: 0;
+  padding: 1.25rem;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  background: white;
+  border-radius: 0.75rem;
+}
+.service-field {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+}
+.service-field label {
+  font-weight: 600;
+}
+.service-field input,
+.service-field select {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+.service-field input[aria-invalid='true'] {
+  border-color: #a32036;
+}
+.service-error {
+  color: #a32036;
+}
+.service-list {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.service-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--catalog-lavender);
+  border-color: transparent;
+}
+.service-card h2 {
+  overflow-wrap: anywhere;
+}
+.service-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0;
+}
+.service-card dl > div {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--catalog-border);
+  border-radius: 0.4rem;
+  background: white;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.service-card dl > div:last-child { grid-column: 1 / -1; }
+.service-card .service-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.5rem;
+}
+.service-form > .service-actions > .button--primary { flex: 1; }
+.service-card dt {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.service-card dd {
+  margin: 0;
+}
+.services-admin button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.service-feedback .button {
+  margin-top: 0.75rem;
+  margin-right: 0.5rem;
+}
+.service-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 640px) {
+  .service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-form fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479px) {
+  .service-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+/* Marca de Jornada Especial: una fila compacta, alineada con el resto del formulario. */
+.service-flag { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.service-flag label { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.service-flag input[type='checkbox'] {
+  width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; flex: none; accent-color: var(--color-primary);
+}
+
+/* ---------- Formulario en bloques: qué es, tiempo, precio y "Más opciones" ---------- */
+.service-form legend {
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--color-panel);
+}
+.service-field--wide { grid-column: 1 / -1; }
+.service-field__label { font-weight: 600; }
+.service-hint { color: var(--color-muted); font-size: 0.8125rem; }
+.service-summary {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.6rem;
+  background: var(--color-primary-light);
+  font-size: 0.9rem;
+}
+.deposit-shortcuts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.service-field .deposit-shortcut { min-height: 40px; }
+.deposit-shortcut {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.deposit-shortcut[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-panel);
+  font-weight: 700;
+}
+.deposit-shortcut:disabled { opacity: 0.5; cursor: not-allowed; }
+.service-more {
+  border-radius: 0.75rem;
+  background: white;
+}
+.service-more > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.service-more[open] > summary { border-bottom: 1px solid var(--color-divider); }
+.service-payments-note { margin: 0; font-size: 0.875rem; color: var(--color-muted); }
+
+/* ---------- Quién hace cada servicio ---------- */
+.service-staff {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+.service-staff > span { min-width: 0; overflow-wrap: anywhere; }
+.service-staff__more {
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.service-staff--missing {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-left: 4px solid var(--color-warning);
+  border-radius: 0.5rem;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+.staff-choices { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.staff-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.staff-choice:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-light); }
+.staff-choice:has(input:disabled) { cursor: default; }
+.staff-choice input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--color-primary); }
+.staff-choice__text { display: grid; gap: 0.1rem; }
+.staff-choice__text small { color: var(--color-muted); }
+.service-more > summary::after { content: '+'; margin-left: auto; font-size: 1.25rem; color: var(--color-primary); }
+.service-more[open] > summary::after { content: '−'; }
+
+/* ---------- Fotos del servicio ---------- */
+.service-card__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: white;
+}
+.service-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) { .service-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.service-photo {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.service-photo img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: var(--catalog-lavender);
+}
+.service-photo__cover {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.service-photo__actions { display: flex; justify-content: space-between; }
+.service-photo__actions .icon-button { width: 44px; height: 44px; }
+.service-photo__remove { margin-left: auto; color: var(--color-error-text); }
+.service-photo--add button {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px dashed var(--catalog-border);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+.service-photo--add button:hover:not(:disabled) { background: var(--catalog-lavender); }
+.service-photos__status:empty { display: none; }
+.service-photos__status { margin: 0; color: var(--color-muted); font-size: 0.875rem; }
+
+/* Editor de la descripción: barra de formato pegada al cuadro de texto, como una sola pieza. */
+.admin-rich-editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: #faf9fc;
+  overflow: hidden;
+}
+.admin-rich-editor:focus-within { border-color: var(--color-primary); outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.admin-rich-editor__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+.admin-rich-editor__formats { display: flex; gap: 0.125rem; }
+.admin-rich-editor__button,
+.admin-rich-editor__preview-toggle {
+  min-height: 44px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.admin-rich-editor__button { display: inline-grid; place-items: center; width: 44px; font-size: 1.0625rem; }
+.admin-rich-editor__button b { font-weight: 800; }
+.admin-rich-editor__button i { font-family: var(--font-display); font-size: 1.125rem; }
+.admin-rich-editor__preview-toggle { padding: 0 0.75rem; color: var(--color-primary-hover); font-size: 0.875rem; font-weight: 700; }
+.admin-rich-editor__preview-toggle[aria-pressed='true'] { background: var(--color-primary-container); color: var(--color-panel); }
+:is(.admin-rich-editor__button, .admin-rich-editor__preview-toggle):hover:not(:disabled) { background: var(--color-primary-light); color: var(--color-panel); }
+.admin-rich-editor__button:disabled { opacity: 0.4; cursor: not-allowed; }
+.admin-rich-editor :is(button):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+/* El cuadro de texto va sin borde propio: el borde y el foco los muestra el contenedor. */
+.admin-dialog .service-field .admin-rich-editor textarea {
+  display: block;
+  min-block-size: calc(4lh + 1.5rem);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.admin-dialog .service-field .admin-rich-editor textarea:focus-visible { outline: none; }
+.admin-dialog .service-field .admin-rich-editor textarea[hidden] { display: none; }
+.admin-rich-editor__preview { min-height: calc(4lh + 1.5rem); padding: 0.75rem 0.875rem; background: var(--color-surface); }
+.admin-rich-editor__empty { color: var(--color-muted); }
+/* Un error del servidor en el campo se ve en el contenedor, no solo en el texto. */
+.admin-rich-editor:has(textarea[aria-invalid='true']) { border-color: var(--color-error); }

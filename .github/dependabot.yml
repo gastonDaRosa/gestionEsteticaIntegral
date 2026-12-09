@@ -1,0 +1,42 @@
+# Las actualizaciones de versión están apagadas (open-pull-requests-limit: 0)
+# hasta la entrega final: cambiar versiones a mitad del proyecto trae más riesgo
+# que beneficio. Las actualizaciones de seguridad no dependen de este límite y
+# siguen llegando si "Dependabot security updates" está activo en Settings.
+# Para volver a recibir PRs de versión, subir el límite (por ejemplo a 3).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: maven
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      backend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/frontend, /backend]
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0

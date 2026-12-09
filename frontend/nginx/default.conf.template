@@ -1,0 +1,111 @@
+# Servidor web del front (imagen owasp/modsecurity-crs:nginx).
+#
+# - Sirve el front compilado (dist/) y manda /api al backend.
+# - El WAF (ModSecurity + OWASP CRS) ya viene activado por la imagen base en
+#   conf.d/modsecurity.conf; el modo se elige con MODSEC_RULE_ENGINE
+#   (DetectionOnly = solo registra, On = bloquea).
+# - Las ${VARIABLES} se completan al arrancar el contenedor con las variables de
+#   entorno (envsubst). Las que empiezan con $ y minúscula son de nginx.
+#
+# Variables propias:
+#   BACKEND       URL base del backend, ej. https://estetica-backend.internal.xxx.azurecontainerapps.io
+#   BACKEND_HOST  solo el host del backend (Host y SNI del pedido)
+#   MAX_BODY_SIZE tamaño máximo de un pedido (subida de comprobantes y fotos)
+
+# --- IP real del cliente --------------------------------------------------------
+# Delante de nginx está el ingress de Azure (Envoy). Envoy agrega la IP del cliente
+# al FINAL de X-Forwarded-For. Solo Envoy puede conectarse a este contenedor, así que
+# se confía en cualquier origen y se toma el último valor (real_ip_recursive off):
+# lo que el cliente haya escrito antes en ese header se ignora.
+set_real_ip_from 0.0.0.0/0;
+set_real_ip_from ::/0;
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;
+
+# --- Límites de pedidos por IP ------------------------------------------------------
+# auth: login, registro y Google. Frena a quien prueba contraseñas o bloquea cuentas ajenas.
+# api: el resto de la API, generoso para uso normal.
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_status 429;
+limit_req_log_level warn;
+
+# Protocolo original (https cuando viene de Azure; http en una prueba local)
+map $http_x_forwarded_proto $original_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen ${PORT} default_server;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    client_max_body_size ${MAX_BODY_SIZE};
+    client_header_timeout 10s;
+    send_timeout 30s;
+
+    # --- Headers de seguridad (en todas las respuestas, también errores) ---------------
+    # more_set_headers (módulo headers-more) no se pierde cuando una location usa
+    # add_header, a diferencia de add_header en el server.
+    more_clear_headers Server;
+    more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains";
+    more_set_headers "X-Content-Type-Options: nosniff";
+    more_set_headers "X-Frame-Options: DENY";
+    more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
+    more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()";
+    more_set_headers "Cross-Origin-Opener-Policy: same-origin-allow-popups";
+    # CSP: solo scripts propios y el botón de Google. Los estilos inline los usa
+    # Google Sign-In. Imágenes: propias, data:/blob: (vista previa de subidas) y
+    # la foto de perfil de Google.
+    more_set_headers "Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+
+    # Solo los métodos que usa la app
+    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) {
+        return 405;
+    }
+
+    # --- Salud del contenedor (lo usan las probes de Azure) -----------------------
+    location = /healthz {
+        access_log off;
+        modsecurity off;
+        default_type text/plain;
+        return 200 "OK";
+    }
+
+    # --- API -------------------------------------------------------------------------
+    location ^~ /api/v1/auth/ {
+        limit_req zone=auth burst=5 nodelay;
+        include /etc/nginx/includes/estetica_backend.conf;
+    }
+
+    location ^~ /api/ {
+        limit_req zone=api burst=40 nodelay;
+        include /etc/nginx/includes/estetica_backend.conf;
+    }
+
+    # Actuator nunca se expone (además el backend lo atiende en otro puerto)
+    location ^~ /actuator {
+        return 404;
+    }
+
+    # --- Front -------------------------------------------------------------------------
+    # Archivos con hash en el nombre: caché de un año
+    location ^~ /assets/ {
+        access_log off;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Service worker, manifest e index: siempre la última versión
+    location ~ ^/(sw\.js|workbox-.*\.js|manifest\.webmanifest|index\.html)$ {
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
+    # Rutas de React Router: cualquier otra ruta devuelve index.html
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

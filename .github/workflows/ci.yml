@@ -1,0 +1,66 @@
+name: CI
+
+# Cuándo corre: en PRs hacia dev/main y en pushes a esas ramas
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+# Si subís otro commit al mismo PR, cancela la corrida anterior (ahorra minutos)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# El workflow solo puede leer el repo (principio de mínimo privilegio)
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend # todos los "run" se ejecutan dentro de backend/
+    steps:
+      - uses: actions/checkout@v4 # baja el código del PR
+
+      - uses: actions/setup-java@v4 # instala Java 25, igual que el pom.xml
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven # guarda ~/.m2 entre corridas: la 2ª vez es mucho más rápida
+
+      - name: Compilar y correr tests
+        run: ./mvnw -B test # wrapper: misma versión de Maven que en local; -B = modo batch
+
+  frontend:
+    name: Frontend (lint + test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci # instala exactamente lo del package-lock (no "npm install")
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos (JSDoc)
+        run: npm run typecheck # contratos de api/ y reglas puras con // @ts-check
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build # detecta imports rotos que los tests no cubren

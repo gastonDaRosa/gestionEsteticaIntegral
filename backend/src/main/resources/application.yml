@@ -1,0 +1,130 @@
+spring:
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:false}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  application:
+    name: gestion-estetica-integral
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  flyway:
+    placeholders:
+      seed-initial-services: "${SEED_INITIAL_SERVICES:false}"
+
+  jackson:
+    deserialization:
+      # Rechaza duraciones fraccionarias en lugar de truncarlas a un entero.
+      accept-float-as-int: false
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:estetica_db}
+    username: ${POSTGRES_USER:estetica_admin}
+    password: ${POSTGRES_PASSWORD:estetica_dev_pass}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: America/Montevideo
+
+  servlet:
+    multipart:
+      # Comprobantes de hasta 10 MiB (TransferProofValidator.MAX_BYTES). El pedido completo
+      # lleva además los encabezados del formulario: se le deja 1 MiB de margen.
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+server:
+  port: ${SERVER_PORT:8080}
+
+logging:
+  level:
+    "[com.gestionesteticaintegral]": DEBUG
+
+# =========================================================================
+# Parámetros y Reglas de Negocio Configurables (Sección 2.7 del Anteproyecto)
+# =========================================================================
+app:
+  leniza-demo:
+    enabled: ${SEED_LENIZA_DEMO:false}
+    catalog-enabled: ${spring.flyway.placeholders.seed-initial-services}
+  demo-users:
+    enabled: ${SEED_DEMO_USERS:false}
+    password: ${DEMO_USERS_PASSWORD:}
+  activation:
+    base-url: ${ACTIVATION_BASE_URL:http://localhost:5173/activar-cuenta}
+    from: ${ACTIVATION_FROM:no-reply@localhost}
+  recovery:
+    base-url: ${RECOVERY_BASE_URL:http://localhost:5173/restablecer-contrasena}
+  email-verification:
+    base-url: ${EMAIL_VERIFICATION_BASE_URL:http://localhost:5173/verificar-correo}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    google-client-id: ${GOOGLE_CLIENT_ID}
+    jwt-secret: ${JWT_SECRET:change_this_secret_in_production_minimum_256_bits_long_key_2026}
+    # Issue #100: 4 horas. Sin refresh token ni lista de revocados; ver docs/issue-100-logout-jwt.md.
+    jwt-expiration-ms: ${JWT_EXPIRATION_MS:14400000}
+    # Issue #98: tras max-failures logins fallidos seguidos, el email queda bloqueado lock-duration.
+    login-attempts:
+      max-failures: ${LOGIN_MAX_FAILURES:5}
+      lock-duration: ${LOGIN_LOCK_DURATION:15m}
+    # Issue #136: requests por IP en cada período (Bucket4j en memoria). Al superarlo, 429 con Retry-After.
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      login:
+        capacity: 10
+        period: 1m
+      accounts:
+        capacity: 5
+        period: 1h
+      password-recovery:
+        capacity: 5
+        period: 1h
+      api:
+        capacity: 300
+        period: 1m
+  business-rules:
+    # Días calendario en America/Montevideo. 1: admite mañana, nunca hoy; 2: corte al iniciar el día anterior.
+    minimum-booking-advance-days: ${MINIMUM_BOOKING_ADVANCE_DAYS:1}
+    # RF09: Plazo máximo de retención para pago en línea o transferencia (12 horas)
+    online-or-transfer-hold-hours: 12
+    # Desde la presentación del comprobante: tiempo para que Admin valide la transferencia.
+    transfer-validation-hold-hours: 24
+    # RF09 / RF27: Plazo máximo de retención para pago en efectivo al asistir (24 horas)
+    cash-approval-hold-hours: 24
+    # Intervalo de tiempo entre revisiones de hold expirados
+    hold-expiration-interval: PT1M
+    # RF18 / CU14 / CU15: Antelación mínima para cancelar o reprogramar (24 horas)
+    min-cancellation-notice-hours: 24
+    # RF18 / CU15: Máximo de reprogramaciones autónomas por reserva (1 cambio)
+    max-reschedules-per-booking: 1
+    # CU23 / CU25: Ventana prioritaria de seguimiento de incidencias fuera de plazo (72 horas)
+    late-payment-incident-window-hours: 72
+  integrations:
+    n8n-webhook-base-url: ${N8N_WEBHOOK_BASE_URL:http://localhost:5678/webhook}
+    whatsapp-business-phone: ${WHATSAPP_BUSINESS_PHONE:59890000000}
+    receipts-storage-path: ${RECEIPTS_STORAGE_PATH:./uploads/receipts}
+    # En Azure es un volumen propio (share fotos-servicios), separado de los comprobantes.
+    service-images-storage-path: ${SERVICE_IMAGES_STORAGE_PATH:./uploads/service-images}
+    mercado-pago:
+      api-base-url: ${MP_API_BASE_URL:https://api.mercadopago.com}
+      access-token: ${MP_ACCESS_TOKEN:}
+      webhook-secret: ${MP_WEBHOOK_SECRET:}
+      return-base-url: ${MP_RETURN_BASE_URL:http://localhost:5173}
+      application-id: ${MP_APPLICATION_ID:}
+      seller-user-id: ${MP_SELLER_USER_ID:}
+      currency: ${MP_CURRENCY:UYU}

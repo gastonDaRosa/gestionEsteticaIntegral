@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    // --- Imprescindibles (Java 25, React/ESLint, Formateo y Consistencia en Equipo) ---
+    "vscjava.vscode-java-pack",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "editorconfig.editorconfig",
+
+    // --- Recomendadas para Spring Boot (application.yml) y SQA (Sección 2.10.3) ---
+    "vmware.vscode-spring-boot",
+    "sonarsource.sonarlint-vscode"
+  ]
+}

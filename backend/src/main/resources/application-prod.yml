@@ -1,0 +1,53 @@
+# Perfil de producción: solo lo que cambia respecto de application.yml.
+# Se activa con SPRING_PROFILES_ACTIVE=prod. Las variables sin valor por
+# defecto son obligatorias: si faltan, la aplicación no arranca.
+
+spring:
+  datasource:
+    password: ${POSTGRES_PASSWORD}
+  mail:
+    host: ${SMTP_HOST}
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+
+server:
+  # Tomcat toma la IP real y el https de X-Forwarded-For / X-Forwarded-Proto solo cuando la
+  # conexión viene de un proxy interno (el ingress de Azure, IP privada). Con "framework" se
+  # confiaba en cualquier header, y un cliente podía inventar su IP y saltearse el límite (#136).
+  forward-headers-strategy: native
+
+logging:
+  level:
+    "[com.gestionesteticaintegral]": INFO
+
+app:
+  demo-users:
+    enabled: false
+  activation:
+    base-url: ${ACTIVATION_BASE_URL}
+    from: ${ACTIVATION_FROM}
+  recovery:
+    base-url: ${RECOVERY_BASE_URL}
+  email-verification:
+    base-url: ${EMAIL_VERIFICATION_BASE_URL}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  security:
+    jwt-secret: ${JWT_SECRET}
+
+# Actuator en un puerto aparte: Azure le pega ahí con las probes, y como el
+# ingress solo publica el 8080, /actuator nunca queda accesible desde internet.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

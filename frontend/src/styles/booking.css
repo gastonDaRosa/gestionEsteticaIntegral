@@ -1,0 +1,46 @@
+.booking-page { max-width: 850px; }
+.booking-page .empty-state .button { margin-top: 1.25rem; }
+.booking-success, .booking-alert {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+.booking-success dl { margin: 1.25rem 0 0; }
+.booking-success dl div {
+  display: flex; justify-content: space-between; gap: 1rem;
+  padding: 0.7rem 0; border-bottom: 1px solid var(--color-border);
+}
+.booking-success dt { color: var(--color-muted); }
+.booking-success dd { margin: 0; text-align: right; font-weight: 600; }
+.booking-method {
+  display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer;
+  border: 1px solid var(--color-border); border-radius: 0.7rem;
+  padding: 0.85rem; margin-bottom: 0.6rem;
+}
+.booking-method:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-light); }
+.booking-method input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; accent-color: var(--color-primary); }
+.booking-method span { display: grid; gap: 0.15rem; }
+.booking-method small { color: var(--color-muted); }
+.booking-actions { margin-top: 1.25rem; display: grid; gap: 0.75rem; }
+.booking-actions .button { justify-content: center; }
+.booking-alert { margin-top: 1rem; border-color: #b3261e; color: #8f2018; }
+.booking-alert .button { margin-top: 1rem; }
+.booking-success { background: var(--color-primary-light); }
+.booking-success > p { margin-top: 1rem; }
+.booking-list { display: grid; gap: 0.85rem; margin: 1.5rem 0; }
+.booking-list-item {
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  padding: 1rem 1.25rem; display: flex; justify-content: space-between;
+  align-items: center; gap: 1rem; background: var(--color-surface);
+}
+.booking-list-item h2 { font-size: 1.1rem; margin: 0 0 0.35rem; }
+.booking-list-item p { margin: 0.25rem 0; }
+.booking-pending-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
+.booking-professional-filter { display: grid; gap: 0.4rem; margin: 1.2rem 0; }
+.booking-professional-filter :is(select, input) { padding: 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; font: inherit; background: var(--color-surface); }
+@media (max-width: 560px) {
+  .booking-success dl div { display: block; }
+  .booking-success dd { text-align: left; margin-top: 0.2rem; overflow-wrap: anywhere; }
+  .booking-list-item { display: block; }
+}
